@@ -8,8 +8,8 @@ questions yet, so treat every value in it as provisional.
 Until they do, work quietly and precisely: content first, one clear action,
 no decoration that does not help the reader understand or act.
 
-Do not invent brand decisions such as a palette, a typeface, or a voice.
-When the work needs one that is not answered, use the provisional value in
+When the work needs a brand decision this package has not answered, such as
+a palette, a typeface, or a voice, use the provisional value in
 `materials/values.css`, say in a source comment that it is provisional, and
 tell whoever directed the work.
 

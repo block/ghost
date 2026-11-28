@@ -1,0 +1,14 @@
+{
+  "name": "@design-intelligence/template-html",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "lint": "node lint.mjs"
+  },
+  "devDependencies": {
+    "postcss": "^8.5.26",
+    "postcss-html": "^2.0.0",
+    "stylelint": "^17.16.0"
+  }
+}

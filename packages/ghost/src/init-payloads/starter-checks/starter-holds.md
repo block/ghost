@@ -17,12 +17,10 @@ These flags cover what the starter foundations decide and a diff can show.
 When the brand owner answers a foundation's open question, update the flag
 that names it, or delete the flag with the decision it checked.
 
-Flag a raw color value where a custom property from `materials/values.css`
-fits, and a status color used where its meaning does not apply.
+Flag a status color used where its meaning does not apply.
 (`foundation.color`)
 
-Flag a font size outside the type scale, and a second display face added to a
-view. (`foundation.type`)
+Flag a second display face added to a view. (`foundation.type`)
 
 Flag a one-off margin between siblings in a stack, a shadow on ordinary
 content, and one radius applied to both controls and containers.

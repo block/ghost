@@ -9,7 +9,6 @@ own turns are marked compactly so authorship stays clear.
 Tool calls are evidence of work, not conversation. Each one collapses to a
 one-line summary with its status and opens only when asked.
 
-The composer is one surface. Stop and send are two states of the same
-action, never two buttons side by side.
+The composer is one surface. Stop and send are two states of one button.
 
 Start from `materials/conversation.html`, which has this structure in place.

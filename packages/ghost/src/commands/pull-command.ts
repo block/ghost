@@ -4,6 +4,7 @@ import { loadGhostSnapshot, pullGhostNodes } from "../embed/index.js";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
 import { appendGhostEvent, resolveRunId } from "../observability-events.js";
 import { GHOST_EVENTS_FILENAME, resolveGhostPackage } from "../package.js";
+import { readPacketStamp } from "../workspace/record.js";
 import { exitCli, failFromError } from "./errors.js";
 import { parseEnumOption } from "./options.js";
 
@@ -57,9 +58,11 @@ export function registerPullCommand(cli: CAC): void {
 
         if (opts.events !== false) {
           const runId = resolveRunId(opts.run);
+          const packet = await readPacketStamp(paths.packageDir);
           await appendGhostEvent(paths.packageDir, {
             event: "pull",
             ...(runId ? { run: runId } : {}),
+            ...(packet ? { packet } : {}),
             ids: [...result.ids],
             ...(result.cover.state === "resolved"
               ? { cover: result.cover.id }

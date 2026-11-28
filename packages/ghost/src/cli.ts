@@ -3,6 +3,7 @@ import { registerChecksCommand } from "./commands/checks-command.js";
 import { formatGhostHelp } from "./commands/command-discovery.js";
 import { registerGatherCommand } from "./commands/gather-command.js";
 import { registerManifestCommand } from "./commands/manifest-command.js";
+import { registerNewCommand } from "./commands/new-command.js";
 import { registerPackageCommands } from "./commands/package-commands.js";
 import { registerPullCommand } from "./commands/pull-command.js";
 import { registerReviewCommand } from "./commands/review-command.js";
@@ -19,6 +20,7 @@ export function buildCli(): ReturnType<typeof cac> {
   const cli = cac("ghost");
 
   registerPackageCommands(cli);
+  registerNewCommand(cli);
   registerGatherCommand(cli);
   registerPullCommand(cli);
   registerStatsCommand(cli);

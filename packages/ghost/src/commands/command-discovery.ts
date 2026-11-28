@@ -114,6 +114,14 @@ const COMMAND_DISCOVERY = [
       "Scaffold .ghost/ with the starter package: manifest, a brand cover, foundation chapters, a context node, and provisional materials.",
   },
   {
+    name: "new",
+    group: "core",
+    defaultHelp: true,
+    compactName: "new <dir>",
+    summary:
+      "Create a prepared workspace from a template and the packet, with a baseline commit.",
+  },
+  {
     name: "validate",
     group: "core",
     defaultHelp: true,

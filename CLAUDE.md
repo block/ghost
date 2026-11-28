@@ -97,6 +97,7 @@ edits and checks.
 | --- | --- | --- |
 | `packages/ghost` | yes: `@design-intelligence/ghost` | The public package. Ships the `ghost` CLI, node authoring, corpus validation, gather/pull/stats, review packet assembly, and the unified skill bundle. Shared runtime lives in `packages/ghost/src/ghost-core`. |
 | `packages/vessel-react` | no | A standalone shadcn component registry and reference component system: the opinionated default reference body. Design-system-agnostic; nothing in ghost requires it. |
+| `packages/template-html` | no | The HTML template for `ghost new`: an empty page linking `.ghost/materials/values.css`, `AGENTS.md`, and stylelint. |
 | `packages/vessel-light` | no | Vessel's design language as a portable `.ghost/` package for agents writing raw HTML/CSS. No build, no dependencies. |
 | `packages/context-control` | no | Selection evaluation bench: measures whether agents choose applicable guidance from the complete menu. |
 | `packages/steering-control` | no | Before/after evaluation harness: measures what handing an agent a `.ghost` package buys, as a deterministic `report.html`. |
@@ -109,6 +110,7 @@ Core workflow:
 | Command | Description |
 | --- | --- |
 | `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. `--body vessel-light` installs a full inhabited package instead. `--with checks` also adds the checks directory. |
+| `ghost new <dir> --template <src>` | Prepare a workspace: copy a template and the packet (into `.ghost/`), record both in `ghost.json`, append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs. |
 | `ghost checks init` | Scaffold `.ghost/checks/` with an example review assertion. |
 | `ghost validate` | Validate the package: manifest and node shape (frontmatter is `for` only), that every `materials/` path the prose names exists and every file under `materials/` is named, check references, near-miss kind prefixes, and the cover. |
 | `ghost gather [ask…]` | Emit the complete menu (id, kind, `for` per node) so the agent can pull applicable nodes. |

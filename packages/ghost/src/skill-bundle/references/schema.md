@@ -71,8 +71,10 @@ before placing it; copy the file, do not redraw it.
 `materials/` holds plain files: values, examples, fonts, images. For web
 templates the conventional values file is `materials/values.css`: CSS custom
 properties only, with fonts and assets referenced by relative `url()`. A
-template links it directly. ghost never generates, maps, or converts brand
-files.
+template links it directly at `.ghost/materials/values.css`; that path is the
+whole contract between a packet and a template. It is documented, not
+validated: a packet without the file still copies, and the template's link
+breaks visibly. ghost never generates, maps, or converts brand files.
 
 `ghost validate` checks both directions:
 
@@ -104,6 +106,18 @@ it does not grade them.
 
 ## Command behavior
 
+- `ghost new <dir> --template <src> [--packet <src>]` prepares a workspace.
+  A source is a local directory or a git URL with optional `#ref`; the packet
+  defaults to the package resolved from the current directory, and a packet
+  source may hold its package at the root or in `.ghost/`. It refuses a
+  non-empty `<dir>` and validates the packet before writing anything. It
+  copies the template (without `.git` or `node_modules`), copies the packet
+  into `.ghost/` (without `.events`), writes `ghost.json` (`template` and
+  `packet`, each with `source` and a `commit`, or a `sha256:` `digest` when
+  the source is not a clean git tree; the packet also records its `id`),
+  appends a block naming the package to `AGENTS.md`, and commits the result
+  as a baseline so `ghost review` sees only the agent's work. It runs no
+  template scripts or git hooks and installs nothing.
 - `ghost gather <ask>` emits the complete menu: one entry per node with its id,
   kind, and `for`, grouped by filename prefix, never filtered or ranked, plus
   one instruction line telling the agent to pull every node whose situation
@@ -113,9 +127,10 @@ it does not grade them.
   `{ kind: "menu", diagnostics, ask?, instruction, nodes: [{id, kind?, for?}] }`.
 - `ghost pull [id…]` emits the cover, then the selected node bodies in the
   order asked, in one block. It is read-only and idempotent and never reads
-  `materials/`. It appends the selection to `.ghost/.events`. When nothing
-  applies, the cover's own `## If no guidance applies` section says what to do;
-  ghost adds no text of its own.
+  `materials/`. It appends the selection to `.ghost/.events`. In a workspace
+  with `ghost.json`, gather and pull events also carry the packet's `id` and
+  its `commit` or `digest`. When nothing applies, the cover's own `## If no
+  guidance applies` section says what to do; ghost adds no text of its own.
 - `ghost review` reads a diff and emits an advisory packet: touched files,
   every check with its referenced node prose as baseline, any nodes the host
   names with `--node <id>`, and the diff. Repeated baselines point to prose

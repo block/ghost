@@ -11,6 +11,6 @@ is calm and direct; after a finished setup, it can be warm. When the moment
 is unclear, choose the quieter tone.
 
 Known gap: the warmth. The open question is how warm or cool this brand
-sounds, and so how it moves (see `foundation.motion`). Ask the brand owner;
-do not invent an answer. Until answered, write plainly and say the tone is
+sounds, and so how it moves (see `foundation.motion`). Ask the brand owner.
+Until answered, write plainly and say the tone is
 provisional.

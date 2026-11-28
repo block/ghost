@@ -1,0 +1,25 @@
+{
+  "ignoreFiles": [".ghost/**", "node_modules/**"],
+  "overrides": [{ "files": ["**/*.html"], "customSyntax": "postcss-html" }],
+  "rules": {
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": [
+      "rgb",
+      "rgba",
+      "hsl",
+      "hsla",
+      "hwb",
+      "lab",
+      "lch",
+      "oklab",
+      "oklch",
+      "color"
+    ],
+    "declaration-property-value-allowed-list": {
+      "font-family": ["/^var\\(--/", "inherit"],
+      "font-size": ["/^var\\(--/", "inherit"],
+      "font": ["/^var\\(--/", "inherit"]
+    }
+  }
+}

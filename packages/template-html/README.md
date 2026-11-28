@@ -1,0 +1,29 @@
+# template-html
+
+A starting workspace for plain HTML pages. `ghost new` copies it into a fresh
+directory and copies a ghost package into `.ghost/` beside it.
+
+```bash
+ghost new my-page --template packages/template-html
+```
+
+## Contract with the package
+
+The template and the package meet at one path:
+`.ghost/materials/values.css`. That file holds CSS custom properties only,
+and references fonts and assets by relative `url()`. `index.html` links it.
+The template names no property; the agent reads the file and uses the names
+it finds there.
+
+A package without the file still copies. The link in `index.html` then
+breaks visibly.
+
+## Files
+
+- `index.html`: an empty page with landmarks and the values linked.
+- `AGENTS.md`: how to work here. `ghost new` appends a block naming the
+  package.
+- `.stylelintrc.json`: colors, typefaces and font sizes only through
+  `var()`. Inline `<style>` blocks are linted too. `.ghost/` is not linted.
+- `lint.mjs`: runs stylelint, and skips with a note when dependencies are
+  not installed. Installing is the launcher's job.

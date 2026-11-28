@@ -248,12 +248,12 @@ describe("ghost CLI", () => {
     expect(median.stdout).toContain("the model's median, not your brand");
     expect(median.stdout).toContain("### Side-stripe");
 
-    // The open questions ship unanswered, forbid freehanding, and point at
-    // the provisional values rather than restating them.
+    // The open questions ship unanswered, send the agent to the brand owner,
+    // and point at the provisional values rather than restating them.
     const layout = await runCli(["pull", "foundation.layout"], dir);
     expect(layout.code).toBe(0);
     expect(layout.stdout).toContain("Known gap");
-    expect(layout.stdout).toContain("invent values");
+    expect(layout.stdout).toContain("Ask the brand owner");
     expect(layout.stdout).toContain("materials/values.css");
 
     // Bans live in review checks, not in pulled guidance.
