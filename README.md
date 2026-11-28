@@ -47,7 +47,7 @@ ghost gather    shows the complete guidance menu
 Your agent      selects every item that applies
    │
    ▼
-ghost pull      delivers the guidance and materials
+ghost pull      delivers the guidance and lists its materials
    │
    ▼
 Your agent      makes the work; you review the result
@@ -58,7 +58,6 @@ A `.ghost/` package is a versioned set of markdown files:
 ```text
 .ghost/
 ├── manifest.yml          package identity and cover
-├── glossary.md           your vocabulary
 ├── brand.md              guidance every task receives
 ├── foundation.voice.md   a broad brand decision
 ├── payment-recovery.md   guidance for one situation

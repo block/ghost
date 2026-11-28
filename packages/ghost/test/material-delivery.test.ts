@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +16,6 @@ import {
 } from "../src/embed/index.js";
 import { resolveGhostPackage } from "../src/package.js";
 
-const INLINE_BYTES = 8 * 1024;
 const INSPECT_BYTES = 2 * 1024 * 1024;
 
 // Include distinct beginning, middle, and ending content; compare every byte.
@@ -19,7 +25,7 @@ function textBytes(bytes: number): string {
   return `start\n${middle}${"x".repeat(bytes - overhead)}\nend`;
 }
 
-describe("whole material content and explicit delivery outcomes", () => {
+describe("material path resolution and inspection limits", () => {
   let dir: string;
   let packageDir: string;
 
@@ -35,6 +41,7 @@ describe("whole material content and explicit delivery outcomes", () => {
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
+    await rm(`${dir}-outside`, { recursive: true, force: true });
   });
 
   async function node(id: string, materials: string[]): Promise<void> {
@@ -48,77 +55,86 @@ describe("whole material content and explicit delivery outcomes", () => {
     return loadGhostSnapshot(resolveGhostPackage(packageDir, dir));
   }
 
-  it.each([
-    INLINE_BYTES - 1,
-    INLINE_BYTES,
-    INLINE_BYTES + 1,
-  ])("delivers complete referenced text or an explicit pointer at %i UTF-8 bytes", async (bytes) => {
-    const text = textBytes(bytes);
-    expect(Buffer.byteLength(text)).toBe(bytes);
-    expect(text.length).toBeLessThan(bytes);
-    await writeFile(join(dir, "reference.txt"), text);
-    await node("reference", ["reference.txt"]);
+  it("lists every declaration as a path with its tier and content kind, never contents", async () => {
+    await writeFile(join(dir, "reference.txt"), "Referenced text.\n");
+    await writeFile(join(packageDir, "materials", "good.txt"), "Bundled.\n");
+    await writeFile(join(packageDir, "materials", "logo.png"), "png");
+    await writeFile(
+      join(packageDir, "materials", "font.woff2"),
+      Buffer.from([0, 1, 2]),
+    );
+    const locators = [
+      "reference.txt",
+      "materials/good.txt",
+      "materials/logo.png",
+      "materials/font.woff2",
+    ];
+    await node("reference", locators);
     const packet = await pullGhostNodes(await snapshot(), {
       ids: ["reference"],
       repoRoot: dir,
     });
-    const materials = packet.nodes[0].materials;
-    expect(materials).toHaveLength(1);
-    const delivered = materials?.[0];
-    if (bytes <= INLINE_BYTES) {
-      expect(delivered).toMatchObject({
+    expect(packet.nodes[0].materials).toEqual([
+      {
         locator: "reference.txt",
         tier: "referenced",
-        inlined: text,
-        untrusted: true,
-      });
-      expect(delivered).not.toHaveProperty("omitted");
-    } else {
-      expect(delivered).toMatchObject({
-        locator: "reference.txt",
-        tier: "referenced",
-        omitted: true,
-        reason: "exceeds 8 KB inline limit",
-      });
-      expect(delivered).not.toHaveProperty("inlined");
-    }
+        path: "reference.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "materials/good.txt",
+        tier: "bundled",
+        path: ".ghost/materials/good.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "materials/logo.png",
+        tier: "bundled",
+        path: ".ghost/materials/logo.png",
+        contentKind: "image",
+      },
+      {
+        locator: "materials/font.woff2",
+        tier: "bundled",
+        path: ".ghost/materials/font.woff2",
+        contentKind: "binary",
+      },
+    ]);
+    expect(packet).not.toHaveProperty("materialCounts");
+    expect(packet.nodes[0]).not.toHaveProperty("declaredMaterials");
+    expect(JSON.stringify(packet.nodes[0].materials)).not.toContain(
+      "Referenced text",
+    );
   });
 
-  it("delivers large bundled text in full rather than applying the referenced threshold", async () => {
-    const text = textBytes(INSPECT_BYTES + 1);
-    await writeFile(join(packageDir, "materials", "large.txt"), text);
+  it("does not read a file of any size when pulling", async () => {
+    const large = join(packageDir, "materials", "large.txt");
+    await writeFile(large, "");
+    await truncate(large, INSPECT_BYTES * 8);
     await node("reference", ["materials/large.txt"]);
     const packet = await pullGhostNodes(await snapshot(), {
       ids: ["reference"],
       repoRoot: dir,
     });
-    expect(packet.nodes[0].materials).toHaveLength(1);
-    expect(packet.nodes[0].materials?.[0]).toMatchObject({
-      tier: "bundled",
-      inlined: text,
-      untrusted: true,
-    });
-    expect(packet.materialCounts).toEqual({ inlined: 1, omitted: 0 });
+    expect(packet.nodes[0].materials).toEqual([
+      {
+        locator: "materials/large.txt",
+        tier: "bundled",
+        path: ".ghost/materials/large.txt",
+        contentKind: "text",
+      },
+    ]);
   });
 
-  it("accounts for every declaration without disguising unavailable material as delivered content", async () => {
-    const locators = [
-      "materials/good.txt",
-      "materials/binary.png",
-      "materials/invalid.txt",
-      "materials/missing.txt",
-      "https://example.com/brand",
-    ];
-    const text = "Complete reference 日本語 🧭.\n";
-    await writeFile(join(packageDir, "materials", "good.txt"), text);
-    await writeFile(
-      join(packageDir, "materials", "binary.png"),
-      Buffer.from([0, 1, 2]),
+  it("marks missing and escaping files unavailable instead of dropping them", async () => {
+    const outside = `${dir}-outside`;
+    await mkdir(outside, { recursive: true });
+    await writeFile(join(outside, "secret.txt"), "Secret.\n");
+    await symlink(
+      join(outside, "secret.txt"),
+      join(packageDir, "materials", "escape.txt"),
     );
-    await writeFile(
-      join(packageDir, "materials", "invalid.txt"),
-      Buffer.from([0xff]),
-    );
+    const locators = ["materials/missing.txt", "materials/escape.txt"];
     await node("reference", locators);
     const packet = await pullGhostNodes(await snapshot(), {
       ids: ["reference"],
@@ -126,23 +142,24 @@ describe("whole material content and explicit delivery outcomes", () => {
     });
     const materials = packet.nodes[0].materials ?? [];
     expect(materials.map((material) => material.locator)).toEqual(locators);
-    expect(materials[0]).toMatchObject({ inlined: text, untrusted: true });
-    expect(materials.slice(1).map((material) => material.reason)).toEqual([
-      "image inspect-pointer",
-      "not valid UTF-8 text",
-      "matched no local files",
-      "external locator; use an available host connection if the task requires it",
-    ]);
-    for (const material of materials.slice(1)) {
-      expect(material.omitted).toBe(true);
-      expect(material).not.toHaveProperty("inlined");
-    }
-    expect(packet.materialCounts).toEqual({ inlined: 1, omitted: 4 });
+    expect(materials[0]).toMatchObject({
+      tier: "bundled",
+      path: ".ghost/materials/missing.txt",
+      unavailable: "matched no local file",
+    });
+    expect(materials[1]).toMatchObject({
+      tier: "bundled",
+      path: ".ghost/materials/escape.txt",
+      unavailable: "resolved path escapes the repo",
+    });
+    expect(JSON.stringify(materials)).not.toContain("Secret");
   });
 
-  it("resolves all shared-material pointers to the complete content carried by the cover", async () => {
-    const text = textBytes(16384);
-    await writeFile(join(packageDir, "materials", "shared.txt"), text);
+  it("lists a path shared by several nodes under each of them, cover included", async () => {
+    await writeFile(
+      join(packageDir, "materials", "shared.txt"),
+      textBytes(16384),
+    );
     await writeFile(
       join(packageDir, "manifest.yml"),
       "schema: ghost.package/v1\nid: delivery-test\ncover: cover\n",
@@ -154,23 +171,32 @@ describe("whole material content and explicit delivery outcomes", () => {
       ids: ["second", "first"],
       repoRoot: dir,
     });
+    const expected = [
+      {
+        locator: "materials/shared.txt",
+        tier: "bundled",
+        path: ".ghost/materials/shared.txt",
+        contentKind: "text",
+      },
+    ];
     expect(packet.cover.state).toBe("resolved");
     if (packet.cover.state !== "resolved")
       throw new Error("fixture cover missing");
-    const carrier = packet.cover.node.materials?.[0];
-    expect(carrier).toMatchObject({ inlined: text, untrusted: true });
+    expect(packet.cover.node.materials).toEqual(expected);
     expect(packet.nodes.map((entry) => entry.id)).toEqual(["second", "first"]);
     for (const entry of packet.nodes) {
-      expect(entry.materials).toHaveLength(1);
-      expect(entry.materials?.[0]).toMatchObject({
-        locator: carrier?.locator,
-        path: carrier?.path,
-        omitted: true,
-        reason: `content inlined above under node ${packet.cover.id}`,
-      });
-      expect(entry.materials?.[0]).not.toHaveProperty("inlined");
+      expect(entry.materials).toEqual(expected);
     }
-    expect(packet.materialCounts).toEqual({ inlined: 1, omitted: 2 });
+  });
+
+  it("leaves node bodies unmodified", async () => {
+    await writeFile(join(packageDir, "materials", "a.txt"), "A.\n");
+    await node("reference", ["materials/a.txt"]);
+    const packet = await pullGhostNodes(await snapshot(), {
+      ids: ["reference"],
+      repoRoot: dir,
+    });
+    expect(packet.nodes[0].body).toBe("Read each required reference.");
   });
 
   it.each([

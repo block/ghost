@@ -15,7 +15,8 @@ signature; a rectangular button is not a variant, it is a different design
 system.
 
 20px is a considered position: rounder than default shadcn, but not bubbly.
-Use the radius system as restraint, not as decoration.
+Use the radius system as restraint, not as decoration. The `.button` and
+`.surface` classes in `materials/primitives.css` already apply both roles.
 
 To adapt: edit the `--radius-control` and `--radius-surface` values in
 `materials/tokens.css` and restate this node's current answer. The

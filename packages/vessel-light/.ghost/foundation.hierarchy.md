@@ -9,7 +9,7 @@ materials:
 
 Hierarchy is a closed vocabulary, not a size slider. Every piece of text and
 every control picks from a named set; anything outside the set is a broken
-primitive, not a variant.
+primitive, not a variant. The sets are classes in `materials/primitives.css`.
 
 Variant names are jobs, not decoration. Display leads a rare editorial
 moment. Headline names a section. Title anchors a card, dialog, or compact
@@ -37,7 +37,7 @@ column wobble, and a wobbling column reads as sloppy arithmetic. Mono already
 carries tabular alignment for machine detail; the rule extends to any numeric
 data in product UI.
 
-The form reference shows the intended decision order: stacked labels and
+The form reference, `materials/examples/composition.form.html`, shows the intended decision order: stacked labels and
 fields, compact helper text, one submit, secondary escape. Copy the decision
 order before adjusting surface detail.
 

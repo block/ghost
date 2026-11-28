@@ -31,7 +31,7 @@ describe("explicit review packet", () => {
     );
     await writeFile(
       join(packageDir, "component.button.md"),
-      `---\nfor: Composing an action.\nmaterials:\n  - locator: components/button.tsx\n    note: Canonical control implementation\n  - https://example.com/button\n---\n\n${BUTTON}\n`,
+      `---\nfor: Composing an action.\nmaterials:\n  - components/button.tsx\n---\n\n${BUTTON}\n`,
     );
     await writeFile(
       join(packageDir, "voice.md"),
@@ -61,7 +61,7 @@ describe("explicit review packet", () => {
     );
   }
 
-  it("includes unchanged material guidance, full declarations, and every check baseline", async () => {
+  it("includes unchanged material guidance, bare material paths, and every check baseline", async () => {
     const result = await packet(["component.button"]);
     expect(result.materialNodes).toEqual([]);
     expect(result.explicitNodeIds).toEqual(["component.button"]);
@@ -71,13 +71,7 @@ describe("explicit review packet", () => {
         kind: "component",
         for: "Composing an action.",
         prose: BUTTON,
-        materials: [
-          {
-            locator: "components/button.tsx",
-            note: "Canonical control implementation",
-          },
-          "https://example.com/button",
-        ],
+        materials: ["components/button.tsx"],
       },
     ]);
     const check = result.checks.find((item) => item.id === "button");
@@ -97,8 +91,7 @@ describe("explicit review packet", () => {
     const markdown = formatReviewPacket(result);
     expect(markdown).toContain("Explicit guidance");
     expect(markdown).toContain(BUTTON);
-    expect(markdown).toContain("Canonical control implementation");
-    expect(markdown).toContain("https://example.com/button");
+    expect(markdown).toContain("- `components/button.tsx`");
     expect(markdown).toContain(VOICE);
     expect(markdown).toContain("Offered via explicit guidance");
     expect(markdown.split("Use the approved button.")).toHaveLength(2);
@@ -176,7 +169,8 @@ describe("explicit review packet", () => {
     const markdown = formatReviewPacket(result);
     expect(markdown.split(BUTTON)).toHaveLength(2);
     expect(markdown.split(VOICE)).toHaveLength(2);
-    expect(markdown).toContain("https://example.com/button");
+    expect(markdown).toContain("Matched materials:");
+    expect(markdown).toContain("- `components/button.tsx`");
     expect(markdown).toContain("Also selected explicitly");
     expect(markdown).toContain("`component.button` (prose shown above)");
   });
@@ -216,11 +210,11 @@ describe("explicit review packet", () => {
     expect(result.checks.map((check) => check.id)).toEqual(["voice"]);
   });
 
-  it("accepts a nested ID with external-only materials without inventing local matches", async () => {
+  it("accepts a nested ID whose materials match no changed file without inventing local matches", async () => {
     await mkdir(join(packageDir, "email"));
     await writeFile(
       join(packageDir, "email", "receipt.md"),
-      "---\nfor: Transactional email.\nmaterials:\n  - https://example.com/receipt\n---\n\nKeep the receipt factual.\n",
+      "---\nfor: Transactional email.\nmaterials:\n  - emails/receipt.html\n---\n\nKeep the receipt factual; start from emails/receipt.html.\n",
     );
     await writeFile(
       join(packageDir, "checks", "receipt.md"),
@@ -231,13 +225,13 @@ describe("explicit review packet", () => {
     expect(result.materialNodes).toEqual([]);
     expect(result.explicitNodes?.[0]).toMatchObject({
       id: "email/receipt",
-      materials: ["https://example.com/receipt"],
-      prose: "Keep the receipt factual.",
+      materials: ["emails/receipt.html"],
+      prose: "Keep the receipt factual; start from emails/receipt.html.",
     });
     expect(result.checks.find((check) => check.id === "receipt")).toMatchObject(
-      { offered: "always", explicitVia: ["email/receipt"] },
+      { offered: "explicit", explicitVia: ["email/receipt"] },
     );
-    expect(formatReviewPacket(result)).toContain("https://example.com/receipt");
+    expect(formatReviewPacket(result)).toContain("- `emails/receipt.html`");
   });
 
   it("rejects unknown explicit IDs for programmatic packet callers too", async () => {

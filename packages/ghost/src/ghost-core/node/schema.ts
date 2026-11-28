@@ -21,19 +21,17 @@ const NodeRefSchema = z.string().min(1).regex(NODE_ID_PATTERN, {
 });
 
 const MaterialLocatorSchema = z
-  .string()
+  .string({
+    error: (issue) =>
+      typeof issue.input === "object" && issue.input !== null
+        ? "materials are bare file paths; move any note into the node body"
+        : undefined,
+  })
   .min(1)
   .superRefine((locator, ctx) => {
     const message = validateMaterialLocator(locator);
     if (message !== null) ctx.addIssue({ code: "custom", message });
   });
-
-const AnnotatedMaterialSchema = z
-  .object({
-    locator: MaterialLocatorSchema,
-    note: z.string().trim().min(1).optional(),
-  })
-  .strict();
 
 /**
  * Zod schema for a `ghost.node/v1` frontmatter block.
@@ -45,9 +43,7 @@ const AnnotatedMaterialSchema = z
 export const GhostNodeFrontmatterSchema = z
   .object({
     for: z.string().min(1).optional(),
-    materials: z
-      .array(z.union([MaterialLocatorSchema, AnnotatedMaterialSchema]))
-      .optional(),
+    materials: z.array(MaterialLocatorSchema).optional(),
     // The retrieval payload field is `for`. Reject near-miss keys that would
     // otherwise ride along silently and leave the node invisible to gather.
     context: z

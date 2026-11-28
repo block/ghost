@@ -13,13 +13,9 @@ export {
 export { serializeNode } from "./serialize.js";
 export {
   carriesConcreteMaterial,
-  extractSkeletonFences,
-  extractSkeletonSections,
   type FencedBlock,
   hasSubstantialFencedExample,
   hasThreeLineFence,
-  type SkeletonSection,
-  stripSkeletonSections,
 } from "./steering.js";
 export {
   GHOST_NODE_SCHEMA,

@@ -70,9 +70,19 @@ describe.runIf(hasBuiltExports)("built public exports", () => {
 
     expect(core.parseCheckReference).toBeTypeOf("function");
     expect(core.sliceNodeSection).toBeTypeOf("function");
-    expect(core.materialLocator).toBeTypeOf("function");
-    expect(core.normalizeMaterial).toBeTypeOf("function");
-    expect(core.externalLocatorScheme).toBeTypeOf("function");
+    expect(core.resolveMaterials).toBeTypeOf("function");
+    expect(core.validateMaterialLocator).toBeTypeOf("function");
+    for (const retired of [
+      "materialLocator",
+      "normalizeMaterial",
+      "externalLocatorScheme",
+      "classifyMaterialLocator",
+      "transportMaterials",
+      "parseGlossary",
+      "extractSkeletonSections",
+    ]) {
+      expect(core).not.toHaveProperty(retired);
+    }
   });
 
   it("exposes the embedded host contract", async () => {

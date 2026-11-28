@@ -38,7 +38,6 @@ function writeProject() {
     join(pkg, "manifest.yml"),
     "schema: ghost.package/v1\nid: test\n",
   );
-  writeFileSync(join(pkg, "glossary.md"), "Glossary prose\n");
   writeFileSync(
     join(pkg, "principle.test.md"),
     "---\ndescription: Test\n---\n\nNode prose here.\n",

@@ -1,90 +1,56 @@
 ---
-for: Any greenfield visual surface or first-draft copy.
+for: A first draft of a page, screen, deck, email, or copy, where the brand has not decided the point in question.
 ---
 
-Shared defaults: the model's median, not your brand. Every rule below is a
-**Default** — a starting position that protects unsteered work from generic
-model behavior, never an obligation. Explicit brand guidance in the cover, a
-foundation, or a matching context may deliberately replace any of them.
-Each rule is reject→replace. Delete every line your brand legitimately
-violates — `ghost validate` will warn on any check reference the deletion
-orphans — delete the paired flag too.
+These are the model's median, not your brand: what a model reaches for when
+nobody hands it one. Each holds until the brand decides otherwise. Delete any
+heading this brand legitimately does, and delete the flag in
+`checks/median-tells.md` that names it.
 
-These are not aesthetic opinions. Where a count is given, it is the measured
-convergence of 300 unsteered generations across three frontier models (the
-antimedian experiment): the defaults a model reaches for when nobody hands it
-a brand. An output showing several of these tells reads as generated,
-whatever else it does right. A deterministic floor rides alongside these
-rules in the paired check — mechanical tells like gradient-filled text,
-emoji as interface icons, em-dash pileups, and aphoristic cadence —
-verified at review, never steered in prose.
-
-### Hover-lift
-Reject hover-lift (`translateY` + growing shadow) as the default interaction
-→ confirm with color and background change at the package's fast
-duration. (measured: 341)
-
-### Indigo accent
-Reject the indigo/blue/purple default accent (`#4f46e5`, `#2563eb`,
-`#8b5cf6` family; purple/violet hue 260–310) → the package's declared
-palette; absent one, monochrome plus a single functional accent.
+Frequency is the signal. One gradient can be a choice; a gradient on every
+section is the median. The fix is usually a missing fact, not a different
+decoration: which color this brand owns, what this product actually does.
+Plain is not flat. Remove the default and keep a decision in its place.
 
 ### Dark theme
-Reject unprompted dark theme → the package's declared surface.
-Dark-to-look-cool and light-to-be-safe are the same retreat from a decision.
-(measured: 271)
+Use the brand's declared surface. Go dark only when the ask or the brand
+says so.
+
+### Indigo accent
+Take the accent from the brand's palette. Without one, stay monochrome with
+one functional accent, not indigo, blue, or violet.
 
 ### Gradients
-Reject gradient page and section backgrounds and gradient-filled CTAs → flat
-surfaces in semantic roles.
-
-### Side-stripe
-Reject side-stripe borders (a thick colored border on one side of a rounded
-card) — the single most recognizable tell of AI-generated UI → a full
-hairline border, a 4–8% surface tint, or a leading glyph.
-
-### Cream surface
-Reject the cream/sand/beige default surface (warm off-white; token names
-like `--cream`, `--sand`, `--parchment` are the tell) → a true off-white,
-the brand's own hue, or a committed color; warmth via accent and type, not
-the ground.
+Keep page, section, and button fills flat, in their color roles.
 
 ### Glassmorphism
-Reject glassmorphism (decorative backdrop blur) → flat surfaces with real
-borders and the package's elevation tiers.
+Separate layers with real borders and surfaces, not backdrop blur.
+
+### Side-stripe
+Mark a card's status with a full hairline border, a light tint, or a leading
+glyph, not a thick border on one side.
+
+### Cream surface
+Use a true off-white or the brand's own hue for the page. Carry warmth in the
+accent and the type.
+
+### Hover-lift
+Confirm a hover with a change of color or background, not lift and shadow.
 
 ### Chat bubbles
-Reject chat bubbles with initials-circle avatars for assistant turns →
-assistant text plain on the page surface; user turns marked compactly.
+Set assistant turns as plain text on the page. Mark the person's own turns
+compactly.
 
 ### Stock copy
-Reject stock template copy ("Simple, transparent pricing") → headings that
-state what this product specifically does.
+Write headings that say what this product specifically does.
 
 ### Celebration
-Reject celebration copy and UI (exclamation success, confetti language) →
-quiet factual confirmation.
-
-### Nested cards
-Reject nested cards and everything-in-cards → one surface level per region;
-interior hierarchy from spacing and type; spacing and alignment group
-without card overhead.
+Confirm success quietly, with the fact of what happened.
 
 ### Hero metric
-Reject the hero-metric template (big number + small label + supporting stats
-as default proof) → evidence specific to the product, or nothing. A
-prominent metric showing real user data is fine.
-
-### Every button primary
-Reject every button a primary button → one primary per view; the rest step
-down the package's emphasis ladder.
+Prove claims with evidence specific to the product, or leave the proof out. A
+metric that shows the person's own data is fine.
 
 ### Eyebrow kicker
-Reject an eyebrow kicker on every section → at most one, where the register
-sanctions it; one named kicker is voice, every-section is AI grammar.
-
-### Decorative motion
-Reject decorative looping animation (pulse/float/shimmer) and uniform
-fade-and-rise on every scrolled section → motion as evidence of state
-change; loops only for genuine loading; decoration never compensates for
-weak structure — fix spacing, copy, and hierarchy first.
+Put a kicker above a section heading at most once per page, where it names
+something.

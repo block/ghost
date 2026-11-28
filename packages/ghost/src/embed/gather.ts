@@ -4,7 +4,6 @@ import type {
   GhostGatherContract,
   GhostGatherCoverage,
   GhostGatherResult,
-  GhostMenuKind,
 } from "./types.js";
 
 export function gatherGhostPackage(
@@ -25,7 +24,6 @@ export function gatherGhostPackage(
       ]),
     ),
   }).filter((entry) => entry.id !== coverId);
-  const kinds = menuKinds(snapshot);
 
   return {
     kind: "menu",
@@ -37,7 +35,6 @@ export function gatherGhostPackage(
     },
     contract: gatherContract(snapshot.invalid.length === 0),
     coverage: menuCoverage(menu),
-    ...(kinds.length > 0 ? { kinds } : {}),
     nodes: menu,
   };
 }
@@ -53,7 +50,7 @@ export function normalizeAsk(ask: string | undefined): string | undefined {
  * instruction, not a description, since this is a contract, not a label.
  */
 export const GATHER_SELECTION_INSTRUCTION =
-  "Pull every node whose `for` payload matches the task. Skip clear non-matches; topic overlap alone is not a match. Do not rank matches or cap their count. When uncertain, pull unless the node's kind legend states a stricter rule.";
+  "Pull every node whose `for` payload matches the task. Skip clear non-matches; topic overlap alone is not a match. Do not rank matches or cap their count. When uncertain, pull.";
 
 export const GATHER_IF_NONE_APPLY_INSTRUCTION =
   "If no selectable node applies, run bare `ghost pull` to receive the cover and uncovered-guidance policy.";
@@ -93,17 +90,7 @@ export function menuCoverage(
     payloads: {
       materials: menu.filter((entry) => entry.materials !== undefined).length,
       fencedExamples: menu.filter((entry) => entry.hasFencedExample).length,
-      skeletons: menu.filter((entry) => entry.hasSkeleton).length,
     },
     withoutFor,
   };
-}
-
-function menuKinds(snapshot: GhostEmbedSnapshot): GhostMenuKind[] {
-  return (snapshot.glossary?.kinds ?? []).map((kind) => ({
-    name: kind.name,
-    // Later paragraphs may carry selection rules. Preserve the parsed purpose,
-    // including Markdown structure, rather than silently shortening its meaning.
-    purpose: kind.purpose.trim(),
-  }));
 }

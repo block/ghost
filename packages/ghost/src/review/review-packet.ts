@@ -1,10 +1,5 @@
 import { join } from "node:path";
-import {
-  type GhostCatalogNode,
-  type GhostMaterial,
-  materialLocator,
-  normalizeMaterial,
-} from "#ghost-core";
+import type { GhostCatalogNode, GhostMaterial } from "#ghost-core";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
 import { GHOST_MATERIALS_DIR } from "../scan/constants.js";
 import type { LoadedGhostPackage } from "../scan/ghost-package.js";
@@ -181,24 +176,16 @@ export function formatReviewPacket(packet: ReviewPacket): string {
       out.push(node.prose, "");
       out.push("Matched materials:");
       for (const locator of node.matchedMaterials) {
-        const declaration = node.materials.find(
-          (material) => materialLocator(material) === locator,
-        );
-        const note = declaration
-          ? normalizeMaterial(declaration).note
-          : undefined;
-        out.push(`- \`${locator}\`${note ? ` — Note: ${note}` : ""}`);
+        out.push(`- \`${locator}\``);
       }
       if (packet.explicitNodeIds?.includes(node.id)) {
         const additional = node.materials.filter(
-          (material) =>
-            !node.matchedMaterials.includes(materialLocator(material)),
+          (material) => !node.matchedMaterials.includes(material),
         );
         if (additional.length > 0) {
           out.push("Other declared materials (not diff matches):");
           for (const material of additional) {
-            const { locator, note } = normalizeMaterial(material);
-            out.push(`- \`${locator}\`${note ? `: ${note}` : ""}`);
+            out.push(`- \`${material}\``);
           }
         }
       }
@@ -226,8 +213,7 @@ export function formatReviewPacket(packet: ReviewPacket): string {
       if (node.materials.length > 0) {
         out.push("Declared materials (not diff matches):");
         for (const material of node.materials) {
-          const { locator, note } = normalizeMaterial(material);
-          out.push(`- \`${locator}\`${note ? `: ${note}` : ""}`);
+          out.push(`- \`${material}\``);
         }
         out.push("");
       }

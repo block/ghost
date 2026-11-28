@@ -1,12 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
 import { TextDecoder } from "node:util";
 import {
-  classifyMaterialLocator,
   type GhostMaterial,
   inferMaterialMime,
   isBinaryMaterial,
   isTextMime,
-  materialLocator,
   materialLocatorClaimsPath,
   resolveContainedRealFile,
   resolveLocalMaterialFile,
@@ -46,15 +44,6 @@ export async function inspectGhostMaterial(
   );
   if (declaredLocator === undefined) {
     return rejected(request, "locator is not declared by node");
-  }
-
-  const classified = classifyMaterialLocator(request.locator);
-  if (classified.kind === "url") {
-    return rejected(
-      request,
-      "network material inspection is disabled by policy",
-      "url",
-    );
   }
 
   const policy = normalizePolicy(request.policy);
@@ -233,10 +222,9 @@ function declaredMaterialLocator(
   repoRoot: string,
   packageDir: string,
 ): string | undefined {
-  const locators = declared.map(materialLocator);
+  const locators = [...declared];
   if (locators.includes(requested)) return requested;
-  const requestedKind = classifyMaterialLocator(requested);
-  if (requestedKind.kind !== "local") return undefined;
+  if (validateMaterialLocator(requested) !== null) return undefined;
   const requestedPath = resolveLocalMaterialLocator(requested, {
     repoRoot,
     packageDir,
@@ -268,7 +256,7 @@ function normalizePolicy(
 function rejected(
   request: Pick<InspectGhostMaterialRequest, "nodeId" | "locator">,
   reason: string,
-  tier?: "bundled" | "referenced" | "url",
+  tier?: "bundled" | "referenced",
   path?: string,
   byteLength?: number,
   mime?: string,

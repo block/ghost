@@ -41,14 +41,13 @@ describe("assembleCatalog (flat catalog assembly)", () => {
     expect(catalog.nodes.get("a/b/c")?.slug).toBe("c");
   });
 
-  it("derives concreteness from materials, substantial fences, and Skeleton sections", () => {
+  it("derives concreteness from materials and substantial fences", () => {
     const catalog = assembleCatalog({
       placedNodes: [
         placed("asset.tokens", {}, "Prose."),
         {
           ...placed("principle.sample", {}, "```txt\none\ntwo\nthree\n```"),
         },
-        placed("pattern.shell", {}, "## Skeleton\n\n```tsx\n<section />\n```"),
         placed("principle.short", {}, "```txt\none\n```"),
       ].map((node) =>
         node.id === "asset.tokens"
@@ -66,9 +65,6 @@ describe("assembleCatalog (flat catalog assembly)", () => {
     expect(catalog.nodes.get("asset.tokens")?.concrete).toBe(true);
     expect(catalog.nodes.get("principle.sample")?.concrete).toBe(true);
     expect(catalog.nodes.get("principle.sample")?.hasFencedExample).toBe(true);
-    expect(catalog.nodes.get("pattern.shell")?.concrete).toBe(true);
-    expect(catalog.nodes.get("pattern.shell")?.hasFencedExample).toBe(false);
-    expect(catalog.nodes.get("pattern.shell")?.hasSkeleton).toBe(true);
     expect(catalog.nodes.get("principle.short")?.concrete).toBe(false);
     expect(catalog.nodes.get("principle.short")?.hasFencedExample).toBe(false);
   });

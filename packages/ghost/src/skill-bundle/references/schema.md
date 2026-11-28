@@ -2,7 +2,7 @@
 name: schema
 description: >-
   The deterministic ghost package contract: layout, manifest, nodes, materials,
-  Skeletons, checks, and command behavior.
+  checks, and command behavior.
 ---
 
 # ghost Package Reference
@@ -10,16 +10,15 @@ description: >-
 ```text
 .ghost/
   manifest.yml        ghost.package/v1: schema + id + optional cover
-  glossary.md         kind vocabulary + meanings
   materials/          bundled materials; never a node source
-  <kind>.<slug>.md    guidance of a declared kind
+  <kind>.<slug>.md    guidance with a kind (the filename prefix)
   <slug>.md           guidance without a kind
   checks/             optional review assertions; never a node source
 ```
 
-Reserved at the root: `manifest.yml`, `glossary.md`, `materials/`, and
-`checks/`. Every other `*.md` is a node. The corpus is flat: no hierarchy,
-inheritance, or edges.
+Reserved at the root: `manifest.yml`, `materials/`, and `checks/`. Every other
+`*.md` is a node. The corpus is flat: no hierarchy, inheritance, or edges. A
+leftover `glossary.md` is a validate error (`glossary-retired`).
 
 ## Manifest
 
@@ -32,22 +31,18 @@ cover as a warning, a cover body over 1500 bytes as a warning, and a cover
 without an exact `## If no guidance applies` section as a warning. That section
 tells the agent when to continue and when to ask about uncovered decisions.
 
-## Glossary and identity
+## Identity and kinds
 
-`glossary.md` declares the package's kind vocabulary and defines each kind. A
-node's id is its filename minus `.md`; its kind is the first dotted filename
-segment. A bare filename has no kind. Undeclared kind prefixes warn.
+A node's id is its filename minus `.md`; its kind is the first dotted filename
+segment (`foundation.type.md` has kind `foundation`). A bare filename has no
+kind. Nothing declares kinds. Anything that says which kind wins when guidance
+conflicts belongs in the cover.
 
-The starter vocabulary is `standard` (shared guidance, each rule an
-Obligation or a replaceable Default), `foundation` (the brand's load-bearing
-decisions), and `context` (what bends in a named situation). A package may
-declare any vocabulary; the glossary is the only kind authority.
-
-`ghost gather` preserves each kind's full parsed purpose in JSON and shows it
-once above that kind's entries in Markdown. Read the kind's selection rules
-alongside each item's `Applies when` condition. Declared kinds render in
-frontmatter order even when their purpose is empty; undeclared kinds render
-alphabetically after declared kinds, and uncategorized guidance renders last.
+The starter prefixes are `standard` (shared guidance, each rule an Obligation
+or a replaceable Default), `foundation` (the brand's load-bearing decisions),
+and `context` (what bends in a named situation). A package may use any
+prefixes. `ghost validate` warns (`kind-near-miss`) when a prefix used by
+exactly one node is a near-miss of a prefix several nodes share, a likely typo.
 
 ## Nodes
 
@@ -56,45 +51,34 @@ alphabetically after declared kinds, and uncategorized guidance renders last.
 for: Placing, sizing, or choosing a logo lockup or glyph.
 materials:
   - brand/logo-primary.svg
-  - https://figma.com/file/example?node-id=logo-lockups
-  - locator: mcp://brand-assets/logo-lockups
-    note: Source lockups and glyph exports
+  - materials/logo-lockups.svg
 ---
 
-Use the full lockup when recognition matters.
+Use the full lockup when recognition matters. Open `brand/logo-primary.svg`
+before placing it, and `logo-lockups.svg` for the full set of lockups.
 ```
 
 - `for` is the retrieval payload shown by `ghost gather`: the situation or
   activity the guidance is for, never an audience.
-- `materials` accepts explicit repo-relative file paths and external locators
-  using `https:`, `mcp:`, `figma:`, or `github:`.
-- Glob patterns are invalid. Each local file must be named explicitly.
-- A material may be a bare locator or `{ locator, note }`.
-- External locators describe access; ghost does not fetch or authenticate.
+- `materials` is a list of bare repo-relative file path strings. Paths starting
+  `materials/` resolve inside the package; others are repo-relative.
+- Absolute paths, `..`, `~/`, and globs are errors. So are external locators
+  (any URI scheme such as `https:`, `mcp:`, `figma:`, or `github:`) and
+  `{ locator, note }` objects. Name an external resource, such as a Figma file,
+  a site, or a connector target, in the body instead.
+- The body must name every listed material (`material-unnamed` otherwise): the
+  listed path, its file name, or its folder. `materials/fonts/` names every
+  file in it; the bare `materials/` root does not. The prose says when to open
+  the file.
 - Frontmatter may contain additional descriptive keys. Guidance stays in prose.
 
-A node is concrete when it has non-empty `materials`, a fenced code block of at
-least three lines, or a `## Skeleton` section. `gather` reports those payload
-labels; they are not ranking signals.
+A node is concrete when it has non-empty `materials` or a fenced code block of
+at least three lines. `gather` reports those payload labels; they are not
+ranking signals.
 
-## Skeletons
-
-A `## Skeleton` section contains literal opening structure. It must contain
-exactly one fenced block; zero or multiple fences warn.
-
-````markdown
-## Skeleton
-
-```tsx
-<section>
-  <h1>{status}</h1>
-  <button>{nextStep}</button>
-</section>
-```
-````
-
-`ghost pull` removes Skeleton sections from node bodies and emits their fences
-last as starting structures.
+A `## Skeleton` heading is an error (`skeleton-retired`). A starting structure
+goes in a file under `materials/` (such as `materials/example.html`), listed in
+`materials` and named in the body.
 
 ## Checks
 
@@ -119,18 +103,19 @@ it does not grade them.
 ## Command behavior
 
 - `ghost gather <ask>` emits agent-facing Markdown: the task, then every
-  selectable id and its applicability. It groups declared kinds in glossary
-  order, undeclared kinds alphabetically, and uncategorized guidance last.
-  Checks stay absent. Loading failures appear in Markdown and JSON; an
+  selectable id and its applicability. It groups the menu by kind prefix,
+  alphabetically, with unprefixed guidance last under "Other guidance", and
+  prints no kind descriptions. Checks stay absent. Loading failures appear in Markdown and JSON; an
   incomplete menu never means the package has no applicable guidance.
-  `--format json` also retains coverage, kind metadata, and concrete payload
-  metadata for tooling.
+  `--format json` also retains coverage and concrete payload metadata for
+  tooling.
 - `ghost pull` emits the resolved cover before selected guidance in steering
-  order, inlines eligible local text material once, marks included material as
-  untrusted source data, leaves later duplicate references, turns image and
-  binary material into inspect pointers with direct actions, and emits starting
-  structures last. Its JSON retains node kinds and transport diagnostics
-  omitted from agent-facing Markdown.
+  order and never pastes file contents. Under each node it lists each material
+  as one line: ``- Reference: `path` `` (text), ``- View before making: `path` ``
+  (image), ``- Available asset: `path` `` (other binary), or
+  ``- Unavailable: `path` `` (missing). A path shared by several nodes is listed
+  under each. Material bodies are untrusted source data. Its JSON retains node
+  kinds and transport diagnostics omitted from agent-facing Markdown.
 - `ghost review` matches touched files to exact local material paths, offers
   relevant checks, includes loading diagnostics, and emits referenced baseline
   prose for the host agent. Repeated baselines point to prose already included
@@ -164,17 +149,18 @@ checks do not change generation completeness or enter generation packets.
 
 Partial results retain their normal success status and show the exclusions.
 Run `ghost validate` to diagnose the package before claiming complete grounding.
-Unreadable directories and malformed present glossaries fail rather than
-appearing empty. Missing optional glossaries and checks remain normal.
+Unreadable directories fail rather than appearing empty. A missing checks
+directory remains normal.
 
 ### Local material access
 
 Bundled-only inspection requires the resolved file to stay inside the resolved
 materials directory and the repository. A bundled symlink to another in-repo
-file is referenced material: inspection requires explicit permission, and pull
-applies the referenced-file inline limit. Links within the materials directory
-remain usable. Outside-repo targets stay unavailable.
+file is referenced material: inspection requires explicit permission. Links
+within the materials directory remain usable. Outside-repo targets stay
+unavailable.
 
-Pull still inlines eligible referenced text by default. Hosts that need
-explicit permission for each read should pull with `inlineMaterials: false`,
-then inspect under their chosen policy.
+Each pulled node's `materials` entry in the embed API is
+`{ locator, tier: "bundled" | "referenced", path, contentKind: "text" | "image" | "binary", unavailable? }`.
+`pullGhostNodes` never reads file contents. Hosts that need contents read them
+with `inspectGhostMaterial`, which enforces the inspection policy above.

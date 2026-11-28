@@ -80,7 +80,6 @@ function formatGatherJson(menu: GhostGatherResult): Record<string, unknown> {
     contract: menu.contract,
     next: { command: "ghost pull [<id>…]" },
     coverage: menu.coverage,
-    ...(menu.kinds !== undefined ? { kinds: menu.kinds } : {}),
     nodes: menu.nodes,
   };
 }
@@ -110,12 +109,8 @@ function formatMenuMarkdown(menu: GhostGatherResult): string {
     "",
   ];
 
-  const kinds = menu.kinds ?? [];
-  const groups = groupMenuByKind(menu.nodes, kinds);
-  for (const group of groups) {
+  for (const group of groupMenuByKind(menu.nodes)) {
     lines.push(group.kind ? `### ${group.kind}` : "### Other guidance", "");
-    const purpose = kinds.find((kind) => kind.name === group.kind)?.purpose;
-    if (purpose) lines.push(purpose, "");
     for (const entry of group.entries) {
       lines.push(`- \`${entry.id}\``);
       if (entry.for?.trim()) {
@@ -133,37 +128,26 @@ interface MenuGroup {
   entries: CatalogMenuEntry[];
 }
 
-function groupMenuByKind(
-  menu: readonly CatalogMenuEntry[],
-  kinds: NonNullable<GhostGatherResult["kinds"]>,
-): MenuGroup[] {
-  const declaredOrder = kinds.map((kind) => kind.name);
-  const declaredSet = new Set(declaredOrder);
+/**
+ * Group menu entries by filename prefix for readability. Prefixes sort
+ * alphabetically; nodes without a prefix come last. Grouping carries no
+ * selection meaning.
+ */
+function groupMenuByKind(menu: readonly CatalogMenuEntry[]): MenuGroup[] {
   const groups = new Map<string | undefined, CatalogMenuEntry[]>();
-
   for (const entry of menu) {
-    const key = entry.kind;
-    const group = groups.get(key);
-    if (group) {
-      group.push(entry);
-    } else {
-      groups.set(key, [entry]);
-    }
+    const group = groups.get(entry.kind);
+    if (group) group.push(entry);
+    else groups.set(entry.kind, [entry]);
   }
-
   for (const group of groups.values()) {
     group.sort((a, b) => a.id.localeCompare(b.id));
   }
-
-  const undeclaredKinds = [...groups.keys()]
-    .filter((key): key is string => key !== undefined && !declaredSet.has(key))
-    .sort((a, b) => a.localeCompare(b));
-
   const orderedKeys: (string | undefined)[] = [
-    ...declaredOrder.filter((kind) => groups.has(kind)),
-    ...undeclaredKinds,
+    ...[...groups.keys()]
+      .filter((key): key is string => key !== undefined)
+      .sort((a, b) => a.localeCompare(b)),
     ...(groups.has(undefined) ? [undefined] : []),
   ];
-
   return orderedKeys.map((kind) => ({ kind, entries: groups.get(kind) ?? [] }));
 }

@@ -6,7 +6,8 @@ materials:
 
 ## Usage
 
-All layout is stacks. Rhythm comes from relationships between siblings, not
+All layout is stacks, built with the `.stack` classes in
+`materials/primitives.css`. Rhythm comes from relationships between siblings, not
 from isolated margins pasted onto whichever element was last touched.
 
 Choose the gap that states the relationship. Ad-hoc margins between siblings

@@ -16,7 +16,8 @@ Tool calls are operational evidence. The prompt input is one bordered
 surface; the textarea region stays empty of controls so writing remains the
 focus.
 
-Use the conversation reference when building any AI thread, agent console,
+Use the conversation reference,
+`materials/examples/composition.conversation.html`, when building any AI thread, agent console,
 review assistant, or prompt composer. It carries the grammar that agents most
 often get wrong.
 

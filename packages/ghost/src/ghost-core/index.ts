@@ -31,48 +31,30 @@ export {
 } from "./check/index.js";
 // --- CLI exit-code contract ---
 export { EXIT, UsageError } from "./errors.js";
-// --- Glossary (reserved ghost vocabulary slot) ---
-export {
-  type GhostGlossaryDocument,
-  GhostGlossaryFrontmatterSchema,
-  type GhostGlossaryKind,
-  type GhostGlossaryParseResult,
-  parseGlossary,
-} from "./glossary.js";
 export {
   inferMaterialMime,
   isBinaryMaterial,
   isTextMime,
   listBundledMaterialFiles,
   type MaterialMimeInfo,
+  type MaterialTier,
   type MaterialTransportOptions,
-  type MaterialTransportResult,
   materialLocatorClaimsPath,
   type ResolvedLocalMaterialFile,
+  type ResolvedMaterial,
   resolveContainedRealFile,
   resolveLocalMaterialFile,
   resolveLocalMaterialLocator,
-  type TransportedMaterial,
-  type TransportedMaterialTier,
-  transportMaterials,
+  resolveMaterials,
 } from "./material-transport.js";
 // --- Materials (node locators) ---
 export {
-  type ClassifiedGhostMaterialLocator,
-  classifyMaterialLocator,
-  externalLocatorScheme,
-  type GhostAnnotatedMaterial,
   type GhostMaterial,
-  type GhostMaterialLocatorKind,
-  materialLocator,
-  normalizeMaterial,
   validateMaterialLocator,
 } from "./materials.js";
 // --- Node (ghost.node/v1) — the markdown node artifact ---
 export {
   carriesConcreteMaterial,
-  extractSkeletonFences,
-  extractSkeletonSections,
   type FencedBlock,
   GHOST_NODE_SCHEMA,
   type GhostNodeDocument,
@@ -87,9 +69,7 @@ export {
   NodeRefSchema,
   type ParseNodeResult,
   parseNode,
-  type SkeletonSection,
   serializeNode,
-  stripSkeletonSections,
 } from "./node/index.js";
 // --- ghost package manifest ---
 export type { GhostPackageManifest } from "./package-manifest.js";

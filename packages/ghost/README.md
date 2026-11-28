@@ -44,7 +44,7 @@ ghost gather    shows the complete guidance menu
 Your agent      selects every item that applies
    │
    ▼
-ghost pull      delivers the selected guidance and materials
+ghost pull      delivers the selected guidance and lists its materials
    │
    ▼
 Your agent      makes the work; you review the result
@@ -58,7 +58,6 @@ shape of the whole package, then loads only what the current task needs.
 ```text
 .ghost/
 ├── manifest.yml             package identity and cover
-├── glossary.md              your vocabulary
 ├── brand.md                 guidance every task receives
 ├── foundation.voice.md      a broad brand decision
 ├── payment-failure.md       guidance for a specific situation
@@ -141,7 +140,7 @@ npx ghost pull payment-failure foundation.voice
 
 `gather` shows every valid, selectable guidance item. It does not filter or
 rank the menu. The agent selects every item that applies and uses `pull` to
-load the full guidance, the package cover, and eligible materials.
+load the full guidance, the package cover, and a list of materials to open.
 
 ## What ghost changes
 

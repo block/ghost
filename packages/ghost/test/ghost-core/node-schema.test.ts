@@ -82,11 +82,7 @@ describe("ghost.node/v1 schema", () => {
         for: "Checkout trust signals.",
         materials: [
           "src/components/checkout/trust-signals.tsx",
-          "https://example.com/logo.svg",
-          {
-            locator: "mcp://brand-assets/checkout-marks",
-            note: "Approved payment marks",
-          },
+          "src/assets/logo.svg",
         ],
         audience: "enterprise",
         stage: "purchase",
@@ -99,71 +95,58 @@ describe("ghost.node/v1 schema", () => {
     expect(reparsed.node?.body).toBe(original.body);
   });
 
-  it("accepts supported external locators", () => {
+  it("accepts local file paths as materials", () => {
     for (const locator of [
-      "https://example.com/logo.svg",
-      "mcp://brand-assets/logo-lockups",
-      "github:acme/brand-assets",
-      "figma://file/abc123",
+      "src/components/button.tsx",
+      "materials/logo.svg",
+      "./materials/tokens.css",
     ]) {
       expect(lintGhostNode(node(`materials:\n  - ${locator}`)).errors).toBe(0);
     }
   });
 
-  it("rejects targetless external locators", () => {
-    for (const protocol of ["mcp", "figma", "github"]) {
-      for (const suffix of [
-        ":",
-        "://",
-        ":/",
-        ":///",
-        ":////",
-        ":\\\\",
-        ":%2F",
-        ":%5c",
-        ":/%2F\\%5C",
-        ":%252F",
-        ":%25255C",
-      ]) {
-        expect(
-          lintGhostNode(node(`materials:\n  - ${protocol}${suffix}`)).errors,
-        ).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("rejects external locator protocols outside the allowlist", () => {
+  it("rejects any URI scheme in a material", () => {
     for (const locator of [
+      "https://example.com/logo.svg",
       "http://example.com/assets",
+      "mcp://brand-assets/logo-lockups",
+      "github:acme/brand-assets",
+      "figma://file/abc123",
       "file:///tmp/logo.svg",
       "data:text/plain,secret",
       "javascript:alert(1)",
-      "shell:rm",
-      "command:open",
       "ftp://example.com/assets",
       "chrome-extension://extension-id/asset.svg",
     ]) {
-      expect(
-        lintGhostNode(node(`materials:\n  - ${locator}`)).errors,
-      ).toBeGreaterThan(0);
+      const report = lintGhostNode(node(`materials:\n  - ${locator}`));
+      expect(report.errors, locator).toBeGreaterThan(0);
     }
   });
 
-  it("rejects empty notes and unknown annotated material keys", () => {
+  it("rejects an https material with a message that points to the body", () => {
+    const report = lintGhostNode(
+      node("materials:\n  - https://example.com/logo.svg"),
+    );
+    expect(report.errors).toBeGreaterThan(0);
     expect(
-      lintGhostNode(
-        node(
-          "materials:\n  - locator: mcp://brand-assets/logos\n    note: '  '",
-        ),
-      ).errors,
-    ).toBeGreaterThan(0);
+      report.issues.some((issue) =>
+        issue.message.includes("local file paths only"),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects `{ locator, note }` material objects", () => {
+    const report = lintGhostNode(
+      node(
+        "materials:\n  - locator: src/logo.svg\n    note: Approved payment marks",
+      ),
+    );
+    expect(report.errors).toBeGreaterThan(0);
     expect(
-      lintGhostNode(
-        node(
-          "materials:\n  - locator: mcp://brand-assets/logos\n    provider: mcp",
-        ),
-      ).errors,
-    ).toBeGreaterThan(0);
+      report.issues.some((issue) =>
+        issue.message.includes("materials are bare file paths"),
+      ),
+    ).toBe(true);
   });
 
   it("serializes free-form frontmatter keys deterministically after known keys", () => {

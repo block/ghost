@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
-import type { GhostCheckFrontmatter } from "#ghost-core";
-import { type GhostCatalogNode, parseGlossary, UsageError } from "#ghost-core";
-import { isMissingPathError } from "../internal/fs.js";
+import type { GhostCatalogNode, GhostCheckFrontmatter } from "#ghost-core";
 import type { LoadedCheck } from "../scan/check-files.js";
 import type { GhostPackagePaths } from "../scan/ghost-package.js";
 import { loadGhostPackage } from "../scan/ghost-package.js";
@@ -14,7 +11,6 @@ export async function loadGhostSnapshot(
   const loaded = await loadGhostPackage(paths);
   const nodes = snapshotMap(cloneNodeMap(loaded.catalog.nodes));
   const cover = resolveCoverState(loaded.manifest.cover, nodes);
-  const glossary = await loadSnapshotGlossary(paths.glossary);
 
   return deepFreeze({
     package: {
@@ -27,7 +23,6 @@ export async function loadGhostSnapshot(
       nodes,
     },
     cover,
-    ...(glossary ? { glossary } : {}),
     checks: snapshotMap(cloneCheckMap(loaded.checks)),
     invalid: loaded.invalid.map((entry) => ({ ...entry })),
     invalidChecks: loaded.invalidChecks.map((entry) => ({ ...entry })),
@@ -86,36 +81,6 @@ function cloneCheckFrontmatter(
     ...(frontmatter.references
       ? { references: [...frontmatter.references] }
       : {}),
-  };
-}
-
-async function loadSnapshotGlossary(
-  glossaryPath: string,
-): Promise<GhostEmbedSnapshot["glossary"] | undefined> {
-  let raw: string;
-  try {
-    raw = await readFile(glossaryPath, "utf-8");
-  } catch (err) {
-    if (isMissingPathError(err)) return undefined;
-    throw new Error(
-      `Cannot read glossary "${glossaryPath}": ${err instanceof Error ? err.message : String(err)}. Check the path and read permissions, then retry.`,
-      { cause: err },
-    );
-  }
-  let result: ReturnType<typeof parseGlossary>;
-  try {
-    result = parseGlossary(raw);
-    if (result.glossary === null) {
-      throw new Error(result.errors[0] ?? "invalid glossary");
-    }
-  } catch (err) {
-    throw new UsageError(
-      `Cannot load glossary "${glossaryPath}": ${err instanceof Error ? err.message : String(err)}. Fix glossary.md frontmatter (for example, kinds: []), then run \`ghost validate\`.`,
-    );
-  }
-  return {
-    path: glossaryPath,
-    kinds: result.glossary.kinds.map((kind) => ({ ...kind })),
   };
 }
 

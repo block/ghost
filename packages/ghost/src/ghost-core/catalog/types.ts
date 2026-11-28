@@ -14,14 +14,12 @@ export interface GhostCatalogNode {
   slug: string;
   /** Retrieval payload shown in gather: the situation or activity this guidance is for. */
   for?: string;
-  /** Optional bare or annotated material locators carried by the authored node. */
+  /** Repo-relative material paths carried by the authored node. */
   materials?: GhostMaterial[];
-  /** True when the node carries a material locator, substantial fence, or Skeleton. */
+  /** True when the node carries a material path or a substantial fence. */
   concrete: boolean;
   /** True when the node body carries a fenced block of at least 3 lines. */
   hasFencedExample: boolean;
-  /** True when the node declares a `## Skeleton` section. */
-  hasSkeleton: boolean;
   body: string;
 }
 

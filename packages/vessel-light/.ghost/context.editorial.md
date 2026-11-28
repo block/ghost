@@ -21,6 +21,9 @@ Monochrome remains the spine, but editorial is the loud end of the expression
 ladder (see foundation.palette). Commit to few colors at scale; variety is
 where expression collapses into decoration.
 
+Start from `materials/examples/composition.editorial.html`. The display and
+dark-surface tokens it uses live in `materials/tokens.css`.
+
 A hero built at product scale reads as timid. Timidity is drift here, exactly
 as spectacle is drift in product UI.
 

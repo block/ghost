@@ -6,7 +6,7 @@ materials:
 
 ## Usage
 
-The token file is the source of truth. An agent may combine tokens, but it
+The token file, `materials/tokens.css`, is the source of truth. An agent may combine tokens, but it
 may not author around them. Raw color values are implementation detail, never
 product language.
 

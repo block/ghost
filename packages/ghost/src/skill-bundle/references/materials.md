@@ -13,19 +13,19 @@ Concrete material commonly does three jobs:
 | Form | What it constrains | What it buys |
 | --- | --- | --- |
 | Tokens | values and role names | stops plausible near-miss colors, sizes, and durations |
-| Skeletons | opening structure | commits layout before a generic structure wins the first tokens |
+| Starting structures | opening structure | commits layout before a generic structure wins the first tokens |
 | Components | reusable decisions | compresses variants, states, spacing, and behavior into names |
 
 ## Scope is not delivery
 
 Scope says how much a material constrains. Delivery says whether the agent actually
-receives it. Skeletons live in node bodies and `ghost pull` emits them last.
-Files behind `materials` arrive only when pulled or inspected. Material the
-agent never reads contributes nothing.
+receives it. `ghost pull` never pastes file contents: it lists each material
+as one line, and the agent must open the file. Material the agent never opens
+contributes nothing.
 
-Anything that must never be missed belongs in prose or a Skeleton. Anything
-behind `materials` must repay the inspection turn: explicit, skimmable, and
-contract-first.
+Anything that must never be missed belongs in prose. Anything behind `materials`
+must repay the inspection turn: explicit, skimmable, and contract-first. The
+body must name each listed file and say when to open it.
 
 ## Ship the syntax the agent emits
 
@@ -48,14 +48,16 @@ custom properties; never hardcode colors or timing. */`, then group flat
 in prose and point to the built stylesheet. Avoid markdown token tables and
 nested source JSON when the output uses neither.
 
-**Skeletons are earned by composition-critical openings.** Put exactly one
-fenced block under `## Skeleton`, in the target medium, with real token or class
-names and `{placeholders}` for task facts. Include only enough structure to
-commit the shape. A Skeleton in a materials file forfeits guaranteed delivery.
+**Starting structures are earned by composition-critical openings.** Put one in
+a file under `materials/` (such as `materials/example.html`), in the target
+medium, with real token or class names and `{placeholders}` for task facts.
+List it in `materials` and name it in the body, with the surface it opens.
+Include only enough structure to commit the shape. A `## Skeleton` heading in a
+node is an error.
 
 **Components are earned by repeated, diverse surfaces.** The source is the API
 reference. Point to each component file explicitly and keep prose to usage
-grammar: purpose, reach-when, neighboring alternative, and never. Do not copy
+grammar: purpose, reach-when, and not-when. Do not copy
 props into markdown. For a class vocabulary, lead each class block with a
 one-line contract comment so a skimming agent can recover the grammar.
 
@@ -65,7 +67,7 @@ the shape it shows, such as `composition.form.html`, not for arbitrary content.
 
 Absence can be the correct stance. A package that asks agents to compose fresh
 from tokens may reject a component kit. A package that values variation may use
-few Skeletons. The reason for absence must be explicit.
+few starting structures. The reason for absence must be explicit.
 
 ## Bind a component library
 
@@ -74,12 +76,12 @@ then let adopters copy and own both. The packet is a taste floor, not the
 consumer's brand.
 
 1. Vendor or install the components and packet together.
-2. Repoint every `materials` locator to the receiving repo's exact files.
+2. Repoint every `materials` path to the receiving repo's exact files.
 3. State in the cover that local brand guidance overrides the vendored floor.
 4. Give prose only to components whose purpose or divergence is not generic.
 5. Put token and theming invariants in contract nodes.
 6. Add checks only for countable, review-critical invariants.
-7. Run `ghost validate`; dead-locator warnings identify paths that moved.
+7. Run `ghost validate`; `material-locator-dead` warnings identify paths that moved.
 
 For a familiar library, the model may already know the API. Guidance still
 matters for restraint and choice: which variant when, what not to combine, and
@@ -97,19 +99,18 @@ refactors under `.ghost/materials/`: token output, logos, type files, motion
 data, and portable examples. Reference living components, stories, tests, and
 styles at their repository paths. Guidance stays in prose in both cases.
 
-Use external locators when the authoritative material remains external. Add a
-short `note` only when the locator itself does not tell the agent what it will
-find.
+When the authoritative material remains external, such as a Figma file, a site,
+or a connector target, name it in the node's prose and say when to consult it.
+`materials` lists local files only.
 
 ## Copies drift
 
 Concrete material repeats decisions from the prose. After changing guidance,
-tokens, or component contracts, sweep Skeletons, components, examples, and
+tokens, or component contracts, sweep starting structures, components, examples, and
 checks for stranded names or literals. Delete any copy whose maintenance cost
 exceeds its steering value.
 
-`ghost pull` inlines each distinct local text material once per pull and emits
-visual assets as inspect-pointers. Later nodes keep a pointer to the first copy,
+`ghost pull` lists each material under every node that names it, by path only,
 so sharing a material across nodes is safe and does not inflate its salience.
 
 ## Concrete self-check

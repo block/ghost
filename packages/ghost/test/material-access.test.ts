@@ -17,10 +17,6 @@ async function writeAccessPackage(dir: string): Promise<void> {
     "schema: ghost.package/v1\nid: local\ncover: cover\n",
   );
   await writeFile(
-    join(dir, ".ghost", "glossary.md"),
-    "---\nkinds:\n  - name: asset\n---\n\n# asset\n\nConcrete materials.\n",
-  );
-  await writeFile(
     join(dir, ".ghost", "cover.md"),
     "---\nfor: Cover.\n---\n\nCover.\n",
   );
@@ -71,10 +67,6 @@ async function writeSymlinkedRootsPackage(dir: string): Promise<string> {
   await writeFile(
     join(dir, ".ghost", "manifest.yml"),
     "schema: ghost.package/v1\nid: local\ncover: cover\n",
-  );
-  await writeFile(
-    join(dir, ".ghost", "glossary.md"),
-    "---\nkinds:\n  - name: asset\n---\n\n# asset\n\nConcrete materials.\n",
   );
   await writeFile(
     join(dir, ".ghost", "cover.md"),
@@ -139,7 +131,7 @@ describe("material access realpath policy", () => {
     });
   });
 
-  it("applies the referenced inline limit after bundled symlink downgrade during pull", async () => {
+  it("downgrades bundled symlinks that leave the materials root to referenced paths during pull", async () => {
     await writeAccessPackage(dir);
     const snapshot = await loadGhostSnapshot(
       resolveGhostPackage(undefined, dir),
@@ -150,20 +142,32 @@ describe("material access realpath policy", () => {
       repoRoot: dir,
     });
 
-    expect(result.nodes[0]?.materials).toContainEqual({
-      locator: "materials/outside-big-link.txt",
-      tier: "referenced",
-      path: "brand/outside-big.txt",
-      omitted: true,
-      reason: "exceeds 8 KB inline limit",
-    });
-    expect(result.nodes[0]?.materials).toContainEqual({
-      locator: "brand/direct-small.txt",
-      tier: "referenced",
-      path: "brand/direct-small.txt",
-      inlined: "Direct small.\n",
-      untrusted: true,
-    });
+    expect(result.nodes[0]?.materials).toEqual([
+      {
+        locator: "materials/outside-small-link.txt",
+        tier: "referenced",
+        path: "brand/outside-small.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "materials/outside-big-link.txt",
+        tier: "referenced",
+        path: "brand/outside-big.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "materials/inside-link.txt",
+        tier: "bundled",
+        path: ".ghost/materials/inside.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/direct-small.txt",
+        tier: "referenced",
+        path: "brand/direct-small.txt",
+        contentKind: "text",
+      },
+    ]);
   });
 
   it("keeps internal material symlinks bundled under default inspection policy", async () => {

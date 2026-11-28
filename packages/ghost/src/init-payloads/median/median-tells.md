@@ -1,6 +1,6 @@
 ---
 name: Median tells
-description: Flags the measured defaults of unsteered generation, the deterministic floor, and current model-signature tells — hover-lift, default accents, unprompted dark theme, gradient text, contrast, frequency tells, and per-model signatures.
+description: Flags the defaults of unsteered generation, a floor of mechanical checks, frequency tells, and per-model signatures.
 severity: high
 references:
   - standard.model-defaults > Hover-lift
@@ -17,11 +17,11 @@ references:
   - standard.model-defaults > Eyebrow kicker
 ---
 
-These flags target the measured convergence patterns of unsteered model
-generation, the deterministic floor the median node licenses, and tells
-specific to individual models. Each is mechanically detectable in a diff.
-Pruning a rule from `standard.model-defaults` orphans its paired reference here —
-`ghost validate` warns; delete the flag and its reference together.
+These flags target what unsteered generation converges on, a floor of
+mechanical checks, and tells specific to individual models. Each is visible
+in a diff. Deleting a heading from `standard.model-defaults` orphans its
+reference here, and `ghost validate` warns; delete the flag and its
+reference together.
 
 Flag `transform` with `translateY` inside a `:hover` rule on cards,
 buttons, or list items, especially paired with a shadow increase. Hover
@@ -70,20 +70,19 @@ Flag exclamation-marked success copy, confetti language, and celebratory UI
 ("You did it!", "Awesome!"). Confirmation is quiet and factual.
 (`standard.model-defaults > Celebration`)
 
-Flag the hero-metric template — a big number, small label, and supporting
-stats as default proof — unless the metric shows real user data. Recommend
+Flag the hero-metric template (a big number, small label, and supporting
+stats as default proof) unless the metric shows real user data. Recommend
 evidence specific to the product, or nothing.
 (`standard.model-defaults > Hero metric`)
 
-Deterministic floor — licensed by the median node, verified here, never
-steered in prose:
+Floor, checked here and never steered in prose:
 
 Flag text/background pairs below WCAG AA contrast: 4.5:1 for body text,
 3:1 for large text (24px and up, or 18.7px bold and up). Check the worst
 stop when the background is a gradient.
 
 Flag animation or transition without a `prefers-reduced-motion: reduce`
-alternative — a crossfade or instant state change.
+alternative, such as a crossfade or an instant state change.
 
 Flag ad-hoc z-index values (`999`, `9999`, or any value outside a
 declared scale). Layering wants a semantic scale, not an arms race.
@@ -91,7 +90,7 @@ declared scale). Layering wants a semantic scale, not an arms race.
 Flag `cubic-bezier` easings whose control points overshoot the 0–1 range,
 and keyframe names matching bounce, elastic, wobble, or jiggle.
 
-Frequency tells — the crime is repetition, not the move (advisory):
+Frequency tells, where the repetition is the tell, not the move (advisory):
 
 Flag three or more uppercase, tracked eyebrow kickers above section headings
 in one page. One named kicker is voice; a kicker on every section is model
@@ -102,14 +101,14 @@ Flag five or more em-dashes in body copy in one view.
 Flag three or more instances of the aphoristic rebuttal cadence ("Not X. Y."
 / "Sentence. No qualifiers.") in one page's copy.
 
-Model-signature tells — skip any block whose model did not produce the diff
+Model-signature tells; skip any block whose model did not produce the diff
 (advisory):
 
 Codex: flag a 1px border paired with a box-shadow of 16px blur or more on
-the same element — pick a solid border or a tight shadow, not both. Flag
+the same element; pick a solid border or a tight shadow, not both. Flag
 border-radius of 32px or more on cards, sections, or inputs unless an
 answered shape foundation (for example, `foundation.shape`) sanctions large
-radii — then it is
+radii, it is
 fidelity, not a tell. Flag 1px linear-gradient grid or repeating-stripe
 backgrounds used as decoration.
 

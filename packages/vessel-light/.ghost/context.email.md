@@ -18,6 +18,9 @@ hand instead of referencing tokens — every hex below is a transcription of
 re-transcribe. Hardcoding hex here is fidelity, not drift. The check
 exemption is the condition itself.
 
+Start from `materials/examples/email.html`, which already carries the
+transcribed values.
+
 Email fidelity is made from boring structure. The soul survives the body
 swap: monochrome spine, quiet factual copy, one primary action, no
 celebration. A receipt is allowed one degree of warmth; it is not allowed a

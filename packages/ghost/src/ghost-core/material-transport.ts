@@ -1,55 +1,33 @@
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { TextDecoder } from "node:util";
-import {
-  classifyMaterialLocator,
-  type GhostMaterial,
-  normalizeMaterial,
-} from "./materials.js";
+import type { GhostMaterial } from "./materials.js";
 
-export type TransportedMaterialTier = "bundled" | "referenced" | "url";
+export type MaterialTier = "bundled" | "referenced";
 
-interface TransportedMaterialBase {
+/**
+ * A node's material resolved to a repo-relative path. ghost never reads or
+ * pastes material contents into a pull; the agent opens the file when the
+ * node's prose says the task needs it.
+ */
+export interface ResolvedMaterial {
   locator: string;
-  note?: string;
-  tier: TransportedMaterialTier;
-  /** Repo-relative concrete file path, when the locator resolved to a file. */
-  path?: string;
+  tier: MaterialTier;
+  /** Repo-relative path: the real file when it resolved, else the declared path. */
+  path: string;
+  contentKind: "text" | "image" | "binary";
+  /** Present when the file is missing or unreadable. */
+  unavailable?: string;
 }
-
-/** Material content is always transported as untrusted source data. */
-export type TransportedMaterial = TransportedMaterialBase &
-  (
-    | {
-        inlined: string;
-        untrusted: true;
-        omitted?: never;
-        reason?: never;
-      }
-    | {
-        inlined?: never;
-        untrusted?: never;
-        omitted?: true;
-        reason?: string;
-      }
-  );
 
 export interface MaterialTransportOptions {
   repoRoot: string;
   packageDir: string;
   materialsDir?: string;
-  referencedInlineBytes?: number;
-}
-
-export interface MaterialTransportResult {
-  materials: TransportedMaterial[];
-  inlined: number;
-  omitted: number;
 }
 
 export interface ResolvedLocalMaterialFile {
   locator: string;
-  tier: Exclude<TransportedMaterialTier, "url">;
+  tier: MaterialTier;
   pattern: string;
   match?: { absolutePath: string; repoRelativePath: string };
 }
@@ -60,60 +38,57 @@ export interface MaterialMimeInfo {
 }
 
 const DEFAULT_MATERIALS_DIR = "materials";
-const DEFAULT_REFERENCED_INLINE_BYTES = 8 * 1024;
-const textDecoder = new TextDecoder("utf-8", { fatal: true });
 
-export async function transportMaterials(
-  declarations: GhostMaterial[] | undefined,
+export async function resolveMaterials(
+  declarations: readonly GhostMaterial[] | undefined,
   options: MaterialTransportOptions,
-): Promise<MaterialTransportResult> {
-  const materials: TransportedMaterial[] = [];
-  let inlined = 0;
-  let omitted = 0;
+): Promise<ResolvedMaterial[]> {
+  return Promise.all(
+    (declarations ?? []).map((locator) => resolveMaterial(locator, options)),
+  );
+}
 
-  for (const declaration of declarations ?? []) {
-    const { locator, note } = normalizeMaterial(declaration);
-    const annotation = note === undefined ? {} : { note };
-    const classified = classifyMaterialLocator(locator);
-    if (classified.kind === "url") {
-      materials.push({
-        locator,
-        ...annotation,
-        tier: "url",
-        omitted: true,
-        reason:
-          "external locator; use an available host connection if the task requires it",
-      });
-      omitted += 1;
-      continue;
-    }
-
-    const resolved = await resolveLocalMaterialFile(locator, options);
-    if (resolved.match === undefined) {
-      materials.push({
-        locator,
-        ...annotation,
-        tier: resolved.tier,
-        omitted: true,
-        reason: "matched no local files",
-      });
-      omitted += 1;
-      continue;
-    }
-
-    const transported = await transportFile(
-      locator,
-      resolved.match,
-      resolved.tier,
-      options,
-    );
-    if (note !== undefined) transported.note = note;
-    materials.push(transported);
-    if (transported.inlined !== undefined) inlined += 1;
-    if (transported.omitted) omitted += 1;
+async function resolveMaterial(
+  locator: string,
+  options: MaterialTransportOptions,
+): Promise<ResolvedMaterial> {
+  const resolved = await resolveLocalMaterialFile(locator, options);
+  // A lexical path that climbs out of the repo means the package and repo
+  // roots are spelled differently (a symlinked temp dir); show the declared
+  // path rather than a meaningless `../..` chain.
+  const lexicalPath = resolved.pattern.startsWith("../")
+    ? normalizePath(locator)
+    : resolved.pattern;
+  const lexical = {
+    locator,
+    tier: resolved.tier,
+    path: lexicalPath,
+    contentKind: inferMaterialMime(lexicalPath).contentKind,
+  };
+  if (resolved.match === undefined) {
+    return { ...lexical, unavailable: "matched no local file" };
   }
-
-  return { materials, inlined, omitted };
+  try {
+    const contained = await resolveContainedRealFile(
+      resolved.match.absolutePath,
+      options.repoRoot,
+    );
+    if (contained === null) {
+      return { ...lexical, unavailable: "resolved path escapes the repo" };
+    }
+    return {
+      locator,
+      tier: await effectiveLocalMaterialTier(
+        resolved.tier,
+        contained.realPath,
+        options,
+      ),
+      path: contained.repoRelativePath,
+      contentKind: inferMaterialMime(contained.repoRelativePath).contentKind,
+    };
+  } catch {
+    return { ...lexical, unavailable: "file could not be resolved" };
+  }
 }
 
 export async function resolveLocalMaterialFile(
@@ -152,7 +127,6 @@ export function materialLocatorClaimsPath(
   repoRelativePath: string,
   options: MaterialTransportOptions,
 ): boolean {
-  if (classifyMaterialLocator(locator).kind === "url") return false;
   const resolved = resolveLocalMaterialLocator(locator, options);
   return resolved.pattern === normalizePath(repoRelativePath);
 }
@@ -161,7 +135,7 @@ export function resolveLocalMaterialLocator(
   locator: string,
   options: MaterialTransportOptions,
 ): {
-  tier: Exclude<TransportedMaterialTier, "url">;
+  tier: MaterialTier;
   pattern: string;
 } {
   const materialsDir = options.materialsDir ?? DEFAULT_MATERIALS_DIR;
@@ -178,116 +152,6 @@ export function resolveLocalMaterialLocator(
       ? "bundled"
       : "referenced";
   return { tier, pattern };
-}
-
-async function transportFile(
-  locator: string,
-  match: { absolutePath: string; repoRelativePath: string },
-  tier: Exclude<TransportedMaterialTier, "url">,
-  options: MaterialTransportOptions,
-): Promise<TransportedMaterial> {
-  const lexicalBase = { locator, tier, path: match.repoRelativePath };
-  let contained: Awaited<ReturnType<typeof resolveContainedRealFile>>;
-  try {
-    contained = await resolveContainedRealFile(
-      match.absolutePath,
-      options.repoRoot,
-    );
-  } catch {
-    return {
-      ...lexicalBase,
-      omitted: true as const,
-      reason: "matched file could not be read",
-    };
-  }
-  if (contained === null) {
-    return {
-      ...lexicalBase,
-      omitted: true as const,
-      reason: "resolved material path escapes repo",
-    };
-  }
-
-  let effectiveTier: Exclude<TransportedMaterialTier, "url">;
-  try {
-    effectiveTier = await effectiveLocalMaterialTier(
-      tier,
-      contained.realPath,
-      options,
-    );
-  } catch {
-    return {
-      ...lexicalBase,
-      omitted: true,
-      reason: "matched file could not be read",
-    };
-  }
-  const base = {
-    locator,
-    tier: effectiveTier,
-    path: contained.repoRelativePath,
-  };
-  let s: Awaited<ReturnType<typeof stat>>;
-  try {
-    s = await stat(contained.realPath);
-  } catch {
-    return {
-      ...base,
-      omitted: true as const,
-      reason: "matched file could not be read",
-    };
-  }
-
-  if (!s.isFile()) {
-    return { ...base, omitted: true as const, reason: "not a file" };
-  }
-
-  if (inferMaterialMime(contained.repoRelativePath).contentKind === "image") {
-    return {
-      ...base,
-      omitted: true as const,
-      reason: "image inspect-pointer",
-    };
-  }
-
-  const inlineLimit =
-    options.referencedInlineBytes ?? DEFAULT_REFERENCED_INLINE_BYTES;
-  if (effectiveTier === "referenced" && s.size > inlineLimit) {
-    return {
-      ...base,
-      omitted: true as const,
-      reason: `exceeds ${formatBytes(inlineLimit)} inline limit`,
-    };
-  }
-
-  let buffer: Buffer;
-  try {
-    buffer = await readFile(contained.realPath);
-  } catch {
-    return {
-      ...base,
-      omitted: true as const,
-      reason: "matched file could not be read",
-    };
-  }
-
-  if (isBinaryMaterial(buffer)) {
-    return {
-      ...base,
-      omitted: true as const,
-      reason: "binary inspect-pointer",
-    };
-  }
-
-  try {
-    return {
-      ...base,
-      inlined: textDecoder.decode(buffer),
-      untrusted: true as const,
-    };
-  } catch {
-    return { ...base, omitted: true as const, reason: "not valid UTF-8 text" };
-  }
 }
 
 async function walkFiles(
@@ -347,10 +211,10 @@ export async function resolveContainedRealFile(
 
 /** Tighten lexical bundled access against the real materials root; never promote a reference. */
 export async function effectiveLocalMaterialTier(
-  lexicalTier: Exclude<TransportedMaterialTier, "url">,
+  lexicalTier: MaterialTier,
   realPath: string,
   options: MaterialTransportOptions,
-): Promise<Exclude<TransportedMaterialTier, "url">> {
+): Promise<MaterialTier> {
   if (lexicalTier === "referenced") return "referenced";
 
   const materialsDir = options.materialsDir ?? DEFAULT_MATERIALS_DIR;
@@ -412,8 +276,4 @@ export function isTextMime(mime: string): boolean {
 function isInsideOrEqual(child: string, parent: string): boolean {
   const rel = relative(parent, child);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-function formatBytes(bytes: number): string {
-  return bytes % 1024 === 0 ? `${bytes / 1024} KB` : `${bytes} bytes`;
 }

@@ -11,14 +11,12 @@ export interface CatalogMenuEntry {
   /** The node's kind (filename prefix), when it declares one. */
   kind?: string;
   for?: string;
-  /** Count of material locators available after pulling this node. */
+  /** Count of material paths listed after pulling this node. */
   materials?: number;
-  /** True when this entry carries a material locator, fenced example, or Skeleton. */
+  /** True when this entry carries a material path or a fenced example. */
   concrete: boolean;
   /** True when this entry includes a substantial fenced example. */
   hasFencedExample?: true;
-  /** True when this entry includes a Skeleton section. */
-  hasSkeleton?: true;
 }
 
 /**
@@ -39,7 +37,6 @@ export function buildCatalogMenu(catalog: GhostCatalog): CatalogMenuEntry[] {
         : {}),
       concrete: node.concrete,
       ...(node.hasFencedExample ? { hasFencedExample: true as const } : {}),
-      ...(node.hasSkeleton ? { hasSkeleton: true as const } : {}),
     });
   }
 

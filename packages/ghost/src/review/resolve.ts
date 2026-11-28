@@ -1,8 +1,6 @@
 import {
-  classifyMaterialLocator,
   type GhostCatalog,
   type MaterialTransportOptions,
-  materialLocator,
   materialLocatorClaimsPath,
   NodeIdSchema,
   parseCheckReference,
@@ -75,9 +73,7 @@ export function resolveReview(
   const claimedFiles = new Set<string>();
 
   for (const node of catalog.nodes.values()) {
-    const localLocators = (node.materials ?? [])
-      .map(materialLocator)
-      .filter((locator) => classifyMaterialLocator(locator).kind === "local");
+    const localLocators = node.materials ?? [];
     if (localLocators.length === 0) continue;
     materialNodeIds.add(node.id);
     for (const file of touchedFiles) {

@@ -1,37 +1,16 @@
 ---
-for: Any view with actions or inputs.
+for: Buttons, links, and form fields.
 ---
 
-Starter guidance the brand owner has not yet reviewed. Cite it as provisional
-until a human edits or confirms this chapter.
+A control's emphasis follows its importance. The action the view exists to
+complete is primary; the rest step down to secondary, then to a plain link.
 
-## Usage
+Destructive styling names a destructive act. It never borrows urgency for
+anything else, and its label says what is lost, such as `Delete project`.
 
-The control emphasis ladder is exactly five rungs: primary, secondary,
-outline, ghost, link. Primary is for the action the screen exists to
-complete; everything else steps down the ladder. How many primaries a view
-may hold is a composition rule — see the composition foundation: one.
+Fields stay quiet until someone uses them: a clear label above, a visible
+focus state, and an error stated next to the field that caused it.
 
-Destructive is a meaning, not a rung. It is rare, it names the destructive
-act directly, and it is never borrowed for urgency, emphasis, or brand heat.
-
-Fields are quiet until active. The focus ring is guidance, not decoration.
-
-## Rules
-
-- Every action picks a rung from the five-rung ladder; no invented emphasis
-  levels.
-- Fields render with a hairline border, muted placeholder, clear label, and
-  a focus ring when the user engages.
-- Errors state facts next to the field that caused them — never hidden in
-  modals, toasts, or generic banners when the user needs to fix one input.
-- Controls take the control radius; see the layout foundation for the two
-  radius roles.
-
-## Never
-
-- Never render two competing primary buttons — step one down the ladder.
-- Never use destructive styling as attention-getting — destructive names a
-  destructive act, nothing else.
-- Never put expression color on a control — what you click stays on the
-  base roles everywhere.
+Known gap: the emphasis levels. The open question is how many levels of
+action this brand uses, and what sets them apart. Ask the brand owner; do not
+invent them. Until answered, use primary, secondary, and link.

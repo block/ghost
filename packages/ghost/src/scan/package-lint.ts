@@ -1,15 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import {
-  classifyMaterialLocator,
   closestIds,
-  extractSkeletonSections,
   type GhostCatalog,
   listBundledMaterialFiles,
-  materialLocator,
   materialLocatorClaimsPath,
   parseCheckReference,
-  parseGlossary,
   resolveLocalMaterialFile,
   sliceNodeSection,
 } from "#ghost-core";
@@ -28,8 +24,8 @@ import {
 import { resolveGitRoot } from "./package-paths.js";
 
 /**
- * `validate` for a package: artifact shape, per-node validity, and the
- * deterministic kind-prefix lint enabled by glossary.md. The catalog is flat;
+ * `validate` for a package: artifact shape, per-node validity, materials, and
+ * check references. Kinds are filename prefixes with no declaration. The catalog is flat;
  * loading collects malformed nodes so they can be surfaced as structured issues.
  */
 export async function lintGhostPackage(
@@ -77,11 +73,11 @@ export async function lintGhostPackage(
           path: entry.file,
         })),
       );
-      await lintGlossary(paths.glossary, issues);
+      await lintRetiredGlossary(paths.glossary, issues);
       lintCover(manifest.cover, catalog, issues);
-      await lintKindPrefixes(paths, catalog, issues);
+      lintKindNearMisses(catalog, issues);
       lintNodeForPayloads(catalog, issues);
-      lintSkeletonSections(catalog, issues);
+      lintRetiredSkeletons(catalog, issues);
       await lintMaterialLocators(paths, catalog, issues, cwd);
       lintCheckReferences(catalog, checks, issues);
     } catch (err) {
@@ -97,28 +93,23 @@ export async function lintGhostPackage(
   return finalize(issues);
 }
 
-async function lintGlossary(
+/** The glossary schema is retired; a leftover file would otherwise sit unread. */
+async function lintRetiredGlossary(
   glossaryPath: string,
   issues: LintIssue[],
 ): Promise<void> {
-  let raw: string;
   try {
-    raw = await readFile(glossaryPath, "utf-8");
+    await readFile(glossaryPath, "utf-8");
   } catch (err) {
     if (isMissingPathError(err)) return;
     throw err;
   }
-
-  const result = parseGlossary(raw);
-  if (result.glossary !== null) return;
-  issues.push(
-    ...result.errors.map((message) => ({
-      severity: "error" as const,
-      rule: "glossary-invalid",
-      message,
-      path: GHOST_GLOSSARY_FILENAME,
-    })),
-  );
+  issues.push({
+    severity: "error",
+    rule: "glossary-retired",
+    message: `${GHOST_GLOSSARY_FILENAME} is no longer read. Kinds are filename prefixes with no declaration; move any rule about which guidance wins into the cover, then delete the file.`,
+    path: GHOST_GLOSSARY_FILENAME,
+  });
 }
 
 function lintCover(
@@ -169,28 +160,29 @@ function lintCover(
   }
 }
 
-async function lintKindPrefixes(
-  paths: GhostPackagePaths,
-  catalog: GhostCatalog,
-  issues: LintIssue[],
-): Promise<void> {
-  const declaredKinds = await readDeclaredGlossaryKinds(paths.glossary);
-  if (declaredKinds === undefined) return;
-
-  const declared = new Set(declaredKinds);
+/**
+ * Kinds are undeclared filename prefixes, so a typo creates a new kind. Flag a
+ * prefix that only one node uses when it sits close to a prefix several nodes
+ * share (`foundaton.type` beside `foundation.*`). A deliberate single-node
+ * kind far from every other prefix stays quiet.
+ */
+function lintKindNearMisses(catalog: GhostCatalog, issues: LintIssue[]): void {
+  const counts = new Map<string, number>();
   for (const node of catalog.nodes.values()) {
-    if (node.kind === undefined || declared.has(node.kind)) continue;
-
-    const suggestions = closestIds(node.kind, declaredKinds, 1);
-    const suggestion = suggestions[0];
+    if (node.kind === undefined) continue;
+    counts.set(node.kind, (counts.get(node.kind) ?? 0) + 1);
+  }
+  const shared = [...counts]
+    .filter(([, count]) => count > 1)
+    .map(([kind]) => kind);
+  for (const node of catalog.nodes.values()) {
+    if (node.kind === undefined || counts.get(node.kind) !== 1) continue;
+    const suggestion = closestIds(node.kind, shared, 1)[0];
+    if (suggestion === undefined) continue;
     issues.push({
       severity: "warning",
-      rule: "kind-undeclared",
-      message:
-        `Kind prefix \`${node.kind}\` is not declared in ${GHOST_GLOSSARY_FILENAME}.` +
-        (suggestion === undefined
-          ? " Drop the prefix if this node has no kind."
-          : ` Did you mean \`${suggestion}\`? Drop the prefix if this node has no kind.`),
+      rule: "kind-near-miss",
+      message: `Kind prefix \`${node.kind}\` is used by this node only and is close to \`${suggestion}\`. Rename the file if it is a typo.`,
       path: `${node.id}.md`,
     });
   }
@@ -216,22 +208,22 @@ function lintNodeForPayloads(catalog: GhostCatalog, issues: LintIssue[]): void {
   }
 }
 
-function lintSkeletonSections(
+const SKELETON_HEADING = /^##[ \t]+Skeleton[ \t]*$/im;
+
+/** `## Skeleton` sections are retired; a starting structure is a material file. */
+function lintRetiredSkeletons(
   catalog: GhostCatalog,
   issues: LintIssue[],
 ): void {
   for (const node of catalog.nodes.values()) {
-    const sections = extractSkeletonSections(node.body);
-    for (const section of sections) {
-      if (section.fences.length === 1) continue;
-      issues.push({
-        severity: "warning",
-        rule: "skeleton-fence-count",
-        message:
-          "## Skeleton section should contain exactly one fenced block; pull will emit all found skeleton fences",
-        path: `${node.id}.md`,
-      });
-    }
+    if (!SKELETON_HEADING.test(node.body)) continue;
+    issues.push({
+      severity: "error",
+      rule: "skeleton-retired",
+      message:
+        "`## Skeleton` sections are retired; move the structure into a file under materials/, list it in `materials`, and name it in the body",
+      path: `${node.id}.md`,
+    });
   }
 }
 
@@ -250,10 +242,16 @@ async function lintMaterialLocators(
 
   const claimedLocators: string[] = [];
   for (const node of catalog.nodes.values()) {
-    for (const material of node.materials ?? []) {
-      const locator = materialLocator(material);
-      if (classifyMaterialLocator(locator).kind === "url") continue;
+    for (const locator of node.materials ?? []) {
       claimedLocators.push(locator);
+      if (!bodyNamesMaterial(node.body, locator)) {
+        issues.push({
+          severity: "error",
+          rule: "material-unnamed",
+          message: `material '${locator}' is listed but the body never names it; say in prose when to open it, or drop it from \`materials\``,
+          path: `${node.id}.md.materials`,
+        });
+      }
       const resolved = await resolveLocalMaterialFile(locator, options);
       if (resolved.match !== undefined) continue;
       issues.push({
@@ -279,6 +277,25 @@ async function lintMaterialLocators(
       path: toPackageRelative(file, repoRoot, paths.packageDir),
     });
   }
+}
+
+/**
+ * The body names a material by its listed path, its file name, or its folder
+ * (`materials/fonts/`), so a set of one kind of file can be named once. The
+ * package's `materials/` root alone does not count.
+ */
+function bodyNamesMaterial(body: string, locator: string): boolean {
+  const normalized = locator.replace(/\\/g, "/");
+  const slash = normalized.lastIndexOf("/");
+  const basename = normalized.slice(slash + 1);
+  const folder = slash > 0 ? normalized.slice(0, slash + 1) : undefined;
+  return (
+    body.includes(normalized) ||
+    body.includes(basename) ||
+    (folder !== undefined &&
+      folder !== `${GHOST_MATERIALS_DIR}/` &&
+      body.includes(folder))
+  );
 }
 
 function toPackageRelative(
@@ -344,22 +361,6 @@ function lintCheckReferences(
       }
     }
   }
-}
-
-async function readDeclaredGlossaryKinds(
-  glossaryPath: string,
-): Promise<string[] | undefined> {
-  let raw: string;
-  try {
-    raw = await readFile(glossaryPath, "utf-8");
-  } catch (err) {
-    if (isMissingPathError(err)) return undefined;
-    throw err;
-  }
-
-  const result = parseGlossary(raw);
-  if (result.glossary === null) return [];
-  return result.glossary.frontmatter.kinds.map((kind) => kind.name);
 }
 
 async function readRequired(

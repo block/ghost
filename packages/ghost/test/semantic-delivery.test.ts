@@ -9,8 +9,6 @@ import {
 } from "../src/review/review-packet.js";
 import { runCli } from "./cli-test-utils.js";
 
-const PURPOSE =
-  "Rules for writing copy.\n\nSelect only for legal copy.\n\n- Keep the qualification.\n- Do not apply to informal messages.";
 const BODY =
   "## Wording\n\nState the unique approved phrase.\n\n## Tone\n\nUse the unique restrained tone.";
 
@@ -25,10 +23,6 @@ describe("agent-facing semantic delivery", () => {
     await writeFile(
       join(packageDir, "manifest.yml"),
       "schema: ghost.package/v1\nid: semantic-test\n",
-    );
-    await writeFile(
-      join(packageDir, "glossary.md"),
-      `---\nkinds:\n  - name: rule\n  - name: unused\n---\n\n# rule\n\n${PURPOSE}\n\n# unused\n\nUnused meaning.\n`,
     );
     await writeFile(
       join(packageDir, "rule.voice.md"),
@@ -52,7 +46,7 @@ describe("agent-facing semantic delivery", () => {
     return buildReviewPacket(loaded, diff, { cwd: dir, packageDir });
   }
 
-  it("delivers every paragraph of kind meaning in JSON and Markdown", async () => {
+  it("gathers a kind as a filename prefix with no declared meaning", async () => {
     await writeFile(
       join(packageDir, "rule.other.md"),
       "---\nfor: Writing legal copy.\n---\n\nOther rule.\n",
@@ -63,17 +57,21 @@ describe("agent-facing semantic delivery", () => {
     );
     expect(json.code).toBe(0);
     const menu = JSON.parse(json.stdout);
+    expect(menu).not.toHaveProperty("kinds");
     expect(
-      menu.kinds.find((kind: { name: string }) => kind.name === "rule").purpose,
-    ).toBe(PURPOSE);
+      menu.nodes.map((node: { id: string; kind?: string }) => [
+        node.id,
+        node.kind,
+      ]),
+    ).toEqual([
+      ["rule.other", "rule"],
+      ["rule.voice", "rule"],
+    ]);
 
     const markdown = await runCli(["gather", "legal copy"], dir);
     expect(markdown.code).toBe(0);
-    expect(markdown.stdout.split(PURPOSE)).toHaveLength(2);
-    expect(markdown.stdout).not.toContain("Unused meaning.");
-    expect(markdown.stdout.indexOf(PURPOSE)).toBeLessThan(
-      markdown.stdout.indexOf("`rule.other`"),
-    );
+    expect(markdown.stdout).toContain("`rule.other`");
+    expect(markdown.stdout).toContain("`rule.voice`");
     expect(markdown.stdout).toContain(menu.contract.selection.instruction);
   });
 

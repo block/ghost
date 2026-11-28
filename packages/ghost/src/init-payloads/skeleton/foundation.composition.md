@@ -1,32 +1,18 @@
 ---
-for: Assembling any view.
+for: Deciding what leads, what recedes, and where actions go in a view.
+materials:
+  - materials/example.html
 ---
 
-Starter guidance the brand owner has not yet reviewed. Cite it as provisional
-until a human edits or confirms this chapter.
+A view has one focal point, made by scale, position, and space rather than by
+decoration. Everything else steps down from it. When two elements compete,
+demote one.
 
-## Usage
+A person reads, then decides, so actions land at the end of the reading
+order. A view has one primary action, the one it exists to complete.
 
-Composition is the layer above layout: layout gives the stacks and gaps;
-composition decides what dominates, what recedes, and what comes last.
-Primacy comes from scale, position, and space. Actions land last — the user
-reads, then decides.
+Separate with space first. Reach for a divider when space is not enough, and
+for a container only when a divider is not enough.
 
-## Rules
-
-- Every view has exactly one focal point — one element at the largest scale.
-  If two elements compete for primacy, demote or delete one.
-- One primary action per view: the action the view exists to complete.
-  Everything else steps down the control ladder (see the controls
-  foundation).
-- Calls to action render at the end of reading order.
-- Separation escalates: whitespace first, then a divider, then a container —
-  in that order, never skipping a step.
-
-## Never
-
-- Never fake a focal point with decoration — primacy comes from scale,
-  position, and space.
-- Never promote a second action to primary because something wants
-  emphasis — step the other one down instead.
-- Never separate with a container when whitespace would do.
+`materials/example.html` shows these three decisions on a small settings
+page. Its content and copy are incidental.

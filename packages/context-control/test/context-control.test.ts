@@ -125,7 +125,7 @@ describe("demo asks", () => {
       const initialized = await initGhostPackage(join(dir, ".ghost"), root);
       const nodeIds = new Set(
         initialized.written
-          .filter((file) => file.endsWith(".md") && file !== "glossary.md")
+          .filter((file) => file.endsWith(".md") && !file.includes("/"))
           .map((file) => file.slice(0, -3)),
       );
       nodeIds.delete("brand");

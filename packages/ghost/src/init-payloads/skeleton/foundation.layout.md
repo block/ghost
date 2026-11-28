@@ -1,49 +1,20 @@
 ---
-for: Laying out any view.
+for: Spacing, grouping, and containing elements in a view.
+materials:
+  - materials/values.css
 ---
 
-Starter guidance the brand owner has not yet reviewed. Cite it as provisional
-until a human edits or confirms this chapter.
+Space states relationships. Related things sit closer together than
+unrelated things, and every gap comes from the spacing steps in
+`materials/values.css`. When something does not fit, change the stack or the
+step, never a one-off margin.
 
-## Usage
+Surfaces are flat by default. A border or a background marks something a
+person interacts with, or something that sits above the page, such as a menu
+or a dialog. Ordinary content does not need a box to prove it exists.
 
-All layout is stacks. Rhythm comes from relationships between siblings, not
-from isolated margins pasted onto whichever element was last touched. Choose
-the gap that states the relationship; do not tune by single pixels to make a
-screenshot pass. The default is column, medium gap. Columns are for almost
-everything — forms, cards, modal bodies, settings, page sections. Rows are
-conditional: controls, metadata lines, paired label/value moments. If a row
-wraps awkwardly, it wanted to be a column.
+What a person clicks and what contains things take different corner radii.
 
-Surface is the only way an element gets a background, border, radius, or
-shadow. The default surface is flat — no border, no shadow. We do not
-outline everything to prove layout exists. Elevation implies hierarchy — a
-card sits in flow, a popover floats above it, a modal interrupts the task.
-
-Borders are structural — inputs and overlays — not decorative frames around
-ordinary text. Use space, tone, and type hierarchy instead.
-
-## Rules
-
-- The gap steps are exactly five: `--gap-xs` through `--gap-xl`.
-- The surface vocabulary is closed: role, padding, radius, border,
-  elevation.
-- The elevation tiers are exactly three: card, popover, modal. Pick the
-  tier that matches the interaction.
-- Buttons and inputs take `--radius-control`; cards and containers take
-  `--radius-surface`. The two never swap.
-- Known gap — the radius values are unanswered. The fixed relationship: one
-  radius for what you click, one for what contains. The open question: how
-  round is a control, and how round is a surface? Ask the human; do not
-  invent values. Until answered, choose provisional values and label them.
-  When answered, restate this rule as the brand's current answer.
-
-## Never
-
-- Never add ad-hoc margins between siblings — they hide the rhythm; change
-  the stack gap or split the stack.
-- Never add a custom shadow because a composition feels flat, and never give
-  modal gravity to a routine card — component shadows belong to the
-  primitives that own them.
-- Never apply one radius everywhere by reflex — the control and surface
-  roles exist to differ.
+Known gap: the radii. The open question is how round a control is, and how
+round a container is. Ask the brand owner; do not invent values. Until
+answered, use the provisional radii in `materials/values.css`.

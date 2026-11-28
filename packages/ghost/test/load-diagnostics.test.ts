@@ -12,6 +12,7 @@ import {
 } from "../src/review/review-packet.js";
 import { loadCheckFiles } from "../src/scan/check-files.js";
 import { loadNodeFiles } from "../src/scan/node-files.js";
+import { lintGhostPackage } from "../src/scan/package-lint.js";
 import { runCli } from "./cli-test-utils.js";
 
 // Mock directory failures, not chmod: permission tests must work as root too.
@@ -66,7 +67,7 @@ function paths() {
 describe("load diagnostics", () => {
   it("keeps healthy diagnostics explicit and tolerates absent optional files", async () => {
     const snapshot = await loadGhostSnapshot(paths());
-    expect(snapshot.glossary).toBeUndefined();
+    expect(snapshot).not.toHaveProperty("glossary");
     const menu = gatherGhostPackage(snapshot);
     expect(menu.diagnostics).toEqual([]);
     expect(menu.contract.completeness.complete).toBe(true);
@@ -270,16 +271,20 @@ describe("load failures are not absence", () => {
     "No frontmatter.",
     "---\nkinds: invalid\n---\n",
     "---\nkinds: [\n---\n",
-  ])("rejects a malformed present glossary: %s", async (raw) => {
+  ])("never reads a leftover glossary, malformed or not: %s", async (raw) => {
     await fs.writeFile(join(packageDir, "glossary.md"), raw);
-    await expect(loadGhostSnapshot(paths())).rejects.toThrow(
-      /glossary\.md.*ghost validate/s,
-    );
+    const snapshot = await loadGhostSnapshot(paths());
+    expect(snapshot.invalid).toEqual([]);
     const result = await runCli(["gather", "task", "--format", "json"], dir);
-    expect(result.code).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("glossary.md");
-    expect(result.stderr).toContain("ghost validate");
+    expect(result.code).toBe(0);
+    const report = await lintGhostPackage(packageDir, dir);
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "error",
+        rule: "glossary-retired",
+        path: "glossary.md",
+      }),
+    );
   });
 
   it.each([

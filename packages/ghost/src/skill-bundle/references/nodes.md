@@ -19,26 +19,34 @@ the guidance is for, never an audience. Read it alone: if it fits every brand
 or almost every task, it will not help selection. Put what to do and why in
 the body.
 
-## The default body shape
+## The body is short prose
 
-Unless the package's glossary declares another vocabulary, structure a node
-body with three semantic sections, each a home for one type of claim, plus an
-optional `## Skeleton` (always last):
+Lead with the stance: the decision, and the plausible alternative it rejects.
+Add only what the agent cannot get elsewhere: the condition it holds in, the
+material to use, and any open question. Most nodes need no headings.
 
-- `## Usage` — the worldview and decision logic that help the model handle
-  decisions the author did not anticipate.
-- `## Rules` — observable requirements a reviewer can assess in the finished
-  artifact, one per bullet. Exact values where useful. Put a known gap inside
-  the rule it affects: name the gap and state that the model must not invent
-  a value.
-- `## Never` — selective, high-value failure modes, each paired with its
-  replacement: "never X — instead Y."
+Route each claim by what enforces it:
 
-Route each claim to one home. Can a reviewer observe it in the artifact?
-Rules. Does it reject a plausible move and name the replacement? Never. Does
-it shape decisions not covered by either? Usage. None of these? Cut it.
-A claim gets one home; do not repeat it as worldview, rationale, and rule.
-Include only the sections the node needs; a short node may be plain prose.
+- **Reasoning** the agent must carry into cases the author did not foresee
+  stays in the body.
+- **Values and mechanical rules**, such as a color, a spacing step, or a type
+  size, go in a material the node lists, such as `materials/values.css`. Name
+  the file in prose; do not restate its values.
+- **Bans and obligations a reviewer can see in a diff** go in a check under
+  `checks/` that references the node. Checks are never pulled, so a list of
+  rejected moves never sits in generation context.
+
+State each claim once. If a claim fits none of these, cut it.
+
+When the brand has not decided something, write the gap where the decision
+would go: name it, say to ask the brand owner and not to invent a value, and
+name the provisional value to use until then.
+
+```markdown
+Known gap: the radii. The open question is how round a control is, and how
+round a container is. Ask the brand owner; do not invent values. Until
+answered, use the provisional radii in `materials/values.css`.
+```
 
 Altitude lives in prose:
 
@@ -53,8 +61,8 @@ While drafting, ask three questions. They are prompts, not fields:
 2. **With what:** which concrete materials let the agent act on it?
 3. **How assembled:** which relationships or opening structure must hold?
 
-A node may answer one or all three. Put locators in `materials`; keep
-interpretation in prose.
+A node may answer one or all three. Put file paths in `materials` and name
+each in prose; keep interpretation in prose.
 
 ## Write decisions, not brand-deck language
 
@@ -77,17 +85,17 @@ A pattern fixes part of a reusable structure and leaves the rest available:
 - **Open:** where the agent may choose within limits, such as evidence form,
   secondary content, or tone within a range.
 
-Everything bound is a template. Nothing bound is vibes. Use a Skeleton only
-when the opening structure itself must arrive verbatim; see
-[materials.md](materials.md).
+Everything bound is a template. Nothing bound is vibes. Use a starting-structure
+file under `materials/` only when the opening structure itself must be copied
+verbatim; see [materials.md](materials.md).
 
-## Never sections replace
+## Rejections name the replacement
 
-A strong `Never` entry says **not X; instead Y; recognize the switch by Z**.
-Negation alone makes the rejected default more salient without committing the
-replacement. Put shared, measured model behavior in `standard.model-defaults`;
-put a brand-specific rejection in the applicable foundation, context, or
-pattern node.
+When the stance rejects a move, write **not X; instead Y; recognize the switch
+by Z** in one passage. Negation alone makes the rejected default more salient
+without committing the replacement. Put shared model behavior in
+`standard.model-defaults`; put a brand-specific rejection in the applicable
+foundation, context, or pattern node.
 
 ```markdown
 ---
@@ -100,8 +108,8 @@ flat surface. Recognize the switch: removing the logo should not leave a generic
 SaaS dashboard behind.
 ```
 
-Purge the rejected pattern from examples and starter structures. Use checks to
-catch the hard regression; do not make `Never` prose carry review alone.
+Purge the rejected pattern from examples and starter structures. Catch the
+regression with a check; do not make prose carry review alone.
 
 ## Explain examples
 
@@ -119,8 +127,8 @@ For a reusable block, write a short body in this rhythm:
 
 - **For:** the user need, not the widget.
 - **Reach when:** the user's first question.
-- **Not when:** the neighboring purpose to choose instead.
-- **Never:** the misuse that stretches it beyond its job.
+- **Not when:** the neighboring purpose to choose instead, and the misuse
+  that stretches it beyond its job.
 
 Two blocks that answer the same first question are one purpose, not two nodes.
 Keep props and API reference out of the body. The implementation is swappable;
@@ -146,9 +154,9 @@ canonical; human curation does.
 | If the agent keeps... | Author... |
 | --- | --- |
 | missing guidance | sharper `for` payload; universal guidance may belong on the cover |
-| inventing values | a material-backed node with exact vocabulary |
-| producing generic output | a reject-and-replace `Never` entry plus a well-explained example |
-| choosing the wrong structure | bound/open pattern and, when needed, a Skeleton |
+| inventing values | a values material the node lists, or a stated gap with its provisional value |
+| producing generic output | a rejection with its replacement, plus a well-explained example |
+| choosing the wrong structure | bound/open pattern and, when needed, a starting-structure file |
 | crossing a hard line | invariant prose plus a review check |
 | applying guidance too broadly | a condition or reversal condition |
 | making the wrong tradeoff | a decision trace with the losing alternative |
@@ -159,4 +167,5 @@ canonical; human curation does.
 - Never make a node a container for observations or implementation inventory.
 - Never duplicate API documentation unless the API itself is the guidance.
 - Never use a broad `for` payload to compensate for unrelated decisions in one body.
-- Never ship a blacklist-only `Never` section; name the replacement.
+- Never put a list of bans in a node body; write the replacement in prose and
+  move the bans to a check.

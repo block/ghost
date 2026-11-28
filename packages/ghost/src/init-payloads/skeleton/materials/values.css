@@ -1,0 +1,53 @@
+/*
+ * Provisional values. Every value here is a placeholder until the brand owner
+ * answers the open question in the foundation named beside it. Replace
+ * values in place; keep the property names so existing work follows.
+ */
+
+:root {
+  /* foundation.color: the palette is unanswered, so this set is monochrome. */
+  --color-surface: #ffffff;
+  --color-surface-muted: #f5f5f5;
+  --color-text: #171717;
+  --color-text-muted: #5c5c5c;
+  --color-border: #e2e2e2;
+  --color-accent: #171717;
+  --color-accent-text: #ffffff;
+  --color-destructive: #b42318;
+  --color-success: #067647;
+  --color-focus: #171717;
+
+  /* foundation.type: the typeface is unanswered, so this uses system faces. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-title: 600 1.75rem / 1.2 var(--font-sans);
+  --text-heading: 600 1.125rem / 1.4 var(--font-sans);
+  --text-body: 400 1rem / 1.5 var(--font-sans);
+  --text-label: 500 0.875rem / 1.4 var(--font-sans);
+  --text-code: 400 0.875rem / 1.5 var(--font-mono);
+
+  /* foundation.layout: spacing steps. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* foundation.layout: the radii are unanswered. */
+  --radius-control: 6px;
+  --radius-surface: 10px;
+
+  /* foundation.motion: the ease is unanswered. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}

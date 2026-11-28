@@ -39,7 +39,6 @@ function gitignoreFile(): TemplateFile {
 
 const SKELETON_FILE_ORDER = new Map(
   [
-    "glossary.md",
     "brand.md",
     "standard.model-defaults.md",
     "foundation.composition.md",
@@ -50,13 +49,16 @@ const SKELETON_FILE_ORDER = new Map(
     "foundation.motion.md",
     "foundation.voice.md",
     "context.conversation.md",
+    "materials/values.css",
+    "materials/example.html",
+    "materials/conversation.html",
   ].map((path, index) => [path, index]),
 );
 
 const SKELETON_TEMPLATE: GhostInitTemplate = {
   name: "skeleton",
   description:
-    "Naked skeleton: a brand cover, foundation chapters with open questions, and the shared model-defaults floor.",
+    "Starter package: a brand cover, short foundations with open questions, provisional values, an annotated example, and the model-defaults reset.",
   async files() {
     const skeletonFiles = [
       ...(await loadPackedPayload("skeleton")),
@@ -119,7 +121,7 @@ const VESSEL_LIGHT_BODY: GhostInitBody = {
 
 /** Listing order for the body scaffold output: anchors first, then the rest. */
 const BODY_FILE_ORDER = new Map<string, number>(
-  ["manifest.yml", "glossary.md", "index.md"].map((path, i) => [path, i]),
+  ["manifest.yml", "index.md"].map((path, i) => [path, i]),
 );
 
 const BODIES = new Map<string, GhostInitBody>([

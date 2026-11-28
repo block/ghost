@@ -30,20 +30,21 @@ listed under Never.
 
 ## Rules
 
+The examples live in `materials/examples/`.
+
 - **Fill something in** — settings, signup, any submit-and-done task —
-  routes to the form example: stacked labels and fields, one submit,
+  routes to the form example (`composition.form.html`): stacked labels and fields, one submit,
   secondary escape.
 - **Scan and compare records** — lists, audits, anything with rows and
-  figures — routes to the table example, in the data-density context.
-- **Read a narrative** — a landing page, an announcement, a story — routes
-  to the editorial example, in the editorial context.
+  figures — routes to the table example (`composition.table.html`), in the data-density context.
+- **Read a narrative** — a landing page, an announcement, a story — routes to the editorial example (`composition.editorial.html`), in the editorial context.
 - **Stop and decide** — a confirmation, a destructive act, a choice that
-  interrupts the task — routes to the overlay example. The decision is the
+  interrupts the task — routes to the overlay example (`composition.overlay.html`). The decision is the
   view.
 - **Converse with the system** — an AI thread, an agent console, a prompt
-  composer — routes to the conversation example.
+  composer — routes to the conversation example (`composition.conversation.html`).
 - **Be notified elsewhere** — receipts, alerts, anything that lands in an
-  inbox — routes to the email example, in the email context.
+  inbox — routes to the email example (`email.html`), in the email context.
 - A view reporting a live or ongoing state carries its freshness — "updated
   2 min ago" — in quiet metadata.
 

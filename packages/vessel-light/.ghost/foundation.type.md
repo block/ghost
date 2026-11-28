@@ -29,7 +29,7 @@ Condition: display and section scale are for editorial or hero moments.
 Product UI lives in headline, title, body, label, and mono. A modal title is
 not a poster. When in doubt, make type quieter and layout clearer.
 
-To adapt: swap the font files, edit `--font-sans`, `--font-mono`, and the
+To adapt: swap the font files in `materials/fonts/`, edit `--font-sans`, `--font-mono`, and the
 heading tokens in `materials/tokens.css`, and restate this node's current
 answer. The one-voice rule and the editorial/product vocabulary split are the
 parts worth keeping.

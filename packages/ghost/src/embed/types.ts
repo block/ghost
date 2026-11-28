@@ -1,10 +1,8 @@
 import type {
   CatalogMenuEntry,
   GhostCatalogNode,
-  GhostGlossaryKind,
-  GhostMaterial,
   GhostPackageManifest,
-  TransportedMaterial,
+  ResolvedMaterial,
 } from "#ghost-core";
 import type { PullMiss } from "../observability-events.js";
 import type { LoadedCheck } from "../scan/check-files.js";
@@ -24,11 +22,6 @@ export type GhostCoverState =
       id: string;
     };
 
-export interface GhostGlossarySnapshot {
-  path: string;
-  kinds: readonly Readonly<GhostGlossaryKind>[];
-}
-
 export interface GhostEmbedSnapshot {
   package: Readonly<{
     id: string;
@@ -40,15 +33,9 @@ export interface GhostEmbedSnapshot {
     nodes: ReadOnlySnapshotMap<string, Readonly<GhostCatalogNode>>;
   }>;
   cover: GhostCoverState;
-  glossary?: Readonly<GhostGlossarySnapshot>;
   checks: ReadOnlySnapshotMap<string, Readonly<LoadedCheck>>;
   invalid: readonly Readonly<{ file: string; message: string }>[];
   invalidChecks: readonly Readonly<{ file: string; message: string }>[];
-}
-
-export interface GhostMenuKind {
-  name: string;
-  purpose: string;
 }
 
 export interface GhostGatherCoverage {
@@ -57,7 +44,6 @@ export interface GhostGatherCoverage {
   payloads: {
     materials: number;
     fencedExamples: number;
-    skeletons: number;
   };
   withoutFor: number;
 }
@@ -92,25 +78,17 @@ export interface GhostGatherResult {
   };
   contract: GhostGatherContract;
   coverage: GhostGatherCoverage;
-  kinds?: readonly GhostMenuKind[];
   /** Selectable menu entries. A resolved cover is intentionally excluded. */
   nodes: readonly CatalogMenuEntry[];
 }
 
 export type GhostPullOrder = "steering" | "given";
 
-export interface GhostPulledSkeleton {
-  nodeId: string;
-  info?: string;
-  content: string;
-}
-
 export interface GhostPulledNode {
   id: string;
   kind?: string;
   for?: string;
-  declaredMaterials?: readonly GhostMaterial[];
-  materials?: readonly TransportedMaterial[];
+  materials?: readonly ResolvedMaterial[];
   body: string;
 }
 
@@ -145,11 +123,6 @@ export interface GhostPullResult {
   cover: GhostPullCover;
   fallback?: GhostPullFallback;
   nodes: readonly GhostPulledNode[];
-  skeletons: readonly GhostPulledSkeleton[];
-  materialCounts: {
-    inlined: number;
-    omitted: number;
-  };
 }
 
 export type GhostInspectLocalPolicy = "bundled" | "bundled-and-referenced";
@@ -199,7 +172,7 @@ export type InspectGhostMaterialResult =
       nodeId: string;
       locator: string;
       reason: string;
-      tier?: "bundled" | "referenced" | "url";
+      tier?: "bundled" | "referenced";
       path?: string;
       byteLength?: number;
       mime?: string;

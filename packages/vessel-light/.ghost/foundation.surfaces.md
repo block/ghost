@@ -8,7 +8,7 @@ materials:
 ## Usage
 
 Surface is the only way an element gets a background, border, radius, or
-shadow. If a container needs visual treatment, it first needs a surface role.
+shadow. The `.surface` classes in `materials/primitives.css` implement it. If a container needs visual treatment, it first needs a surface role.
 
 The vocabulary is closed: role, padding, radius, border, and elevation. These
 axes create enough range for page flow, cards, popovers, muted blocks,
@@ -21,7 +21,7 @@ matches the interaction.
 Borders are structural, especially for inputs and overlays. They are not
 decorative frames around ordinary text.
 
-The overlay reference shows the interrupting end of the system: background
+The overlay reference, `materials/examples/composition.overlay.html`, shows the interrupting end of the system: background
 scrim, modal radius, modal shadow, compact header, clear footer. Copy its
 hierarchy when a user must stop and decide.
 

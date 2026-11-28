@@ -40,10 +40,6 @@ async function writePackage(dir: string): Promise<void> {
     "schema: ghost.package/v1\nid: local\ncover: cover\n",
   );
   await writeFile(
-    join(dir, ".ghost", "glossary.md"),
-    "---\nkinds:\n  - name: asset\n  - name: uncaptioned\n  - name: principle\n---\n\n# asset\n\nConcrete materials.\n\n# principle\n\nRules.\n",
-  );
-  await writeFile(
     join(dir, ".ghost", "cover.md"),
     "---\nfor: Cover.\n---\n\nSilence posture.\n",
   );
@@ -65,18 +61,11 @@ async function writePackage(dir: string): Promise<void> {
       "  - brand/alt-b.txt",
       "  - brand/bad.md",
       "  - brand/growing.txt",
-      "  - https://example.com/brand-kit",
       "---",
       "",
-      "Token prose.",
-      "",
-      "## Skeleton",
-      "",
-      "```css",
-      ":root { }",
-      "```",
-      "",
-      "Strip me.",
+      "Token prose. Open materials/tokens.css and brand/voice.txt before",
+      "making anything; brand/alt-a.txt, brand/alt-b.txt, brand/bad.md and",
+      "brand/growing.txt are optional references.",
     ].join("\n"),
   );
   await writeFile(
@@ -132,7 +121,7 @@ describe("embed contract", () => {
     expect(absent.cover).toEqual({ state: "absent" });
   });
 
-  it("gathers complete selectable menu, coverage, kinds, and separates checks", async () => {
+  it("gathers complete selectable menu and coverage, and separates checks", async () => {
     await writePackage(dir);
     const snapshot = await loadGhostSnapshot(
       resolveGhostPackage(undefined, dir),
@@ -148,14 +137,16 @@ describe("embed contract", () => {
     expect(result.coverage).toEqual({
       nodes: 2,
       concrete: 1,
-      payloads: { materials: 1, fencedExamples: 0, skeletons: 1 },
+      payloads: { materials: 1, fencedExamples: 0 },
       withoutFor: 0,
     });
-    expect(result.kinds).toEqual([
-      { name: "asset", purpose: "Concrete materials." },
-      { name: "uncaptioned", purpose: "" },
-      { name: "principle", purpose: "Rules." },
+    expect(result.nodes.map((node) => node.kind)).toEqual([
+      "asset",
+      "principle",
     ]);
+    expect(result).not.toHaveProperty("kinds");
+    expect(result.coverage.payloads).not.toHaveProperty("skeletons");
+    expect(result.nodes.some((node) => "hasSkeleton" in node)).toBe(false);
     expect(result.contract.ifNoneApply).toContain("bare `ghost pull`");
     expect(result.contract.noAsk).toEqual(expect.any(String));
     expect(result.contract.selection.instruction).not.toContain("context.*");
@@ -163,7 +154,7 @@ describe("embed contract", () => {
     expect(snapshot.checks.size).toBe(1);
   });
 
-  it("pulls with validation, order, skeletons, materials, and no checks", async () => {
+  it("pulls with validation, order, material paths, and no checks", async () => {
     await writePackage(dir);
     const snapshot = await loadGhostSnapshot(
       resolveGhostPackage(undefined, dir),
@@ -192,23 +183,49 @@ describe("embed contract", () => {
       "principle.rule",
     ]);
     expect(result.nodes[0].body).toContain("Token prose.");
-    expect(result.nodes[0].body).not.toContain("Strip me.");
-    expect(result.skeletons).toEqual([
-      { nodeId: "asset.tokens", info: "css", content: ":root { }" },
-    ]);
+    expect(result).not.toHaveProperty("skeletons");
+    expect(result).not.toHaveProperty("materialCounts");
     expect(result.fallback).toMatchObject({ source: "ghost-default" });
-    expect(result.materialCounts).toEqual({ inlined: 4, omitted: 3 });
-    expect(
-      result.nodes[0].materials?.map((material) => material.locator),
-    ).toEqual([
-      "materials/tokens.css",
-      "brand/voice.txt",
-      "brand/alt-a.txt",
-      "brand/alt-b.txt",
-      "brand/bad.md",
-      "brand/growing.txt",
-      "https://example.com/brand-kit",
+    expect(result.nodes[0].materials).toEqual([
+      {
+        locator: "materials/tokens.css",
+        tier: "bundled",
+        path: ".ghost/materials/tokens.css",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/voice.txt",
+        tier: "referenced",
+        path: "brand/voice.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/alt-a.txt",
+        tier: "referenced",
+        path: "brand/alt-a.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/alt-b.txt",
+        tier: "referenced",
+        path: "brand/alt-b.txt",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/bad.md",
+        tier: "referenced",
+        path: "brand/bad.md",
+        contentKind: "text",
+      },
+      {
+        locator: "brand/growing.txt",
+        tier: "referenced",
+        path: "brand/growing.txt",
+        contentKind: "text",
+        unavailable: "matched no local file",
+      },
     ]);
+    expect(result.nodes[1]).not.toHaveProperty("materials");
     expect(JSON.stringify(result)).not.toContain("Check tokens");
   });
 
@@ -247,43 +264,15 @@ describe("embed contract", () => {
     ).toContain("Use authored policy.");
   });
 
-  it("transports cover materials first and keeps cover skeletons first", async () => {
+  it("lists a material shared by the cover and a node under each, bodies unmodified", async () => {
     await writePackage(dir);
     await writeFile(
       join(dir, ".ghost", "cover.md"),
-      [
-        "---",
-        "for: Cover.",
-        "materials:",
-        "  - materials/tokens.css",
-        "---",
-        "",
-        "Cover prose.",
-        "",
-        "## Skeleton",
-        "",
-        "```css",
-        ".cover {}",
-        "```",
-      ].join("\n"),
+      "---\nfor: Cover.\nmaterials:\n  - materials/tokens.css\n---\n\nCover prose names materials/tokens.css.\n",
     );
     await writeFile(
       join(dir, ".ghost", "principle.rule.md"),
-      [
-        "---",
-        "for: Rule.",
-        "materials:",
-        "  - materials/tokens.css",
-        "---",
-        "",
-        "Rule prose.",
-        "",
-        "## Skeleton",
-        "",
-        "```css",
-        ".rule {}",
-        "```",
-      ].join("\n"),
+      "---\nfor: Rule.\nmaterials:\n  - materials/tokens.css\n---\n\nRule prose names materials/tokens.css.\n",
     );
     const snapshot = await loadGhostSnapshot(
       resolveGhostPackage(undefined, dir),
@@ -294,21 +283,23 @@ describe("embed contract", () => {
       repoRoot: dir,
     });
 
+    const expected = [
+      {
+        locator: "materials/tokens.css",
+        tier: "bundled",
+        path: ".ghost/materials/tokens.css",
+        contentKind: "text",
+      },
+    ];
     expect(result.cover.state).toBe("resolved");
     if (result.cover.state !== "resolved") throw new Error("missing cover");
-    expect(result.cover.node.materials?.[0]).toMatchObject({
-      inlined: ":root{}\n",
-      untrusted: true,
-    });
-    expect(result.nodes[0].materials?.[0]).toMatchObject({
-      omitted: true,
-      reason: "content inlined above under node cover",
-    });
-    expect(result.nodes[0].materials?.[0]?.untrusted).toBeUndefined();
-    expect(result.skeletons.map((skeleton) => skeleton.nodeId)).toEqual([
-      "cover",
-      "principle.rule",
-    ]);
+    expect(result.cover.node.materials).toEqual(expected);
+    expect(result.cover.node.body).toBe(
+      "Cover prose names materials/tokens.css.",
+    );
+    expect(result.nodes[0].materials).toEqual(expected);
+    expect(result.nodes[0].body).toBe("Rule prose names materials/tokens.css.");
+    expect(JSON.stringify(result)).not.toContain(":root{}");
   });
 
   it("throws before pull when the manifest cover is dangling", async () => {
@@ -361,7 +352,7 @@ describe("embed contract", () => {
     expect(result.nodes).toEqual([]);
   });
 
-  it("keeps unknown-extension text materials inline", async () => {
+  it("lists an unknown-extension file as a path and still inspects its text", async () => {
     await writePackage(dir);
     await writeFile(join(dir, "brand", "tokens.yml"), "color: green\n");
     const baseSnapshot = await loadGhostSnapshot(
@@ -378,13 +369,14 @@ describe("embed contract", () => {
       repoRoot: dir,
     });
 
-    expect(result.nodes[0]?.materials).toContainEqual(
-      expect.objectContaining({
+    expect(result.nodes[0]?.materials).toEqual([
+      {
         locator: "brand/tokens.yml",
-        inlined: "color: green\n",
-        untrusted: true,
-      }),
-    );
+        tier: "referenced",
+        path: "brand/tokens.yml",
+        contentKind: "binary",
+      },
+    ]);
 
     const inspected = await inspectGhostMaterial(snapshot, {
       nodeId: "asset.yaml",
@@ -397,66 +389,6 @@ describe("embed contract", () => {
       contentKind: "text",
       mime: "application/octet-stream",
       text: "color: green\n",
-      untrusted: true,
-    });
-  });
-
-  it("pulls an annotated local material with its declaration and transport metadata", async () => {
-    await writePackage(dir);
-    const baseSnapshot = await loadGhostSnapshot(
-      resolveGhostPackage(undefined, dir),
-    );
-    const declaration = {
-      locator: "brand/voice.txt",
-      note: "Canonical voice sample",
-    };
-    const snapshot = withDeclaredMaterial(
-      baseSnapshot,
-      "asset.annotated",
-      declaration,
-    );
-
-    const result = await pullGhostNodes(snapshot, {
-      ids: ["asset.annotated"],
-      repoRoot: dir,
-    });
-
-    expect(result.nodes[0]?.declaredMaterials).toEqual([declaration]);
-    expect(result.nodes[0]?.materials).toEqual([
-      {
-        locator: "brand/voice.txt",
-        note: "Canonical voice sample",
-        tier: "referenced",
-        path: "brand/voice.txt",
-        inlined: "Plain.\n",
-        untrusted: true,
-      },
-    ]);
-    expect(result.materialCounts).toEqual({ inlined: 1, omitted: 0 });
-  });
-
-  it("inspects a locator from an annotated material declaration", async () => {
-    await writePackage(dir);
-    const baseSnapshot = await loadGhostSnapshot(
-      resolveGhostPackage(undefined, dir),
-    );
-    const snapshot = withDeclaredMaterial(baseSnapshot, "asset.annotated", {
-      locator: "brand/voice.txt",
-      note: "Canonical voice sample",
-    });
-
-    const result = await inspectGhostMaterial(snapshot, {
-      nodeId: "asset.annotated",
-      locator: "brand/voice.txt",
-      repoRoot: dir,
-      policy: { local: "bundled-and-referenced" },
-    });
-
-    expect(result).toMatchObject({
-      ok: true,
-      tier: "referenced",
-      path: "brand/voice.txt",
-      text: "Plain.\n",
       untrusted: true,
     });
   });
@@ -517,16 +449,18 @@ describe("embed contract", () => {
       untrusted: true,
     });
 
-    const https = await inspectGhostMaterial(snapshot, {
+    const schemeRejected = await inspectGhostMaterial(snapshot, {
       nodeId: "asset.tokens",
       locator: "https://example.com/brand-kit",
       repoRoot: dir,
+      policy: { local: "bundled-and-referenced" },
     });
-    expect(https).toMatchObject({
+    expect(schemeRejected).toMatchObject({
       ok: false,
-      tier: "url",
-      reason: "network material inspection is disabled by policy",
+      reason:
+        "materials take local file paths only; name an external resource in the node body instead",
     });
+    expect(schemeRejected).not.toHaveProperty("tier");
 
     const globRejected = await inspectGhostMaterial(snapshot, {
       nodeId: "asset.tokens",
@@ -537,7 +471,7 @@ describe("embed contract", () => {
     expect(globRejected).toMatchObject({
       ok: false,
       reason:
-        "local material locators must name each file explicitly; glob patterns are not supported",
+        "material paths must name each file explicitly; glob patterns are not supported",
     });
 
     const explicitMatch = await inspectGhostMaterial(snapshot, {
@@ -631,7 +565,7 @@ describe("embed contract", () => {
     });
     expect(traversal).toMatchObject({
       ok: false,
-      reason: "local material locators must not escape the repo with '..'",
+      reason: "material paths must not escape the repo with '..'",
     });
 
     const absoluteLocator = join(dir, "brand", "voice.txt");
@@ -643,8 +577,7 @@ describe("embed contract", () => {
     });
     expect(absolute).toMatchObject({
       ok: false,
-      reason:
-        "local material locators must be repo-relative, not absolute paths",
+      reason: "material paths must be repo-relative, not absolute paths",
     });
   });
 
@@ -709,8 +642,8 @@ describe("embed contract", () => {
       expect(pulled.nodes[0]?.materials).toContainEqual(
         expect.objectContaining({
           locator: "brand/escape.txt",
-          omitted: true,
-          reason: "resolved material path escapes repo",
+          tier: "referenced",
+          unavailable: "resolved path escapes the repo",
         }),
       );
     } finally {

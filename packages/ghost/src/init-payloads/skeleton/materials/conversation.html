@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  Starter structure for context.conversation. Keep the structure; replace the
+  content. Assistant turns are plain text on the page; the person's turns are
+  marked compactly; tool calls collapse to one line; the composer has one
+  action that switches between send and stop.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Conversation</title>
+    <link rel="stylesheet" href="values.css" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--color-surface);
+        color: var(--color-text);
+        font: var(--text-body);
+      }
+      h1 {
+        font: var(--text-label);
+        color: var(--color-text-muted);
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: var(--space-4) var(--space-4) 0;
+      }
+      .thread {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: var(--space-8) var(--space-4) var(--space-12);
+        display: grid;
+        gap: var(--space-6);
+      }
+      .turn-person {
+        justify-self: end;
+        max-width: 80%;
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-surface-muted);
+        border-radius: var(--radius-control);
+      }
+      .turn-assistant {
+        display: grid;
+        gap: var(--space-3);
+      }
+      .turn-assistant p {
+        margin: 0;
+      }
+      details.tool {
+        font: var(--text-label);
+        color: var(--color-text-muted);
+      }
+      details.tool pre {
+        font: var(--text-code);
+        margin: var(--space-2) 0 0;
+        white-space: pre-wrap;
+      }
+      .composer {
+        position: sticky;
+        bottom: 0;
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: var(--space-4);
+        background: var(--color-surface);
+      }
+      .composer form {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--space-2);
+        padding: var(--space-2);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-surface);
+      }
+      .composer textarea {
+        flex: 1;
+        border: 0;
+        resize: none;
+        font: var(--text-body);
+        color: var(--color-text);
+        background: transparent;
+        padding: var(--space-2);
+      }
+      .composer textarea:focus-visible {
+        outline: none;
+      }
+      .composer form:focus-within {
+        outline: 2px solid var(--color-focus);
+        outline-offset: 2px;
+      }
+      .composer button {
+        font: var(--text-label);
+        padding: var(--space-2) var(--space-3);
+        border: 0;
+        border-radius: var(--radius-control);
+        background: var(--color-accent);
+        color: var(--color-accent-text);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Orders last week</h1>
+      <div class="thread" aria-live="polite">
+        <div class="turn-person">How many orders shipped last week?</div>
+
+        <div class="turn-assistant">
+          <details class="tool">
+            <summary>Queried orders, 7 days: done</summary>
+            <pre>status = shipped, range = last 7 days, rows = 412</pre>
+          </details>
+          <p>412 orders shipped last week, up from 380 the week before.</p>
+        </div>
+      </div>
+
+      <div class="composer">
+        <form>
+          <textarea aria-label="Message" rows="1" placeholder="Message"></textarea>
+          <!-- One action: label and type switch to "Stop" while a reply streams. -->
+          <button type="submit" data-state="send">Send</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

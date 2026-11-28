@@ -6,6 +6,8 @@ import { loadPayloadFile } from "./packed-payloads.js";
 
 const EXAMPLE_CHECK_FILENAME = "example.md.example";
 const MEDIAN_TELLS_FILENAME = "median-tells.md";
+/** Written only when the package still has every starter node it checks. */
+const STARTER_HOLDS_FILENAME = "starter-holds.md";
 
 /**
  * Node ids that carry the measured model-defaults floor. The packed
@@ -61,6 +63,22 @@ export async function addChecksDir(
     );
   }
 
+  const starterCheck = await loadPayloadFile(
+    "starter-checks",
+    STARTER_HOLDS_FILENAME,
+  );
+  const missing = await missingReferences(packageDir, starterCheck);
+  if (missing.length === 0) {
+    await writeFile(
+      join(checksDir, STARTER_HOLDS_FILENAME),
+      starterCheck,
+      "utf-8",
+    );
+    written.push(STARTER_HOLDS_FILENAME);
+  } else {
+    skipped.push(`${STARTER_HOLDS_FILENAME} (no ${missing[0]} node)`);
+  }
+
   await writeFile(
     join(checksDir, EXAMPLE_CHECK_FILENAME),
     EXAMPLE_CHECK_CONTENT,
@@ -85,6 +103,22 @@ async function findModelDefaultsNode(
     if (await exists(join(packageDir, `${id}.md`))) return id;
   }
   return undefined;
+}
+
+/** Node ids a packed check references that the package does not have. */
+async function missingReferences(
+  packageDir: string,
+  check: string,
+): Promise<string[]> {
+  const frontmatter = check.split(/^---$/m)[1] ?? "";
+  const ids = [...frontmatter.matchAll(/^[ \t]+-[ \t]+([^\s>]+)/gm)].map(
+    (match) => match[1],
+  );
+  const missing: string[] = [];
+  for (const id of ids) {
+    if (!(await exists(join(packageDir, `${id}.md`)))) missing.push(id);
+  }
+  return missing;
 }
 
 async function exists(path: string): Promise<boolean> {

@@ -29,8 +29,6 @@ export type PullObservabilityEvent = {
   /** Cover id included automatically in the pull packet, when resolved. */
   cover?: string;
   missed?: PullMiss[];
-  inlinedMaterials?: number;
-  omittedMaterials?: number;
 };
 
 export type GhostObservabilityEvent =

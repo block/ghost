@@ -11,7 +11,7 @@ import {
 
 /**
  * Reserved package-root entries that are never nodes: the manifest (the
- * package anchor), the glossary, `materials/` (bundled materials), and
+ * package anchor), the retired glossary, `materials/` (bundled materials), and
  * `checks/` (review checks — feed-back only, never generation context). The
  * list is closed.
  */

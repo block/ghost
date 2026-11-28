@@ -4,7 +4,7 @@ export const GHOST_PACKAGE_DIR = ".ghost";
 /** ghost package manifest filename. */
 export const GHOST_MANIFEST_FILENAME = "manifest.yml";
 
-/** Reserved package-root glossary filename. */
+/** Retired glossary filename. Still reserved, so validate reports a leftover file instead of loading it as a node. */
 export const GHOST_GLOSSARY_FILENAME = "glossary.md";
 
 /** Reserved package-root directory for bundled materials. */

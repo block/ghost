@@ -78,10 +78,10 @@ Compare each proposed decision with pulled guidance:
 | Introduces a distinct purpose | propose one new node |
 | Contradicts | show current guidance and evidence side by side; ask whether to keep, condition, replace, or remove |
 | Obsoletes | remove or replace only after the human confirms it |
-| Implementation-only | add a material locator only when existing prose already explains its purpose |
+| Implementation-only | add a material file only when existing prose already explains its purpose |
 | Incidental or generic | no package change |
 
-Prefer, in order: no change, material locator, existing-node edit, new node,
+Prefer, in order: no change, material file, existing-node edit, new node,
 then split, rename, or removal. A new node is not a dumping ground for evidence.
 Contradictions are never resolved silently.
 
@@ -121,14 +121,17 @@ A starter is owned after copy. Its inherited answers remain provisional until th
 
 1. Change the manifest id when the human explicitly takes ownership.
 2. Replace cover scaffolding with the shared stance and brand-only refusals.
-3. Answer foundation questions with human-approved decisions. Never freehand a
-   value and present it as brand-backed.
-4. Repoint every material locator to an explicit file in the receiving repo.
-5. Retune conditional nodes after the foundations are real.
-6. Remove generic refusals the brand does not hold and update checks that
-   reference them.
-7. Update or remove examples that now teach the wrong thing.
-8. Rewrite checks so every asserted obligation is stated in guidance.
+3. Answer each foundation's `Known gap` with a human-approved decision, then
+   delete the gap. Never freehand a value and present it as brand-backed.
+4. Replace provisional values in `materials/values.css`, or repoint the
+   foundations' `materials` to the receiving repo's own values file.
+5. Replace `materials/example.html` with work the owner kept, and say in its
+   header what it shows and what is incidental.
+6. Retune conditional nodes after the foundations are real.
+7. Delete each `standard.model-defaults` heading the brand legitimately does,
+   with the `median-tells` flag that names it.
+8. Rewrite checks so every flag matches a decision stated in guidance. In
+   `starter-holds`, update a flag when its foundation's answer changes it.
 9. Run `ghost validate`.
 
 Do this in one sitting when possible. A half-adapted package can contradict

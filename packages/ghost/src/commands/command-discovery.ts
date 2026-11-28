@@ -111,7 +111,7 @@ const COMMAND_DISCOVERY = [
     defaultHelp: true,
     compactName: "init",
     summary:
-      "Scaffold .ghost/ with the starter package: manifest, glossary, a brand cover, foundation chapters, and context nodes.",
+      "Scaffold .ghost/ with the starter package: manifest, a brand cover, foundation chapters, a context node, and provisional materials.",
   },
   {
     name: "validate",

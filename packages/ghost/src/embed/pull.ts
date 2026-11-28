@@ -1,14 +1,8 @@
 import {
-  classifyMaterialLocator,
   closestIds,
-  extractSkeletonFences,
   type GhostCatalogNode,
-  type GhostMaterial,
-  type MaterialTransportResult,
-  normalizeMaterial,
-  resolveLocalMaterialLocator,
-  stripSkeletonSections,
-  transportMaterials,
+  type ResolvedMaterial,
+  resolveMaterials,
   UsageError,
 } from "#ghost-core";
 import type { PullMiss } from "../observability-events.js";
@@ -16,7 +10,6 @@ import { GHOST_MATERIALS_DIR } from "../scan/constants.js";
 import type {
   GhostEmbedSnapshot,
   GhostPulledNode,
-  GhostPulledSkeleton,
   GhostPullFallback,
   GhostPullOrder,
   GhostPullResult,
@@ -24,7 +17,7 @@ import type {
 
 interface PulledNode {
   node: GhostCatalogNode;
-  materials: MaterialTransportResult;
+  materials: ResolvedMaterial[];
 }
 
 export const GHOST_DEFAULT_FALLBACK_BODY =
@@ -37,7 +30,6 @@ export async function pullGhostNodes(
   options: {
     ids?: readonly string[];
     repoRoot: string;
-    inlineMaterials?: boolean;
     order?: GhostPullOrder;
   },
 ): Promise<GhostPullResult> {
@@ -85,10 +77,7 @@ export async function pullGhostNodes(
     nodesToPull,
     options.repoRoot,
     packageDir,
-    options.inlineMaterials !== false,
   );
-  dedupeInlinedMaterials(pulledNodes);
-  const materialCounts = sumMaterialCounts(pulledNodes);
   const coverPulled =
     snapshot.cover.state === "resolved" ? pulledNodes[0] : undefined;
   const selectedPulled =
@@ -111,8 +100,6 @@ export async function pullGhostNodes(
         : { state: "absent" },
     ...(fallback ? { fallback } : {}),
     nodes: selectedPulled.map(formatPulledNode),
-    skeletons: pulledSkeletons(pulledNodes),
-    materialCounts,
   };
 }
 
@@ -133,63 +120,29 @@ function emptyMissResult(
       ...(coverId !== undefined ? { id: coverId } : {}),
     },
     nodes: [],
-    skeletons: [],
-    materialCounts: { inlined: 0, omitted: 0 },
   };
 }
 
+/**
+ * Resolve each node's materials to repo-relative paths. Contents are never
+ * pasted: the node's prose says when a file is needed and the agent opens it.
+ * A path shared by several nodes is listed under each of them.
+ */
 async function resolvePulledNodes(
   nodes: readonly GhostCatalogNode[],
   repoRoot: string,
   packageDir: string,
-  inlineMaterials: boolean,
 ): Promise<PulledNode[]> {
   return Promise.all(
     nodes.map(async (node) => ({
       node,
-      materials: inlineMaterials
-        ? await transportMaterials(node.materials, {
-            repoRoot,
-            packageDir,
-            materialsDir: GHOST_MATERIALS_DIR,
-          })
-        : locatorOnlyMaterials(node.materials, repoRoot, packageDir),
+      materials: await resolveMaterials(node.materials, {
+        repoRoot,
+        packageDir,
+        materialsDir: GHOST_MATERIALS_DIR,
+      }),
     })),
   );
-}
-
-/**
- * Inline each distinct file once per pull. Nodes are already in output order,
- * so the first node that carries a file inlines it; every later declaration of
- * the same resolved path becomes a pointer at the copy already in context.
- * Mechanical, not selective: nothing is dropped and no relevance decision is
- * made — repeating identical bytes only dilutes context and inflates the
- * file's apparent salience.
- */
-function dedupeInlinedMaterials(nodes: readonly PulledNode[]): void {
-  const firstCarrier = new Map<string, string>();
-  for (const { node, materials } of nodes) {
-    for (const material of materials.materials) {
-      if (material.inlined === undefined || material.path === undefined) {
-        continue;
-      }
-      const carrier = firstCarrier.get(material.path);
-      if (carrier === undefined) {
-        firstCarrier.set(material.path, node.id);
-        continue;
-      }
-      materials.materials[materials.materials.indexOf(material)] = {
-        locator: material.locator,
-        ...(material.note !== undefined ? { note: material.note } : {}),
-        tier: material.tier,
-        path: material.path,
-        omitted: true,
-        reason: `content inlined above under node ${carrier}`,
-      };
-      materials.inlined -= 1;
-      materials.omitted += 1;
-    }
-  }
 }
 
 function orderPulledNodes(
@@ -210,65 +163,13 @@ function steeringBucket(node: GhostCatalogNode): number {
   return 2;
 }
 
-function locatorOnlyMaterials(
-  declarations: readonly GhostMaterial[] | undefined,
-  repoRoot: string,
-  packageDir: string,
-): MaterialTransportResult {
-  return {
-    materials: (declarations ?? []).map((declaration) => {
-      const { locator, note } = normalizeMaterial(declaration);
-      return {
-        locator,
-        ...(note !== undefined ? { note } : {}),
-        tier:
-          classifyMaterialLocator(locator).kind === "url"
-            ? "url"
-            : resolveLocalMaterialLocator(locator, {
-                repoRoot,
-                packageDir,
-                materialsDir: GHOST_MATERIALS_DIR,
-              }).tier,
-      };
-    }),
-    inlined: 0,
-    omitted: 0,
-  };
-}
-
-function sumMaterialCounts(nodes: readonly PulledNode[]): {
-  inlined: number;
-  omitted: number;
-} {
-  return nodes.reduce(
-    (sum, { materials }) => ({
-      inlined: sum.inlined + materials.inlined,
-      omitted: sum.omitted + materials.omitted,
-    }),
-    { inlined: 0, omitted: 0 },
-  );
-}
-
-function pulledSkeletons(nodes: readonly PulledNode[]): GhostPulledSkeleton[] {
-  return nodes.flatMap(({ node }) =>
-    extractSkeletonFences(node.body).map((fence) => ({
-      nodeId: node.id,
-      ...(fence.info ? { info: fence.info } : {}),
-      content: fence.content,
-    })),
-  );
-}
-
 function formatPulledNode({ node, materials }: PulledNode): GhostPulledNode {
   return {
     id: node.id,
     ...(node.kind !== undefined ? { kind: node.kind } : {}),
     ...(node.for ? { for: node.for } : {}),
-    ...(node.materials !== undefined
-      ? { declaredMaterials: [...node.materials] }
-      : {}),
-    ...(node.materials !== undefined ? { materials: materials.materials } : {}),
-    body: stripSkeletonSections(node.body),
+    ...(node.materials !== undefined ? { materials } : {}),
+    body: node.body,
   };
 }
 

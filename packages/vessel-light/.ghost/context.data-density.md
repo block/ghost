@@ -19,6 +19,10 @@ plane, labels are muted, and emphasis is rare enough to stay useful.
 
 Generous whitespace is drift here. Wasted density makes operators scroll.
 
+Start from `materials/examples/composition.table.html`. Take stack, surface,
+and label classes from `materials/primitives.css` rather than writing new
+ones.
+
 ## Rules
 
 - Use the two smallest gap steps (`--gap-xs`, `--gap-sm`) where forms use

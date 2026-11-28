@@ -2,7 +2,6 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseGlossary } from "../src/ghost-core/index.js";
 import {
   lintGhostPackage,
   loadGhostPackage,
@@ -97,35 +96,8 @@ describe("ghost package", () => {
     });
   });
 
-  it("parses glossary kinds and their prose purposes", () => {
-    const parsed = parseGlossary(`---
-kinds:
-  - name: principle
-  - name: anti-goal
----
-
-# principle
-
-Floor.
-
-# anti-goal
-
-Replacement rule.
-`);
-
-    expect(parsed.glossary?.kinds).toEqual([
-      { name: "principle", purpose: "Floor." },
-      { name: "anti-goal", purpose: "Replacement rule." },
-    ]);
-    expect(parsed.glossary?.frontmatter.kinds).toEqual([
-      { name: "principle" },
-      { name: "anti-goal" },
-    ]);
-  });
-
-  it("does not warn when a node kind is declared in the glossary", async () => {
+  it("does not warn about a kind prefix that no other node shares", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "principle.density.md"),
       "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
@@ -137,13 +109,12 @@ Replacement rule.
     // The only warning is the undeclared cover, never a kind complaint.
     expect(report.warnings).toBe(1);
     expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ rule: "kind-undeclared" }),
+      expect.objectContaining({ rule: "kind-near-miss" }),
     );
   });
 
-  it("does not warn for an bare node name without a kind", async () => {
+  it("does not warn for a bare node name without a kind", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "voice.md"),
       "---\nfor: Voice.\n---\n\nSpeak plainly.\n",
@@ -155,13 +126,12 @@ Replacement rule.
     // The only warning is the undeclared cover, never a kind complaint.
     expect(report.warnings).toBe(1);
     expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ rule: "kind-undeclared" }),
+      expect.objectContaining({ rule: "kind-near-miss" }),
     );
   });
 
   it("warns when a node has no for payload", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "principle.density.md"),
       "---\n{}\n---\n\nUse density deliberately.\n",
@@ -183,7 +153,6 @@ Replacement rule.
 
   it("rejects the context key and points to `for`", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "principle.density.md"),
       "---\ncontext: Density stance.\n---\n\nUse density deliberately.\n",
@@ -198,7 +167,6 @@ Replacement rule.
 
   it("rejects the description key and points to `for`", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "principle.density.md"),
       "---\ndescription: Density stance.\n---\n\nUse density deliberately.\n",
@@ -213,7 +181,6 @@ Replacement rule.
 
   it("does not warn about for payloads when every node has one", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
     await writeFile(
       join(dir, "principle.density.md"),
       "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
@@ -227,60 +194,136 @@ Replacement rule.
     );
   });
 
-  it("warns when a node kind is not declared in the glossary", async () => {
+  it("warns when a single-node kind prefix is close to a shared one", async () => {
     await writeManifest(dir);
-    await writeGlossary(dir, ["principle"]);
-    await writeFile(
-      join(dir, "principles.density.md"),
-      "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
-    );
+    await writeNodes(dir, {
+      "principle.density.md": "Use density deliberately.",
+      "principle.motion.md": "Move only with cause.",
+      "principles.trust.md": "Reduce felt risk near payment.",
+    });
 
     const report = await lintGhostPackage(dir);
 
     expect(report.errors).toBe(0);
-    // Undeclared cover + undeclared kind.
+    // Undeclared cover + near-miss kind.
     expect(report.warnings).toBe(2);
-    const kindIssue = report.issues.find(
-      (issue) => issue.rule === "kind-undeclared",
+    const kindIssue = report.issues.filter(
+      (issue) => issue.rule === "kind-near-miss",
     );
-    expect(kindIssue).toMatchObject({
+    expect(kindIssue).toHaveLength(1);
+    expect(kindIssue[0]).toMatchObject({
       severity: "warning",
-      rule: "kind-undeclared",
-      path: "principles.density.md",
+      path: "principles.trust.md",
       message: expect.stringContaining("`principles`"),
     });
-    expect(kindIssue?.message).toContain("Did you mean `principle`?");
+    expect(kindIssue[0]?.message).toContain("`principle`");
   });
 
-  it("does not warn about node kinds when no glossary is present", async () => {
+  it("does not warn about a single-node kind prefix that is not a near miss", async () => {
+    await writeManifest(dir);
+    await writeNodes(dir, {
+      "principle.density.md": "Use density deliberately.",
+      "principle.motion.md": "Move only with cause.",
+      "anti-goal.hype.md": "Never sound hypey.",
+    });
+
+    const report = await lintGhostPackage(dir);
+
+    expect(report.errors).toBe(0);
+    // The only warning is the undeclared cover.
+    expect(report.warnings).toBe(1);
+    expect(report.issues).not.toContainEqual(
+      expect.objectContaining({ rule: "kind-near-miss" }),
+    );
+  });
+
+  it("does not warn about kind prefixes when every prefix is a single node", async () => {
+    await writeManifest(dir);
+    await writeNodes(dir, {
+      "principles.density.md": "Use density deliberately.",
+      "principle.motion.md": "Move only with cause.",
+    });
+
+    const report = await lintGhostPackage(dir);
+
+    expect(report.errors).toBe(0);
+    expect(report.warnings).toBe(1);
+    expect(report.issues).not.toContainEqual(
+      expect.objectContaining({ rule: "kind-near-miss" }),
+    );
+  });
+
+  it("errors on a leftover glossary.md without reading it", async () => {
     await writeManifest(dir);
     await writeFile(
-      join(dir, "principles.density.md"),
+      join(dir, "glossary.md"),
+      "---\nkinds:\n  - name: principle\n---\n\n# principle\n\nFloor.\n",
+    );
+    await writeFile(
+      join(dir, "principle.density.md"),
       "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
     );
 
     const report = await lintGhostPackage(dir);
 
-    expect(report.errors).toBe(0);
-    // The only warning is the undeclared cover, never a kind complaint.
-    expect(report.warnings).toBe(1);
-    expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ rule: "kind-undeclared" }),
+    expect(report.errors).toBe(1);
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "error",
+        rule: "glossary-retired",
+        path: "glossary.md",
+      }),
     );
+  });
+
+  it("errors on a `## Skeleton` section in a node", async () => {
+    await writeManifest(dir);
+    await writeFile(
+      join(dir, "pattern.shell.md"),
+      "---\nfor: Page shell.\n---\n\nShell prose.\n\n## Skeleton\n\n```html\n<main></main>\n```\n",
+    );
+
+    const report = await lintGhostPackage(dir);
+
+    expect(report.errors).toBe(1);
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "error",
+        rule: "skeleton-retired",
+        path: "pattern.shell.md",
+      }),
+    );
+  });
+
+  it("loads a node with a fenced block and no skeleton heading cleanly", async () => {
+    await writeManifest(dir);
+    await writeFile(
+      join(dir, "pattern.shell.md"),
+      "---\nfor: Page shell.\n---\n\nShell prose.\n\n```html\n<main>\n  <h1></h1>\n</main>\n```\n",
+    );
+
+    const report = await lintGhostPackage(dir);
+    const loaded = await loadGhostPackage(resolveGhostPackage(dir));
+
+    expect(report.errors).toBe(0);
+    expect(report.issues).not.toContainEqual(
+      expect.objectContaining({ rule: "skeleton-retired" }),
+    );
+    expect(loaded.catalog.nodes.get("pattern.shell")?.concrete).toBe(true);
   });
 
   it("loads node materials into the catalog", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n  - https://example.com/logo\n---\n\nLogo prose.\n",
+      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n  - brand/mark.svg\n---\n\nLogo prose.\n",
     );
 
     const loaded = await loadGhostPackage(resolveGhostPackage(dir));
 
     expect(loaded.catalog.nodes.get("asset.logo")?.materials).toEqual([
       "brand/logo.svg",
-      "https://example.com/logo",
+      "brand/mark.svg",
     ]);
   });
 
@@ -314,7 +357,7 @@ Replacement rule.
     await writeFile(join(dir, "materials", "orphan.txt"), "orphan\n");
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - materials/claimed.txt\n  - missing/logo.svg\n  - https://example.com/logo.svg\n---\n\nLogo prose.\n",
+      "---\nfor: Logo.\nmaterials:\n  - materials/claimed.txt\n  - missing/logo.svg\n---\n\nLogo prose uses materials/claimed.txt and missing/logo.svg.\n",
     );
 
     const report = await lintGhostPackage(dir, dir);
@@ -337,8 +380,76 @@ Replacement rule.
         }),
       ]),
     );
+  });
+
+  it("errors when a listed material is never named in the body", async () => {
+    await writeManifest(dir);
+    await mkdir(join(dir, "materials"), { recursive: true });
+    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
+    await writeFile(
+      join(dir, "asset.tokens.md"),
+      "---\nfor: Tokens.\nmaterials:\n  - materials/tokens.css\n---\n\nToken prose.\n",
+    );
+
+    const report = await lintGhostPackage(dir, dir);
+
+    expect(report.errors).toBe(1);
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "error",
+        rule: "material-unnamed",
+        path: "asset.tokens.md.materials",
+        message: expect.stringContaining("materials/tokens.css"),
+      }),
+    );
+  });
+
+  it("accepts a material named in the body by its path, file name, or folder", async () => {
+    await writeManifest(dir);
+    await mkdir(join(dir, "materials", "fonts"), { recursive: true });
+    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
+    await writeFile(join(dir, "materials", "logo.svg"), "<svg />\n");
+    await writeFile(join(dir, "materials", "fonts", "a.woff2"), "a");
+    await writeFile(join(dir, "materials", "fonts", "b.woff2"), "b");
+    const node = (materials: string[], body: string) =>
+      `---\nfor: Reference.\nmaterials:\n${materials.map((m) => `  - ${m}`).join("\n")}\n---\n\n${body}\n`;
+    await writeFile(
+      join(dir, "asset.path.md"),
+      node(["materials/tokens.css"], "Read materials/tokens.css first."),
+    );
+    await writeFile(
+      join(dir, "asset.file.md"),
+      node(["materials/logo.svg"], "Use logo.svg for the mark."),
+    );
+    await writeFile(
+      join(dir, "asset.folder.md"),
+      node(
+        ["materials/fonts/a.woff2", "materials/fonts/b.woff2"],
+        "Load the faces in materials/fonts/ as needed.",
+      ),
+    );
+
+    const report = await lintGhostPackage(dir, dir);
+
+    expect(report.errors).toBe(0);
     expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ message: expect.stringContaining("https://") }),
+      expect.objectContaining({ rule: "material-unnamed" }),
+    );
+  });
+
+  it("does not count the bare materials/ root as naming a material", async () => {
+    await writeManifest(dir);
+    await mkdir(join(dir, "materials"), { recursive: true });
+    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
+    await writeFile(
+      join(dir, "asset.tokens.md"),
+      "---\nfor: Tokens.\nmaterials:\n  - materials/tokens.css\n---\n\nSee the files in materials/ when relevant.\n",
+    );
+
+    const report = await lintGhostPackage(dir, dir);
+
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({ rule: "material-unnamed" }),
     );
   });
 
@@ -368,6 +479,36 @@ Replacement rule.
     );
   });
 
+  it("rejects a URI material and a `{ locator, note }` material as invalid nodes", async () => {
+    await writeManifest(dir);
+    await writeFile(
+      join(dir, "asset.url.md"),
+      "---\nfor: Logo.\nmaterials:\n  - https://example.com/logo.svg\n---\n\nLogo prose.\n",
+    );
+    await writeFile(
+      join(dir, "asset.note.md"),
+      "---\nfor: Logo.\nmaterials:\n  - locator: brand/logo.svg\n    note: Approved mark\n---\n\nLogo prose.\n",
+    );
+
+    const report = await lintGhostPackage(dir);
+
+    expect(report.errors).toBe(2);
+    expect(report.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          rule: "node-invalid",
+          path: "asset.url.md",
+          message: expect.stringContaining("local file paths only"),
+        }),
+        expect.objectContaining({
+          rule: "node-invalid",
+          path: "asset.note.md",
+          message: expect.stringContaining("bare file paths"),
+        }),
+      ]),
+    );
+  });
+
   it("rejects invalid material locators", async () => {
     await writeManifest(dir);
     await writeFile(
@@ -388,7 +529,7 @@ Replacement rule.
     await writeManifest(dir);
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n---\n\nLogo prose.\n",
+      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n---\n\nLogo prose uses brand/logo.svg.\n",
     );
     await writeChecks(dir, [
       [
@@ -497,13 +638,11 @@ async function writeChecks(
   }
 }
 
-async function writeGlossary(dir: string, kinds: string[]): Promise<void> {
-  await writeFile(
-    join(dir, "glossary.md"),
-    `---\nkinds:\n${kinds
-      .map((kind) => `  - name: ${kind}`)
-      .join(
-        "\n",
-      )}\n---\n\n${kinds.map((kind) => `# ${kind}\n\n${kind} purpose.`).join("\n\n")}\n`,
-  );
+async function writeNodes(
+  dir: string,
+  nodes: Record<string, string>,
+): Promise<void> {
+  for (const [file, body] of Object.entries(nodes)) {
+    await writeFile(join(dir, file), `---\nfor: ${body}\n---\n\n${body}\n`);
+  }
 }
