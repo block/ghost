@@ -23,6 +23,8 @@ breaks visibly.
 - `index.html`: an empty page with landmarks and the values linked.
 - `AGENTS.md`: how to work here. `ghost new` appends a block naming the
   package.
+- `CLAUDE.md`: one line, `@AGENTS.md`. Claude Code reads `CLAUDE.md`, not
+  `AGENTS.md`; the import loads the same instructions.
 - `.stylelintrc.json`: colors, typefaces and font sizes only through
   `var()`. Inline `<style>` blocks are linted too. `.ghost/` is not linted.
 - `lint.mjs`: runs stylelint, and skips with a note when dependencies are

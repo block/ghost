@@ -58,6 +58,7 @@ describe("ghost new", () => {
     for (const file of [
       "index.html",
       "AGENTS.md",
+      "CLAUDE.md",
       "README.md",
       "package.json",
       ".stylelintrc.json",
@@ -93,6 +94,7 @@ describe("ghost new", () => {
     expect(agents.match(/## Brand/g)).toHaveLength(1);
     expect(agents).toContain("ghost package `local`");
     expect(agents.split(/\s+/).length).toBeLessThan(160);
+    expect(await readFile(join(ws, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
 
     expect(git(["log", "--format=%s"], ws)).toBe("ghost new: baseline");
     expect(git(["status", "--porcelain"], ws)).toBe("");

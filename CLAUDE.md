@@ -97,7 +97,7 @@ edits and checks.
 | --- | --- | --- |
 | `packages/ghost` | yes: `@design-intelligence/ghost` | The public package. Ships the `ghost` CLI, node authoring, corpus validation, gather/pull/stats, review packet assembly, and the unified skill bundle. Shared runtime lives in `packages/ghost/src/ghost-core`. |
 | `packages/vessel-react` | no | A standalone shadcn component registry and reference component system: the opinionated default reference body. Design-system-agnostic; nothing in ghost requires it. |
-| `packages/template-html` | no | The HTML template for `ghost new`: an empty page linking `.ghost/materials/values.css`, `AGENTS.md`, and stylelint. |
+| `packages/template-html` | no | The HTML template for `ghost new`: an empty page linking `.ghost/materials/values.css`, `AGENTS.md` (imported by a one-line `CLAUDE.md`), and stylelint. |
 | `packages/vessel-light` | no | Vessel's design language as a portable `.ghost/` package for agents writing raw HTML/CSS. No build, no dependencies. |
 | `packages/context-control` | no | Selection evaluation bench: measures whether agents choose applicable guidance from the complete menu. |
 | `packages/steering-control` | no | Before/after evaluation harness: measures what handing an agent a `.ghost` package buys, as a deterministic `report.html`. |
