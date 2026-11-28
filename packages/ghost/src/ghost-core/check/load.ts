@@ -37,8 +37,6 @@ export function loadGhostCheck(raw: string): GhostCheckDocument {
         (reference): reference is string => typeof reference === "string",
       )
     : undefined;
-  const source =
-    typeof frontmatter.source === "string" ? frontmatter.source : undefined;
   return {
     frontmatter: {
       name,
@@ -47,7 +45,6 @@ export function loadGhostCheck(raw: string): GhostCheckDocument {
       ...(tools ? { tools } : {}),
       ...(turnLimit !== undefined ? { turn_limit: turnLimit } : {}),
       ...(references ? { references } : {}),
-      ...(source ? { source } : {}),
     },
     body,
   };

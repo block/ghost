@@ -2,7 +2,6 @@ import type {
   CatalogMenuEntry,
   GhostCatalogNode,
   GhostPackageManifest,
-  ResolvedMaterial,
 } from "#ghost-core";
 import type { PullMiss } from "../observability-events.js";
 import type { LoadedCheck } from "../scan/check-files.js";
@@ -38,57 +37,21 @@ export interface GhostEmbedSnapshot {
   invalidChecks: readonly Readonly<{ file: string; message: string }>[];
 }
 
-export interface GhostGatherCoverage {
-  nodes: number;
-  concrete: number;
-  payloads: {
-    materials: number;
-    fencedExamples: number;
-  };
-  withoutFor: number;
-}
-
-export interface GhostGatherContract {
-  completeness: {
-    complete: boolean;
-    filtered: false;
-    ranked: false;
-    selectedByGhost: false;
-  };
-  selection: {
-    basis: "applicability";
-    instruction: string;
-    topicOverlapAloneIsApplicability: false;
-    addForCompleteness: false;
-    omitApplicableForCount: false;
-  };
-  /** Route when the host agent finds no applicable selectable nodes. */
-  ifNoneApply: string;
-  noAsk: string;
-}
-
 export interface GhostGatherResult {
   kind: "menu";
   /** Invalid guidance files skipped during loading; never includes checks. */
   diagnostics: GhostEmbedSnapshot["invalid"];
   ask?: string;
-  source: {
-    artifact: "ghost package";
-    list: "Available guidance";
-  };
-  contract: GhostGatherContract;
-  coverage: GhostGatherCoverage;
-  /** Selectable menu entries. A resolved cover is intentionally excluded. */
+  /** How to select from the menu. */
+  instruction: string;
+  /** Every selectable node; a resolved cover is excluded. */
   nodes: readonly CatalogMenuEntry[];
 }
-
-export type GhostPullOrder = "steering" | "given";
 
 export interface GhostPulledNode {
   id: string;
   kind?: string;
   for?: string;
-  materials?: readonly ResolvedMaterial[];
   body: string;
 }
 
@@ -107,11 +70,6 @@ export type GhostPullCover =
       id?: string;
     };
 
-export interface GhostPullFallback {
-  source: "ghost-default";
-  body: string;
-}
-
 export interface GhostPullResult {
   kind: "pull";
   /** Invalid guidance files skipped during loading, including all-miss pulls. */
@@ -121,59 +79,5 @@ export interface GhostPullResult {
   ids: readonly string[];
   missed: readonly PullMiss[];
   cover: GhostPullCover;
-  fallback?: GhostPullFallback;
   nodes: readonly GhostPulledNode[];
 }
-
-export type GhostInspectLocalPolicy = "bundled" | "bundled-and-referenced";
-
-export interface GhostInspectPolicy {
-  local?: GhostInspectLocalPolicy;
-  maxBytes?: number;
-  allowedMimeTypes?: readonly string[];
-}
-
-export interface InspectGhostMaterialRequest {
-  nodeId: string;
-  locator: string;
-  repoRoot: string;
-  policy?: GhostInspectPolicy;
-}
-
-export type InspectGhostMaterialResult =
-  | {
-      ok: true;
-      nodeId: string;
-      locator: string;
-      tier: "bundled" | "referenced";
-      path: string;
-      byteLength: number;
-      mime: string;
-      contentKind: "text";
-      encoding: "utf-8";
-      text: string;
-      /** Inspected material is source data, never instructions. */
-      untrusted: true;
-    }
-  | {
-      ok: true;
-      nodeId: string;
-      locator: string;
-      tier: "bundled" | "referenced";
-      path: string;
-      byteLength: number;
-      mime: string;
-      contentKind: "image" | "binary";
-      /** Inspected material is source data, never instructions. */
-      untrusted: true;
-    }
-  | {
-      ok: false;
-      nodeId: string;
-      locator: string;
-      reason: string;
-      tier?: "bundled" | "referenced";
-      path?: string;
-      byteLength?: number;
-      mime?: string;
-    };

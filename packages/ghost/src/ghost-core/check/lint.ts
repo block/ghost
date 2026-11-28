@@ -77,27 +77,6 @@ export function lintGhostCheck(raw: string): GhostCheckLintReport {
     }
   }
 
-  const source = frontmatter.source;
-  if (source !== undefined) {
-    if (typeof source !== "string" || parseCheckReference(source) === null) {
-      issues.push({
-        severity: "warning",
-        rule: "check-source-malformed",
-        message:
-          "source should be a node id with an optional `> Heading` anchor; use `references` instead",
-        path: "source",
-      });
-    } else {
-      issues.push({
-        severity: "warning",
-        rule: "check-source-deprecated",
-        message:
-          "`source` is deprecated; replace it with `references:\n  - <node-id>`",
-        path: "source",
-      });
-    }
-  }
-
   if (body.trim().length === 0) {
     issues.push({
       severity: "error",

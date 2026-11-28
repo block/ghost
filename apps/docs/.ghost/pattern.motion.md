@@ -1,8 +1,5 @@
 ---
 for: Anything that moves, transitions, reveals in sequence, or changes position or emphasis.
-materials:
-  - apps/docs/src/components/docs/gather-demo.tsx
-  - apps/docs/src/styles/marked-doc.css
 ---
 
 Motion must leave the reader with more evidence than they had before it began. The current expression has no shared duration or easing scale, so do not infer one from an incidental component interval or framework default.

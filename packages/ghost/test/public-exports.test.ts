@@ -41,7 +41,6 @@ describe.runIf(hasBuiltExports)("built public exports", () => {
       "loadGhostSnapshot",
       "gatherGhostPackage",
       "pullGhostNodes",
-      "inspectGhostMaterial",
     ]) {
       expect(root[name]).toBeTypeOf("function");
     }
@@ -70,9 +69,11 @@ describe.runIf(hasBuiltExports)("built public exports", () => {
 
     expect(core.parseCheckReference).toBeTypeOf("function");
     expect(core.sliceNodeSection).toBeTypeOf("function");
-    expect(core.resolveMaterials).toBeTypeOf("function");
-    expect(core.validateMaterialLocator).toBeTypeOf("function");
     for (const retired of [
+      "resolveMaterials",
+      "validateMaterialLocator",
+      "carriesConcreteMaterial",
+      "hasSubstantialFencedExample",
       "materialLocator",
       "normalizeMaterial",
       "externalLocatorScheme",
@@ -94,7 +95,7 @@ describe.runIf(hasBuiltExports)("built public exports", () => {
     expect(embed.loadGhostSnapshot).toBeTypeOf("function");
     expect(embed.gatherGhostPackage).toBeTypeOf("function");
     expect(embed.pullGhostNodes).toBeTypeOf("function");
-    expect(embed.inspectGhostMaterial).toBeTypeOf("function");
+    expect(embed).not.toHaveProperty("inspectGhostMaterial");
     expect(embed.stampGhostEvent).toBeTypeOf("function");
   });
 });

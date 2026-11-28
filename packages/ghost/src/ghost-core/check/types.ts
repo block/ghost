@@ -24,8 +24,6 @@ export interface GhostCheckFrontmatter {
    * tolerated by validation as warnings: they may name not-yet-written prose.
    */
   references?: string[];
-  /** @deprecated Use `references`. Retained as a single-reference alias. */
-  source?: string;
 }
 
 export interface GhostCheckDocument {

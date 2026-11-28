@@ -40,32 +40,4 @@ describe("assembleCatalog (flat catalog assembly)", () => {
     const catalog = assembleCatalog({ placedNodes: [placed("a/b/c")] });
     expect(catalog.nodes.get("a/b/c")?.slug).toBe("c");
   });
-
-  it("derives concreteness from materials and substantial fences", () => {
-    const catalog = assembleCatalog({
-      placedNodes: [
-        placed("asset.tokens", {}, "Prose."),
-        {
-          ...placed("principle.sample", {}, "```txt\none\ntwo\nthree\n```"),
-        },
-        placed("principle.short", {}, "```txt\none\n```"),
-      ].map((node) =>
-        node.id === "asset.tokens"
-          ? {
-              ...node,
-              doc: {
-                frontmatter: { materials: ["tokens.css"] },
-                body: node.doc.body,
-              },
-            }
-          : node,
-      ),
-    });
-
-    expect(catalog.nodes.get("asset.tokens")?.concrete).toBe(true);
-    expect(catalog.nodes.get("principle.sample")?.concrete).toBe(true);
-    expect(catalog.nodes.get("principle.sample")?.hasFencedExample).toBe(true);
-    expect(catalog.nodes.get("principle.short")?.concrete).toBe(false);
-    expect(catalog.nodes.get("principle.short")?.hasFencedExample).toBe(false);
-  });
 });

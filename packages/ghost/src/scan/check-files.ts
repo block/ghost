@@ -19,7 +19,6 @@ export interface LoadedCheck {
   id: string;
   doc: GhostCheckDocument;
   references: string[];
-  usesDeprecatedSource: boolean;
 }
 
 export interface LoadedCheckFiles {
@@ -106,9 +105,6 @@ export async function loadCheckFiles(
       id,
       doc: loadGhostCheck(raw),
       references,
-      usesDeprecatedSource:
-        !Array.isArray(frontmatter?.references) &&
-        typeof frontmatter?.source === "string",
     });
   }
 
@@ -118,11 +114,8 @@ export async function loadCheckFiles(
 function referencesFromFrontmatter(
   frontmatter: Record<string, unknown> | null,
 ): string[] {
-  if (frontmatter === null) return [];
-  if (Array.isArray(frontmatter.references)) {
-    return frontmatter.references.filter(
-      (reference): reference is string => typeof reference === "string",
-    );
-  }
-  return typeof frontmatter.source === "string" ? [frontmatter.source] : [];
+  if (frontmatter === null || !Array.isArray(frontmatter.references)) return [];
+  return frontmatter.references.filter(
+    (reference): reference is string => typeof reference === "string",
+  );
 }

@@ -43,13 +43,7 @@ function cloneNodeMap(
   source: ReadonlyMap<string, GhostCatalogNode>,
 ): Map<string, Readonly<GhostCatalogNode>> {
   return new Map(
-    [...source.entries()].map(([id, node]) => [
-      id,
-      deepFreeze({
-        ...node,
-        ...(node.materials ? { materials: [...node.materials] } : {}),
-      }),
-    ]),
+    [...source.entries()].map(([id, node]) => [id, deepFreeze({ ...node })]),
   );
 }
 
@@ -66,7 +60,6 @@ function cloneCheckMap(
           body: check.doc.body,
         },
         references: [...check.references],
-        usesDeprecatedSource: check.usesDeprecatedSource,
       }),
     ]),
   );

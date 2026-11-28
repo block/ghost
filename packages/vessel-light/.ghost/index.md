@@ -1,7 +1,5 @@
 ---
 for: Any task using the complete Vessel design language.
-materials:
-  - materials/tokens.css
 ---
 
 vessel-light is Vessel's design language for agents writing raw HTML and CSS.

@@ -9,13 +9,8 @@ const MEDIAN_TELLS_FILENAME = "median-tells.md";
 /** Written only when the package still has every starter node it checks. */
 const STARTER_HOLDS_FILENAME = "starter-holds.md";
 
-/**
- * Node ids that carry the measured model-defaults floor. The packed
- * median-tells check references the current id; when a package still uses a
- * legacy id, the references are rewritten so the scaffolded check resolves.
- */
+/** The node the packed median-tells check references. */
 const MODEL_DEFAULTS_NODE_ID = "standard.model-defaults";
-const LEGACY_MODEL_DEFAULTS_NODE_IDS = ["cliche.median"];
 
 const EXAMPLE_CHECK_CONTENT = `---
 name: logo-clearspace-holds
@@ -49,12 +44,8 @@ export async function addChecksDir(
   const skipped: string[] = [];
 
   await mkdir(checksDir, { recursive: true });
-  const modelDefaultsId = await findModelDefaultsNode(packageDir);
-  if (modelDefaultsId !== undefined) {
-    let check = await loadPayloadFile("median", MEDIAN_TELLS_FILENAME);
-    if (modelDefaultsId !== MODEL_DEFAULTS_NODE_ID) {
-      check = check.replaceAll(MODEL_DEFAULTS_NODE_ID, modelDefaultsId);
-    }
+  if (await exists(join(packageDir, `${MODEL_DEFAULTS_NODE_ID}.md`))) {
+    const check = await loadPayloadFile("median", MEDIAN_TELLS_FILENAME);
     await writeFile(join(checksDir, MEDIAN_TELLS_FILENAME), check, "utf-8");
     written.push(MEDIAN_TELLS_FILENAME);
   } else {
@@ -91,18 +82,6 @@ export async function addChecksDir(
     written,
     skipped,
   };
-}
-
-async function findModelDefaultsNode(
-  packageDir: string,
-): Promise<string | undefined> {
-  for (const id of [
-    MODEL_DEFAULTS_NODE_ID,
-    ...LEGACY_MODEL_DEFAULTS_NODE_IDS,
-  ]) {
-    if (await exists(join(packageDir, `${id}.md`))) return id;
-  }
-  return undefined;
 }
 
 /** Node ids a packed check references that the package does not have. */

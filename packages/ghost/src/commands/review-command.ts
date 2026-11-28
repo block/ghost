@@ -58,11 +58,7 @@ export function registerReviewCommand(cli: CAC): void {
           base: opts.base,
           diff: opts.diff,
         });
-        const packet = await buildReviewPacket(ghostPackage, diffText, {
-          packageDir: paths.packageDir,
-          cwd: process.cwd(),
-          nodeIds,
-        });
+        const packet = buildReviewPacket(ghostPackage, diffText, { nodeIds });
         process.stdout.write(
           format === "json"
             ? `${JSON.stringify(packet, null, 2)}\n`

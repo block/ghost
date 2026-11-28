@@ -1,8 +1,5 @@
 ---
 for: Any expression of the ghost brand.
-materials:
-  - apps/docs/src/styles/marked-doc.css
-  - apps/docs/src/pages/index.astro
 ---
 
 ghost is exact, quiet, and visibly structured. It does not perform futurism.
@@ -18,3 +15,8 @@ ghost is exact, quiet, and visibly structured. It does not perform futurism.
 - Motion reveals order, selection, or state. Nothing moves merely to animate the brand.
 
 Ask before adding a second accent, display typeface, conventional product chrome, decorative imagery, or a composition that fills available width by default.
+
+## If no guidance applies
+
+Continue with ordinary reasoning for reversible choices. Ask before
+consequential, irreversible, or brand-defining choices.

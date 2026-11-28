@@ -70,32 +70,15 @@ describe("lintGhostCheck", () => {
     ).toBe(false);
   });
 
-  it("accepts source as a deprecated single-reference alias", () => {
+  it("treats source as an unknown key, not a reference", () => {
     const raw = VALID.replace(
       "references:\n  - principle.trust\n",
       "source: checkout/payment > Confirmation\n",
     );
-    const report = lintGhostCheck(raw);
-    expect(report.errors).toBe(0);
-    expect(report.issues).toContainEqual(
-      expect.objectContaining({
-        severity: "warning",
-        rule: "check-source-deprecated",
-      }),
+    expect(lintGhostCheck(raw).issues.map((i) => i.rule)).not.toContain(
+      "check-source-deprecated",
     );
-    expect(loadGhostCheck(raw).frontmatter.source).toBe(
-      "checkout/payment > Confirmation",
-    );
-  });
-
-  it("warns on a malformed source alias", () => {
-    const report = lintGhostCheck(
-      VALID.replace("references:\n  - principle.trust\n", "source: /bad\n"),
-    );
-    expect(report.errors).toBe(0);
-    expect(report.issues).toContainEqual(
-      expect.objectContaining({ rule: "check-source-malformed" }),
-    );
+    expect(loadGhostCheck(raw).frontmatter.references).toBeUndefined();
   });
 
   it("errors on an empty body", () => {

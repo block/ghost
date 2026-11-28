@@ -1,8 +1,5 @@
 import { GHOST_PACKAGE_SCHEMA } from "#ghost-core";
-import {
-  GHOST_EVENTS_FILENAME,
-  LEGACY_PULL_HISTORY_FILENAME,
-} from "./constants.js";
+import { GHOST_EVENTS_FILENAME } from "./constants.js";
 import { loadPackedPayload, loadPayloadFile } from "./packed-payloads.js";
 /**
  * A single seed file an `init` template writes, relative to the package dir.
@@ -33,7 +30,7 @@ function manifestFile(cover?: string): TemplateFile {
 function gitignoreFile(): TemplateFile {
   return {
     relativePath: ".gitignore",
-    content: `${GHOST_EVENTS_FILENAME}\n${LEGACY_PULL_HISTORY_FILENAME}\n`,
+    content: `${GHOST_EVENTS_FILENAME}\n`,
   };
 }
 

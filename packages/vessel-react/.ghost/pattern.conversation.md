@@ -1,12 +1,5 @@
 ---
 for: Building or changing AI conversation, prompt input, reasoning display, or tool output.
-materials:
-  - packages/vessel-react/src/components/ai-elements/conversation.tsx
-  - packages/vessel-react/src/components/ai-elements/message.tsx
-  - packages/vessel-react/src/components/ai-elements/prompt-input.tsx
-  - packages/vessel-react/src/components/ai-elements/reasoning.tsx
-  - packages/vessel-react/src/components/ai-elements/tool.tsx
-  - packages/vessel-react/src/components/ai-elements/chain-of-thought.tsx
 ---
 
 ## Usage

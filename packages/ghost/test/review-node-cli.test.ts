@@ -32,17 +32,14 @@ describe("review explicit guidance CLI", () => {
     dir = await mkdtemp(join(tmpdir(), "ghost-review-node-"));
     packageDir = join(dir, ".ghost");
     await mkdir(join(packageDir, "checks"), { recursive: true });
-    await mkdir(join(dir, "brand"));
     const files: Record<string, string> = {
       "manifest.yml":
         "schema: ghost.package/v1\nid: review-test\ncover: voice\n",
-      "glossary.md": "---\nkinds:\n  - name: asset\n---\n",
       "voice.md": "---\nfor: All writing.\n---\n\nUse concrete words.\n",
     };
     for (const name of ["logo", "layout"]) {
       files[`asset.${name}.md`] =
-        `---\nfor: ${name} work.\nmaterials:\n  - brand/${name}.svg\n---\n\nPreserve ${name} guidance.\n`;
-      await writeFile(join(dir, "brand", `${name}.svg`), "<svg />");
+        `---\nfor: ${name} work.\n---\n\nPreserve ${name} guidance.\n`;
     }
     for (const [name, reference] of Object.entries({
       logo: "asset.logo",
@@ -63,7 +60,7 @@ describe("review explicit guidance CLI", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("adds untouched material and prose guidance, deduplicating repeated flags", async () => {
+  it("names guidance and offers every check, deduplicating repeated flags", async () => {
     const result = await review(
       "--node",
       "asset.layout",
@@ -73,46 +70,31 @@ describe("review explicit guidance CLI", () => {
     );
     expect(result.code).toBe(0);
     const packet = JSON.parse(result.stdout);
-    expect(packet.explicitNodeIds).toEqual(["asset.layout", "voice"]);
-    expect(packet.explicitNodes.map((node: { id: string }) => node.id)).toEqual(
-      ["asset.layout", "voice"],
-    );
-    expect(packet.explicitNodes[0].prose).toContain(
-      "Preserve layout guidance.",
-    );
-    expect(packet.materialNodes.map((node: { id: string }) => node.id)).toEqual(
-      ["asset.logo"],
-    );
-    expect(packet.checks).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: "logo", offered: "matched" }),
-        expect.objectContaining({
-          id: "layout",
-          offered: "explicit",
-          explicitVia: ["asset.layout"],
-        }),
-        expect.objectContaining({ id: "words", offered: "always" }),
-      ]),
-    );
-    expect(packet.gaps).toContainEqual(
-      expect.objectContaining({
-        kind: "unmatched-file",
-        files: ["new.html"],
-      }),
-    );
+    expect(packet.nodes.map((node: { id: string }) => node.id)).toEqual([
+      "asset.layout",
+      "voice",
+    ]);
+    expect(packet.nodes[0].prose).toContain("Preserve layout guidance.");
+    expect(packet.touchedFiles).toEqual(["brand/logo.svg", "new.html"]);
+    expect(
+      packet.checks.map((check: { id: string }) => check.id).sort(),
+    ).toEqual(["layout", "logo", "words"]);
+    for (const key of ["explicitNodes", "materialNodes", "gaps"]) {
+      expect(packet).not.toHaveProperty(key);
+    }
   });
 
-  it("keeps no-flag selection and packet shape unchanged", async () => {
+  it("offers every check and omits nodes when no node is named", async () => {
     const result = await review();
     expect(result.code).toBe(0);
     const packet = JSON.parse(result.stdout);
-    expect(packet).not.toHaveProperty("explicitNodeIds");
-    expect(packet).not.toHaveProperty("explicitNodes");
+    expect(packet).not.toHaveProperty("nodes");
     expect(
       packet.checks.map((check: { id: string }) => check.id).sort(),
-    ).toEqual(["logo", "words"]);
-    for (const check of packet.checks)
-      expect(check).not.toHaveProperty("explicitVia");
+    ).toEqual(["layout", "logo", "words"]);
+    for (const check of packet.checks) {
+      expect(check).not.toHaveProperty("offered");
+    }
   });
 
   it.each([
@@ -197,7 +179,7 @@ describe("review explicit guidance CLI", () => {
     const empty = await review("--node", "voice");
     expect(empty.code).toBe(0);
     expect(JSON.parse(empty.stdout)).toMatchObject({
-      explicitNodeIds: ["voice"],
+      nodes: [expect.objectContaining({ id: "voice" })],
       checks: [],
     });
   });

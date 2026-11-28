@@ -1,7 +1,5 @@
 ---
 for: Spacing, grouping, and containing elements in a view.
-materials:
-  - materials/values.css
 ---
 
 Space states relationships. Related things sit closer together than

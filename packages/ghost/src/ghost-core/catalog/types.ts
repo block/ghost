@@ -1,5 +1,3 @@
-import type { GhostMaterial } from "../materials.js";
-
 /**
  * A node in the ghost catalog — pure prose plus its filename-derived
  * identity. The body is the design expression; there are no structured content
@@ -14,12 +12,6 @@ export interface GhostCatalogNode {
   slug: string;
   /** Retrieval payload shown in gather: the situation or activity this guidance is for. */
   for?: string;
-  /** Repo-relative material paths carried by the authored node. */
-  materials?: GhostMaterial[];
-  /** True when the node carries a material path or a substantial fence. */
-  concrete: boolean;
-  /** True when the node body carries a fenced block of at least 3 lines. */
-  hasFencedExample: boolean;
   body: string;
 }
 

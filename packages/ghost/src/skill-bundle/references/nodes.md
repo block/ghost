@@ -23,15 +23,15 @@ the body.
 
 Lead with the stance: the decision, and the plausible alternative it rejects.
 Add only what the agent cannot get elsewhere: the condition it holds in, the
-material to use, and any open question. Most nodes need no headings.
+file to use, and any open question. Most nodes need no headings.
 
 Route each claim by what enforces it:
 
 - **Reasoning** the agent must carry into cases the author did not foresee
   stays in the body.
 - **Values and mechanical rules**, such as a color, a spacing step, or a type
-  size, go in a material the node lists, such as `materials/values.css`. Name
-  the file in prose; do not restate its values.
+  size, go in a file under `materials/`, such as `materials/values.css`. The
+  node names the file and says when to open it; it does not restate the values.
 - **Bans and obligations a reviewer can see in a diff** go in a check under
   `checks/` that references the node. Checks are never pulled, so a list of
   rejected moves never sits in generation context.
@@ -58,11 +58,11 @@ Altitude lives in prose:
 While drafting, ask three questions. They are prompts, not fields:
 
 1. **Why:** what stance or tradeoff forces the choice?
-2. **With what:** which concrete materials let the agent act on it?
+2. **With what:** which files let the agent act on it?
 3. **How assembled:** which relationships or opening structure must hold?
 
-A node may answer one or all three. Put file paths in `materials` and name
-each in prose; keep interpretation in prose.
+A node may answer one or all three. Name each file by its `materials/` path in
+the sentence that says when to open it; keep interpretation in prose.
 
 ## Write decisions, not brand-deck language
 
@@ -154,7 +154,7 @@ canonical; human curation does.
 | If the agent keeps... | Author... |
 | --- | --- |
 | missing guidance | sharper `for` payload; universal guidance may belong on the cover |
-| inventing values | a values material the node lists, or a stated gap with its provisional value |
+| inventing values | a values file the node names, or a stated gap with its provisional value |
 | producing generic output | a rejection with its replacement, plus a well-explained example |
 | choosing the wrong structure | bound/open pattern and, when needed, a starting-structure file |
 | crossing a hard line | invariant prose plus a review check |

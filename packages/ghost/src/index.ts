@@ -1,6 +1,5 @@
 export {
   gatherGhostPackage,
-  inspectGhostMaterial,
   loadGhostSnapshot,
   pullGhostNodes,
   stampGhostEvent,

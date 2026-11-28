@@ -1,7 +1,5 @@
 ---
 for: Deciding what leads, what recedes, and where actions go in a view.
-materials:
-  - materials/example.html
 ---
 
 A view has one focal point, made by scale, position, and space rather than by

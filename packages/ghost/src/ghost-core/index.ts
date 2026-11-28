@@ -31,31 +31,8 @@ export {
 } from "./check/index.js";
 // --- CLI exit-code contract ---
 export { EXIT, UsageError } from "./errors.js";
-export {
-  inferMaterialMime,
-  isBinaryMaterial,
-  isTextMime,
-  listBundledMaterialFiles,
-  type MaterialMimeInfo,
-  type MaterialTier,
-  type MaterialTransportOptions,
-  materialLocatorClaimsPath,
-  type ResolvedLocalMaterialFile,
-  type ResolvedMaterial,
-  resolveContainedRealFile,
-  resolveLocalMaterialFile,
-  resolveLocalMaterialLocator,
-  resolveMaterials,
-} from "./material-transport.js";
-// --- Materials (node locators) ---
-export {
-  type GhostMaterial,
-  validateMaterialLocator,
-} from "./materials.js";
 // --- Node (ghost.node/v1) — the markdown node artifact ---
 export {
-  carriesConcreteMaterial,
-  type FencedBlock,
   GHOST_NODE_SCHEMA,
   type GhostNodeDocument,
   type GhostNodeFrontmatter,
@@ -63,7 +40,6 @@ export {
   type GhostNodeLintIssue,
   type GhostNodeLintReport,
   type GhostNodeLintSeverity,
-  hasSubstantialFencedExample,
   lintGhostNode,
   NodeIdSchema,
   NodeRefSchema,

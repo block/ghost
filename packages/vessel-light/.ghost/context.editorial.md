@@ -1,8 +1,5 @@
 ---
 for: Heroes, marketing pages, pull quotes, or full-bleed dark moments.
-materials:
-  - materials/examples/composition.editorial.html
-  - materials/tokens.css
 ---
 
 Condition: this node applies to marketing, landing, and editorial surfaces —

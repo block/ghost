@@ -1,14 +1,9 @@
 import type { CAC } from "cac";
-import type { ResolvedMaterial } from "#ghost-core";
 import type { GhostPulledNode, GhostPullResult } from "../embed/index.js";
 import { loadGhostSnapshot, pullGhostNodes } from "../embed/index.js";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
 import { appendGhostEvent, resolveRunId } from "../observability-events.js";
-import {
-  GHOST_EVENTS_FILENAME,
-  resolveGhostPackage,
-  resolveGitRoot,
-} from "../package.js";
+import { GHOST_EVENTS_FILENAME, resolveGhostPackage } from "../package.js";
 import { exitCli, failFromError } from "./errors.js";
 import { parseEnumOption } from "./options.js";
 
@@ -25,9 +20,6 @@ export function registerPullCommand(cli: CAC): void {
     .option("--format <fmt>", "Output format: markdown or json", {
       default: "markdown",
     })
-    .option("--order <mode>", "Output order: steering or given", {
-      default: "steering",
-    })
     .option("--no-events", `Skip appending to .ghost/${GHOST_EVENTS_FILENAME}`)
     .option(
       "--run <id>",
@@ -39,19 +31,10 @@ export function registerPullCommand(cli: CAC): void {
           "markdown",
           "json",
         ] as const);
-        const order = parseEnumOption(opts.order, "--order", [
-          "steering",
-          "given",
-        ] as const);
 
         const paths = resolveGhostPackage(opts.package, process.cwd());
         const snapshot = await loadGhostSnapshot(paths);
-        const repoRoot = await resolveGitRoot(process.cwd());
-        const result = await pullGhostNodes(snapshot, {
-          ids: ids ?? [],
-          repoRoot,
-          order,
-        });
+        const result = pullGhostNodes(snapshot, { ids: ids ?? [] });
 
         for (const miss of result.missed) {
           const hint =
@@ -114,14 +97,6 @@ function formatPullJson(result: GhostPullResult): Record<string, unknown> {
             node: formatPullJsonNode(result.cover.node),
           }
         : result.cover,
-    ...(result.fallback
-      ? {
-          fallback: {
-            source: result.fallback.source,
-            body: result.fallback.body,
-          },
-        }
-      : {}),
     nodes: result.nodes.map(formatPullJsonNode),
   };
 }
@@ -134,17 +109,6 @@ function formatPullMarkdown(result: GhostPullResult): string {
   if (result.cover.state === "resolved") {
     sections.push(formatNodeMarkdown(result.cover.node));
   }
-  if (result.fallback !== undefined) {
-    sections.push(
-      [
-        "# ghost default",
-        "",
-        "## If no guidance applies",
-        "",
-        result.fallback.body.trim(),
-      ].join("\n"),
-    );
-  }
   for (const node of result.nodes) {
     sections.push(formatNodeMarkdown(node));
   }
@@ -156,12 +120,6 @@ function formatNodeMarkdown(node: GhostPulledNode): string {
   const lines = [`# \`${node.id}\``];
   if (node.for) lines.push("", `Applies when: ${node.for}`);
   lines.push("", node.body.trim());
-  if (node.materials !== undefined && node.materials.length > 0) {
-    lines.push("");
-    for (const material of node.materials) {
-      lines.push(formatMaterialLine(material));
-    }
-  }
   return lines.join("\n");
 }
 
@@ -170,41 +128,6 @@ function formatPullJsonNode(node: GhostPulledNode): Record<string, unknown> {
     id: node.id,
     ...(node.kind !== undefined ? { kind: node.kind } : {}),
     ...(node.for ? { for: node.for } : {}),
-    ...(node.materials !== undefined
-      ? { materials: node.materials.map(formatJsonMaterial) }
-      : {}),
     body: node.body,
-  };
-}
-
-/** One line per material: the path and what to do with it. Never its contents. */
-function formatMaterialLine(material: ResolvedMaterial): string {
-  if (material.unavailable !== undefined) {
-    return `- Unavailable: \`${material.path}\``;
-  }
-  if (material.contentKind === "image") {
-    return `- View before making: \`${material.path}\``;
-  }
-  if (material.contentKind === "binary") {
-    return `- Available asset: \`${material.path}\``;
-  }
-  return `- Reference: \`${material.path}\``;
-}
-
-function formatJsonMaterial(material: ResolvedMaterial): {
-  locator: string;
-  tier: ResolvedMaterial["tier"];
-  path: string;
-  contentKind: ResolvedMaterial["contentKind"];
-  unavailable?: string;
-} {
-  return {
-    locator: material.locator,
-    tier: material.tier,
-    path: material.path,
-    contentKind: material.contentKind,
-    ...(material.unavailable !== undefined
-      ? { unavailable: material.unavailable }
-      : {}),
   };
 }

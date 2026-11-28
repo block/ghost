@@ -17,15 +17,15 @@ import { parseEnumOption } from "./options.js";
  * Register ghost package commands on the unified ghost CLI.
  *
  * Verbs author and validate the root `.ghost/` package: `init`
- * (scaffold) and `validate` (manifest shape, node validity, material locators,
- * check references, and kind-prefix near misses).
+ * (scaffold) and `validate` (manifest shape, node validity, files named under
+ * `materials/`, check references, and kind-prefix near misses).
  */
 export function registerPackageCommands(cli: CAC): void {
   // --- validate (shape pass + catalog pass) ---
   cli
     .command(
       "validate [file]",
-      "Validate the ghost package: manifest shape, node validity, materials, check references, and kind-prefix near misses. Defaults to .ghost.",
+      "Validate the ghost package: manifest shape, node validity, named files, check references, and kind-prefix near misses. Defaults to .ghost.",
     )
     .option(
       "--package <dir>",

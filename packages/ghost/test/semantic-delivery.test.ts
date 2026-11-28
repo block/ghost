@@ -43,7 +43,7 @@ describe("agent-facing semantic delivery", () => {
 
   async function packet(diff = "") {
     const loaded = await loadGhostPackage(resolveGhostPackage(packageDir, dir));
-    return buildReviewPacket(loaded, diff, { cwd: dir, packageDir });
+    return buildReviewPacket(loaded, diff);
   }
 
   it("gathers a kind as a filename prefix with no declared meaning", async () => {
@@ -72,13 +72,12 @@ describe("agent-facing semantic delivery", () => {
     expect(markdown.code).toBe(0);
     expect(markdown.stdout).toContain("`rule.other`");
     expect(markdown.stdout).toContain("`rule.voice`");
-    expect(markdown.stdout).toContain(menu.contract.selection.instruction);
+    expect(markdown.stdout).toContain(menu.instruction);
   });
 
   it("renders the baseline and applicability for a prose-only review check", async () => {
     await check("voice", "rule.voice");
     const result = await packet();
-    expect(result.materialNodes).toEqual([]);
     expect(result.checks[0]?.baseline[0]?.body).toBe(BODY);
     const markdown = formatReviewPacket(result);
     expect(markdown).toContain("Applies when: Writing legal copy.");
@@ -113,18 +112,13 @@ describe("agent-facing semantic delivery", () => {
     expect(markdown).toContain("prose shown above");
   });
 
-  it("reuses a matched material node's prose for whole-node and section references", async () => {
-    await writeFile(
-      join(packageDir, "rule.voice.md"),
-      `---\nfor: Writing legal copy.\nmaterials:\n  - copy.txt\n---\n\n${BODY}\n`,
-    );
+  it("reuses a named node's prose for whole-node and section references", async () => {
     await check("first", "rule.voice");
     await check("second", "rule.voice > Wording");
-    const result = await packet(
-      "diff --git a/copy.txt b/copy.txt\n--- a/copy.txt\n+++ b/copy.txt\n@@ -1 +1 @@\n-old\n+new\n",
+    const loaded = await loadGhostPackage(resolveGhostPackage(packageDir, dir));
+    const markdown = formatReviewPacket(
+      buildReviewPacket(loaded, "", { nodeIds: ["rule.voice"] }),
     );
-    expect(result.materialNodes).toHaveLength(1);
-    const markdown = formatReviewPacket(result);
     expect(markdown.split("State the unique approved phrase.")).toHaveLength(2);
     expect(markdown.split("Use the unique restrained tone.")).toHaveLength(2);
     expect(markdown.split("prose shown above")).toHaveLength(3);

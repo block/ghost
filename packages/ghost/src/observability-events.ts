@@ -11,7 +11,6 @@ export type GatherObservabilityEvent = {
   run?: string;
   ask?: string;
   menu: string[];
-  materials?: string[];
 };
 
 export type PullMiss = {

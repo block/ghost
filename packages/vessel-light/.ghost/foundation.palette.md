@@ -1,7 +1,5 @@
 ---
 for: Color beyond the base roles, in any register.
-materials:
-  - materials/tokens.css
 ---
 
 ## Usage

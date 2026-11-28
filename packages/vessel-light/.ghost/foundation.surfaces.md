@@ -1,8 +1,5 @@
 ---
 for: Any card, popover, modal, dialog, scrim, or bordered container.
-materials:
-  - materials/primitives.css
-  - materials/examples/composition.overlay.html
 ---
 
 ## Usage

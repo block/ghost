@@ -1,12 +1,5 @@
 ---
 for: Any new view before its structure or register is chosen.
-materials:
-  - materials/examples/composition.form.html
-  - materials/examples/composition.table.html
-  - materials/examples/composition.editorial.html
-  - materials/examples/composition.overlay.html
-  - materials/examples/composition.conversation.html
-  - materials/examples/email.html
 ---
 
 ## Usage

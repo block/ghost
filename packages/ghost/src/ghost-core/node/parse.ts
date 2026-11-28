@@ -23,9 +23,8 @@ function finalize(issues: GhostNodeLintIssue[]): GhostNodeLintReport {
 
 /**
  * Parse and validate a single `ghost.node/v1` markdown artifact (frontmatter +
- * prose body) in isolation. Per-node only: frontmatter shape, material
- * locators, and a non-empty prose body. Corpus-level rules (kind
- * prefixes, check references) are a later phase.
+ * prose body) in isolation: frontmatter shape only. Corpus-level rules
+ * (named files, kind prefixes, check references) run in package validate.
  */
 export function parseNode(raw: string): ParseNodeResult {
   const { frontmatter, body } = splitMarkdownFrontmatter(raw);

@@ -70,15 +70,8 @@ describe("load diagnostics", () => {
     expect(snapshot).not.toHaveProperty("glossary");
     const menu = gatherGhostPackage(snapshot);
     expect(menu.diagnostics).toEqual([]);
-    expect(menu.contract.completeness.complete).toBe(true);
-    expect(
-      (await pullGhostNodes(snapshot, { repoRoot: dir })).diagnostics,
-    ).toEqual([]);
-    const packet = await buildReviewPacket(
-      await loadGhostPackage(paths()),
-      "",
-      { cwd: dir },
-    );
+    expect(pullGhostNodes(snapshot).diagnostics).toEqual([]);
+    const packet = buildReviewPacket(await loadGhostPackage(paths()), "");
     expect(packet.diagnostics).toEqual([]);
     expect(formatReviewPacket(packet)).not.toContain("Warning:");
   });
@@ -92,21 +85,12 @@ describe("load diagnostics", () => {
     ]);
     const menu = gatherGhostPackage(snapshot, { ask: "Write an interface" });
     expect(menu.diagnostics).toEqual(snapshot.invalid);
-    expect(menu.contract.completeness).toEqual({
-      complete: false,
-      filtered: false,
-      ranked: false,
-      selectedByGhost: false,
-    });
     expect(menu.nodes.map((node) => node.id)).toEqual(["voice"]);
     for (const ids of [[], ["voice"], ["voice", "broken"], ["broken"]]) {
-      const pull = await pullGhostNodes(snapshot, { ids, repoRoot: dir });
+      const pull = pullGhostNodes(snapshot, { ids });
       expect(pull.diagnostics).toEqual(snapshot.invalid);
     }
-    const miss = await pullGhostNodes(snapshot, {
-      ids: ["broken"],
-      repoRoot: dir,
-    });
+    const miss = pullGhostNodes(snapshot, { ids: ["broken"] });
     expect(miss.cover.state).toBe("not-emitted");
     expect(miss.nodes).toEqual([]);
   });
@@ -120,17 +104,15 @@ describe("load diagnostics", () => {
     await fs.writeFile(join(packageDir, "voice.md"), invalidNode);
     const incomplete = gatherGhostPackage(await loadGhostSnapshot(paths()));
     expect(incomplete.nodes).toEqual([]);
-    expect(incomplete.contract.completeness.complete).toBe(false);
     expect(incomplete.diagnostics).toHaveLength(1);
 
     await fs.rm(join(packageDir, "voice.md"));
     const empty = gatherGhostPackage(await loadGhostSnapshot(paths()));
     expect(empty.nodes).toEqual([]);
-    expect(empty.contract.completeness.complete).toBe(true);
     expect(empty.diagnostics).toEqual([]);
   });
 
-  it("does not let invalid checks affect gather completeness or pull diagnostics", async () => {
+  it("does not let invalid checks affect gather or pull diagnostics", async () => {
     await fs.mkdir(join(packageDir, "checks"));
     await fs.writeFile(
       join(packageDir, "checks", "broken.md"),
@@ -140,11 +122,9 @@ describe("load diagnostics", () => {
     expect(snapshot.invalidChecks).toHaveLength(1);
     const menu = gatherGhostPackage(snapshot);
     expect(menu.diagnostics).toEqual([]);
-    expect(menu.contract.completeness.complete).toBe(true);
-    expect(
-      (await pullGhostNodes(snapshot, { ids: ["voice"], repoRoot: dir }))
-        .diagnostics,
-    ).toEqual([]);
+    expect(pullGhostNodes(snapshot, { ids: ["voice"] }).diagnostics).toEqual(
+      [],
+    );
   });
 
   it("collects malformed YAML as a file diagnostic without blocking valid guidance", async () => {
@@ -162,17 +142,16 @@ describe("load diagnostics", () => {
     expect(snapshot.invalidChecks[0]?.file).toBe("checks/broken.md");
     const menu = gatherGhostPackage(snapshot);
     expect(menu.nodes.map((node) => node.id)).toEqual(["voice"]);
-    expect(menu.contract.completeness.complete).toBe(false);
+    expect(menu.diagnostics).toEqual(snapshot.invalid);
     await fs.rm(join(packageDir, "broken.md"));
     const checksOnly = gatherGhostPackage(await loadGhostSnapshot(paths()));
-    expect(checksOnly.contract.completeness.complete).toBe(true);
     expect(checksOnly.diagnostics).toEqual([]);
   });
 
   it("includes invalid guidance and checks in review JSON and actionable markdown", async () => {
     await addInvalidFiles();
     const loaded = await loadGhostPackage(paths());
-    const packet = await buildReviewPacket(loaded, "", { cwd: dir });
+    const packet = buildReviewPacket(loaded, "");
     expect(packet.diagnostics).toEqual([
       ...loaded.invalid,
       ...loaded.invalidChecks,
@@ -221,16 +200,6 @@ describe("load diagnostics", () => {
         expect(result.stdout).not.toContain("checks/broken.md");
       }
     }
-    if (format === "json") {
-      expect(JSON.parse(gather.stdout).contract.completeness.complete).toBe(
-        false,
-      );
-    } else {
-      expect(gather.stdout).not.toContain(
-        "This is the complete, unfiltered menu.",
-      );
-      expect(gather.stdout).toContain("incomplete");
-    }
   });
 
   it.each([
@@ -267,24 +236,21 @@ describe("load diagnostics", () => {
 });
 
 describe("load failures are not absence", () => {
-  it.each([
-    "No frontmatter.",
-    "---\nkinds: invalid\n---\n",
-    "---\nkinds: [\n---\n",
-  ])("never reads a leftover glossary, malformed or not: %s", async (raw) => {
-    await fs.writeFile(join(packageDir, "glossary.md"), raw);
+  it("loads a leftover glossary.md as an ordinary node", async () => {
+    await fs.writeFile(join(packageDir, "glossary.md"), validNode);
     const snapshot = await loadGhostSnapshot(paths());
     expect(snapshot.invalid).toEqual([]);
-    const result = await runCli(["gather", "task", "--format", "json"], dir);
-    expect(result.code).toBe(0);
+    expect(snapshot.catalog.nodes.has("glossary")).toBe(true);
     const report = await lintGhostPackage(packageDir, dir);
-    expect(report.issues).toContainEqual(
-      expect.objectContaining({
-        severity: "error",
-        rule: "glossary-retired",
-        path: "glossary.md",
-      }),
-    );
+    expect(report.errors).toBe(0);
+  });
+
+  it("reports a malformed glossary.md as an invalid node", async () => {
+    await fs.writeFile(join(packageDir, "glossary.md"), "No frontmatter.");
+    const snapshot = await loadGhostSnapshot(paths());
+    expect(snapshot.invalid.map((entry) => entry.file)).toEqual([
+      "glossary.md",
+    ]);
   });
 
   it.each([

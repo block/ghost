@@ -11,12 +11,6 @@ export interface CatalogMenuEntry {
   /** The node's kind (filename prefix), when it declares one. */
   kind?: string;
   for?: string;
-  /** Count of material paths listed after pulling this node. */
-  materials?: number;
-  /** True when this entry carries a material path or a fenced example. */
-  concrete: boolean;
-  /** True when this entry includes a substantial fenced example. */
-  hasFencedExample?: true;
 }
 
 /**
@@ -32,11 +26,6 @@ export function buildCatalogMenu(catalog: GhostCatalog): CatalogMenuEntry[] {
       id: node.id,
       ...(node.kind !== undefined ? { kind: node.kind } : {}),
       ...(node.for ? { for: node.for } : {}),
-      ...(node.materials !== undefined && node.materials.length > 0
-        ? { materials: node.materials.length }
-        : {}),
-      concrete: node.concrete,
-      ...(node.hasFencedExample ? { hasFencedExample: true as const } : {}),
     });
   }
 

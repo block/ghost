@@ -27,7 +27,7 @@ export function registerInitCommand(cli: CAC): void {
       try {
         if (cli.args.length > 0) {
           console.error(
-            "Error: ghost init no longer accepts a positional directory. Use --package <dir> for an exact package directory.",
+            "Error: ghost init takes no positional arguments. Use --package <dir> for an exact package directory.",
           );
           await exitCli(2);
           return;

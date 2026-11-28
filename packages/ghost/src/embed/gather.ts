@@ -1,10 +1,9 @@
-import { buildCatalogMenu, type CatalogMenuEntry } from "#ghost-core";
-import type {
-  GhostEmbedSnapshot,
-  GhostGatherContract,
-  GhostGatherCoverage,
-  GhostGatherResult,
-} from "./types.js";
+import { buildCatalogMenu } from "#ghost-core";
+import type { GhostEmbedSnapshot, GhostGatherResult } from "./types.js";
+
+/** The one selection instruction, shared by the markdown and JSON output. */
+export const GATHER_INSTRUCTION =
+  "Pull every node whose `for` applies to the task with `ghost pull <id> [<id>…]`. Topic overlap alone is not a match; do not rank or cap. When none apply, run `ghost pull` with no ids for the cover.";
 
 export function gatherGhostPackage(
   snapshot: GhostEmbedSnapshot,
@@ -13,84 +12,20 @@ export function gatherGhostPackage(
   const ask = normalizeAsk(options.ask);
   const coverId =
     snapshot.cover.state === "resolved" ? snapshot.cover.id : undefined;
-  const menu = buildCatalogMenu({
-    nodes: new Map(
-      [...snapshot.catalog.nodes].map(([id, node]) => [
-        id,
-        {
-          ...node,
-          materials: node.materials ? [...node.materials] : undefined,
-        },
-      ]),
-    ),
+  const nodes = buildCatalogMenu({
+    nodes: new Map(snapshot.catalog.nodes),
   }).filter((entry) => entry.id !== coverId);
 
   return {
     kind: "menu",
     diagnostics: snapshot.invalid,
     ...(ask ? { ask } : {}),
-    source: {
-      artifact: "ghost package",
-      list: "Available guidance",
-    },
-    contract: gatherContract(snapshot.invalid.length === 0),
-    coverage: menuCoverage(menu),
-    nodes: menu,
+    instruction: GATHER_INSTRUCTION,
+    nodes,
   };
 }
 
 export function normalizeAsk(ask: string | undefined): string | undefined {
   const normalized = (ask ?? "").trim();
   return normalized.length > 0 ? normalized : undefined;
-}
-
-/**
- * The gather selection contract, worded once and shared by both the markdown
- * and JSON emitters so the two surfaces cannot drift apart. Leads with an
- * instruction, not a description, since this is a contract, not a label.
- */
-export const GATHER_SELECTION_INSTRUCTION =
-  "Pull every node whose `for` payload matches the task. Skip clear non-matches; topic overlap alone is not a match. Do not rank matches or cap their count. When uncertain, pull.";
-
-export const GATHER_IF_NONE_APPLY_INSTRUCTION =
-  "If no selectable node applies, run bare `ghost pull` to receive the cover and uncovered-guidance policy.";
-
-export const GATHER_NO_ASK_INSTRUCTION =
-  "When no ask is supplied, this menu is not grounded to a task. Re-run `ghost gather <ask>` before pulling for a task.";
-
-export function gatherContract(complete = true): GhostGatherContract {
-  return {
-    completeness: {
-      complete,
-      filtered: false,
-      ranked: false,
-      selectedByGhost: false,
-    },
-    selection: {
-      basis: "applicability",
-      instruction: GATHER_SELECTION_INSTRUCTION,
-      topicOverlapAloneIsApplicability: false,
-      addForCompleteness: false,
-      omitApplicableForCount: false,
-    },
-    ifNoneApply: GATHER_IF_NONE_APPLY_INSTRUCTION,
-    noAsk: GATHER_NO_ASK_INSTRUCTION,
-  };
-}
-
-export function menuCoverage(
-  menu: readonly CatalogMenuEntry[],
-): GhostGatherCoverage {
-  const withoutFor = menu.filter(
-    (entry) => !entry.for || entry.for.trim().length === 0,
-  ).length;
-  return {
-    nodes: menu.length,
-    concrete: menu.filter((entry) => entry.concrete).length,
-    payloads: {
-      materials: menu.filter((entry) => entry.materials !== undefined).length,
-      fencedExamples: menu.filter((entry) => entry.hasFencedExample).length,
-    },
-    withoutFor,
-  };
 }

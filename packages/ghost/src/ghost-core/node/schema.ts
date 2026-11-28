@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { validateMaterialLocator } from "../materials.js";
 
 /**
  * A node id is its path within the package, `.md` dropped (`marketing/email`).
@@ -20,47 +19,15 @@ const NodeRefSchema = z.string().min(1).regex(NODE_ID_PATTERN, {
   message: "node ref must be a path id like 'marketing/email'",
 });
 
-const MaterialLocatorSchema = z
-  .string({
-    error: (issue) =>
-      typeof issue.input === "object" && issue.input !== null
-        ? "materials are bare file paths; move any note into the node body"
-        : undefined,
-  })
-  .min(1)
-  .superRefine((locator, ctx) => {
-    const message = validateMaterialLocator(locator);
-    if (message !== null) ctx.addIssue({ code: "custom", message });
-  });
-
 /**
- * Zod schema for a `ghost.node/v1` frontmatter block.
- *
- * Validates a node in isolation. Identity and containment are not here: they
- * come from the node's file path. Kind is the filename prefix, never a
- * frontmatter field.
+ * Zod schema for a `ghost.node/v1` frontmatter block: a `for` line and
+ * nothing else. Identity and kind come from the node's file path; files are
+ * named in the body by their package path.
  */
 export const GhostNodeFrontmatterSchema = z
   .object({
     for: z.string().min(1).optional(),
-    materials: z.array(MaterialLocatorSchema).optional(),
-    // The retrieval payload field is `for`. Reject near-miss keys that would
-    // otherwise ride along silently and leave the node invisible to gather.
-    context: z
-      .never({ message: "`context` is not a node key; use `for`" })
-      .optional(),
-    description: z
-      .never({ message: "`description` is not a node key; use `for`" })
-      .optional(),
-    // `relates` (and all typed edges) were removed. Reject it with a message
-    // that names the key so authors get a clear signal.
-    relates: z
-      .never({ message: "`relates` is a removed key (edges no longer exist)" })
-      .optional(),
   })
-  // Passthrough, not strict: authors may add free-form descriptive keys
-  // (e.g. `audience`, `stage`) that describe what the node is. ghost does not
-  // gate on them; they ride along as part of the node's descriptive surface.
-  .passthrough();
+  .strict();
 
 export { NodeIdSchema, NodeRefSchema };

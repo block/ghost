@@ -1,7 +1,5 @@
 ---
 for: Chat threads, agent consoles, and prompt composers.
-materials:
-  - materials/conversation.html
 ---
 
 In a conversation, the assistant speaks on the page as plain text. Hierarchy

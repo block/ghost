@@ -1,7 +1,5 @@
 ---
 for: Choosing or applying color.
-materials:
-  - materials/values.css
 ---
 
 Color is assigned by role. An element that needs a color first needs a role:

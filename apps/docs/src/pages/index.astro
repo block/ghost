@@ -17,12 +17,12 @@ const fragments = [
 const steeringDiagnoses = [
   {
     signal: "knowledge gap",
-    read: "the agent invented a token, component, asset, or value because the real material was absent",
-    repair: "supply the real files, names, values, or material pointers",
+    read: "the agent invented a token, component, asset, or value because the real file was absent",
+    repair: "supply the real files, names, and values, and name them in prose",
   },
   {
     signal: "steering gap",
-    read: "the agent used the right materials but composed them generically",
+    read: "the agent used the right files but composed them generically",
     repair:
       "strengthen the examples, conditions, pattern, or opening structure",
   },
@@ -124,8 +124,8 @@ const steeringDiagnoses = [
                 <p>
                   A `.ghost/` package holds the brand's broad stances that should
                   survive every medium, the narrower decisions that belong to a
-                  particular situation, and pointers to the materials where those
-                  decisions become concrete.
+                  particular situation, and the files those decisions name, where they
+                  become concrete.
                 </p>
                 <p>
                   One decision can guide a screen, email, campaign, and support
@@ -194,7 +194,7 @@ const steeringDiagnoses = [
                 <h3 class="pt-4 font-bold lowercase">efficiency</h3>
                 <p>
                   Gather represents every node with a compact ID and <code>for</code> payload.
-                  Pull loads the full prose and materials only for the selected
+                  Pull loads the cover and the full prose only for the selected
                   nodes. The agent sees the shape of the whole brand while keeping
                   generation context small and free of unrelated instructions.
                 </p>
@@ -223,7 +223,7 @@ const steeringDiagnoses = [
                 </p>
                 <p>
                   ghost's optimization target is the first useful draft: work that
-                  starts with the right brand constraints, uses the right materials,
+                  starts with the right brand constraints, uses the right files,
                   and leaves a clear trail when it misses. Prompts and prose
                   influence work rather than enforce it. Requirements that must
                   always hold belong in code, schemas, linters, tests, or other
@@ -244,7 +244,7 @@ const steeringDiagnoses = [
                 <p>
                   A small shared stance can be present early without becoming a
                   second handbook. The menu lets the agent choose what applies.
-                  Selected prose and real materials arrive for the task. A matching
+                  Selected prose arrives for the task, naming the real files to open. A matching
                   opening structure sits close to generation, where it can shape the
                   first commitment without burying the work under unrelated
                   instruction.
@@ -256,7 +256,7 @@ const steeringDiagnoses = [
                 <p>
                   Instructions steer more when they name the replacement move. Do
                   not only forbid a weak pattern. Show the stronger alternative in
-                  prose, attach the material the agent can inspect, and include the
+                  prose, name the file the agent can open, and include the
                   example that makes the choice concrete. A crop rule, a density
                   pattern, or a support phrase carries more weight when it points at
                   the thing it governs.
@@ -291,7 +291,7 @@ const steeringDiagnoses = [
                 <p>
                   Volume changes the work too. More instructions can flatten each
                   other until none of them wins. ghost favors compact descriptions,
-                  selective pulls, and material-backed detail so the important
+                  selective pulls, and named files so the important
                   constraints are visible at the moment of making.
                 </p>
               </div>
@@ -308,7 +308,7 @@ const steeringDiagnoses = [
                   Then tune the package from the evidence. Stats can show whether a
                   node was seen and pulled. Review can show which guidance applied
                   to the diff. Human feedback can show where the prose was vague,
-                  the material was missing, or the example taught the wrong move.
+                  the file was missing, or the example taught the wrong move.
                 </p>
               </div>
 
@@ -317,7 +317,7 @@ const steeringDiagnoses = [
                 <p>
                   Each bet depends on the others. Guidance cannot help if it is not
                   selected and delivered. Selection cannot prevent invention unless
-                  the package points to real materials. Materials alone do not
+                  the package names real files. Files alone do not
                   determine composition. Generation cannot verify every rendered
                   property. Review only improves later work when feedback becomes a
                   package edit.

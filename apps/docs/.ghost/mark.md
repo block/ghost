@@ -1,8 +1,5 @@
 ---
 for: Using yellow, selection, intervention, or active-choice states.
-materials:
-  - apps/docs/src/styles/marked-doc.css
-  - apps/docs/src/components/docs/gather-demo.tsx
 ---
 
 Yellow behaves like a highlighter touching the document. It appears where a person or system has selected, picked, or actively changed something.

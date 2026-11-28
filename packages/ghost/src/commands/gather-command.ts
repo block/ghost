@@ -76,10 +76,7 @@ function formatGatherJson(menu: GhostGatherResult): Record<string, unknown> {
     kind: menu.kind,
     diagnostics: menu.diagnostics,
     ...(menu.ask ? { ask: menu.ask } : {}),
-    source: menu.source,
-    contract: menu.contract,
-    next: { command: "ghost pull [<id>…]" },
-    coverage: menu.coverage,
+    instruction: menu.instruction,
     nodes: menu.nodes,
   };
 }
@@ -95,17 +92,13 @@ function formatMenuMarkdown(menu: GhostGatherResult): string {
     ...(menu.diagnostics.length > 0
       ? [formatLoadDiagnostics(menu.diagnostics), ""]
       : []),
-    `${menu.contract.completeness.complete ? "This is the complete, unfiltered menu." : "This menu is incomplete because invalid guidance was skipped."} For the task below, check every \`Applies when\` condition and pull every applicable ID. The entries have not been selected or ranked.`,
-    "",
     "## Task",
     "",
     menu.ask,
     "",
     "## Available guidance",
     "",
-    "Pull the applicable IDs together with `ghost pull <id> [<id>…]`.",
-    menu.contract.selection.instruction,
-    menu.contract.ifNoneApply,
+    menu.instruction,
     "",
   ];
 

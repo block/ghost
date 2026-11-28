@@ -1,7 +1,3 @@
-import {
-  carriesConcreteMaterial,
-  hasSubstantialFencedExample,
-} from "../node/steering.js";
 import type { GhostNodeDocument } from "../node/types.js";
 import type { GhostCatalog, GhostCatalogNode } from "./types.js";
 
@@ -34,18 +30,11 @@ export function assembleCatalog(input: AssembleCatalogInput): GhostCatalog {
 
   for (const placed of input.placedNodes ?? []) {
     const fm = placed.doc.frontmatter;
-    const concrete = carriesConcreteMaterial({
-      materials: fm.materials,
-      body: placed.doc.body,
-    });
     nodes.set(placed.id, {
       id: placed.id,
       ...(placed.kind !== undefined ? { kind: placed.kind } : {}),
       slug: placed.slug ?? placed.id.split("/").pop() ?? placed.id,
       ...(fm.for !== undefined ? { for: fm.for } : {}),
-      ...(fm.materials !== undefined ? { materials: fm.materials } : {}),
-      concrete,
-      hasFencedExample: hasSubstantialFencedExample(placed.doc.body),
       body: placed.doc.body,
     });
   }

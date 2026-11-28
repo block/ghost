@@ -7,10 +7,7 @@ import {
 } from "#ghost-core";
 import { isExistingPathError, isMissingPathError } from "../internal/fs.js";
 import type { LoadedCheck } from "./check-files.js";
-import {
-  GHOST_GLOSSARY_FILENAME,
-  GHOST_MANIFEST_FILENAME,
-} from "./constants.js";
+import { GHOST_MANIFEST_FILENAME } from "./constants.js";
 import { lintGhostPackage } from "./package-lint.js";
 import { loadGhostPackage } from "./package-loader.js";
 import { resolveGhostDirDefault } from "./package-paths.js";
@@ -28,7 +25,6 @@ export interface GhostPackagePaths {
   dir: string;
   packageDir: string;
   manifest: string;
-  glossary: string;
 }
 
 export interface LoadedGhostPackage {
@@ -83,7 +79,6 @@ export function resolveGhostPackage(
     dir,
     packageDir,
     manifest: join(packageDir, GHOST_MANIFEST_FILENAME),
-    glossary: join(packageDir, GHOST_GLOSSARY_FILENAME),
   };
 }
 

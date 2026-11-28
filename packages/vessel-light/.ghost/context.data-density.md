@@ -1,8 +1,5 @@
 ---
 for: Tables, dashboards, logs, monitoring, or other data-dense consoles.
-materials:
-  - materials/examples/composition.table.html
-  - materials/primitives.css
 ---
 
 Condition: this node applies to data-dense surfaces — tables, dashboards,

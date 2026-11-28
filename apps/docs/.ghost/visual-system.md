@@ -1,10 +1,5 @@
 ---
 for: Choosing or implementing color, typography, spacing, shape, elevation, interaction, or accessibility for ghost.
-materials:
-  - apps/docs/src/styles/marked-doc.css
-  - apps/docs/src/styles/docs.css
-  - apps/docs/src/components/DocSection.astro
-  - apps/docs/src/components/docs/gather-demo.tsx
 ---
 
 The docs site is the living source for these values. Preserve their roles when translating the expression to another medium. The docs-local roles override Vessel's type, color, radius, and shadow defaults; do not inherit those underlying defaults back into this expression.

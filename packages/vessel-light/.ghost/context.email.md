@@ -1,7 +1,5 @@
 ---
 for: Transactional email only.
-materials:
-  - materials/examples/email.html
 ---
 
 Condition: this node applies only to email. In any other medium, everything

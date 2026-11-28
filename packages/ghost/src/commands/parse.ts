@@ -45,29 +45,12 @@ export async function parseCli(
       const message =
         err instanceof CliUsageError
           ? err.message
-          : (removedOptionMessage(err.message) ??
-            `${err.message}. Run \`${helpCommand}\` for usage.`);
+          : `${err.message}. Run \`${helpCommand}\` for usage.`;
       await failFromError(new CliUsageError(message));
       return;
     }
     await failFromError(err);
   }
-}
-
-function removedOptionMessage(message: string): string | undefined {
-  if (message.includes("Unknown option `--template`")) {
-    return "--template was removed. The skeleton is now the default; omit the flag.";
-  }
-  if (message.includes("Unknown option `--reference`")) {
-    return "--reference was removed. Add concrete files to node `materials` instead.";
-  }
-  if (
-    message.includes("Unknown option `--with-intent`") ||
-    message.includes("Unknown option `--withIntent`")
-  ) {
-    return "--with-intent was removed. Edit the scaffolded guidance nodes directly.";
-  }
-  return undefined;
 }
 
 export function isSupportedNodeVersion(

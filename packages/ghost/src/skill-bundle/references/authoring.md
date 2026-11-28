@@ -78,10 +78,10 @@ Compare each proposed decision with pulled guidance:
 | Introduces a distinct purpose | propose one new node |
 | Contradicts | show current guidance and evidence side by side; ask whether to keep, condition, replace, or remove |
 | Obsoletes | remove or replace only after the human confirms it |
-| Implementation-only | add a material file only when existing prose already explains its purpose |
+| Implementation-only | add a file under `materials/` only when existing prose already explains its purpose |
 | Incidental or generic | no package change |
 
-Prefer, in order: no change, material file, existing-node edit, new node,
+Prefer, in order: no change, file under `materials/`, existing-node edit, new node,
 then split, rename, or removal. A new node is not a dumping ground for evidence.
 Contradictions are never resolved silently.
 
@@ -98,8 +98,8 @@ decision appears.
 
 ### 5. Write and confirm
 
-Use [nodes.md](nodes.md) for node craft, [materials.md](materials.md) for material
-bindings, and [schema.md](schema.md) for the package contract.
+Use [nodes.md](nodes.md) for node craft, [materials.md](materials.md) for files under
+`materials/`, and [schema.md](schema.md) for the package contract.
 
 Keep each edit attributable to something the human said, showed, or accepted.
 Ask the human to keep, soften, narrow, reject, or mark important claims as
@@ -124,7 +124,7 @@ A starter is owned after copy. Its inherited answers remain provisional until th
 3. Answer each foundation's `Known gap` with a human-approved decision, then
    delete the gap. Never freehand a value and present it as brand-backed.
 4. Replace provisional values in `materials/values.css`, or repoint the
-   foundations' `materials` to the receiving repo's own values file.
+   foundations' prose to the receiving repo's own values file.
 5. Replace `materials/example.html` with work the owner kept, and say in its
    header what it shows and what is incidental.
 6. Retune conditional nodes after the foundations are real.

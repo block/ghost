@@ -151,32 +151,22 @@ describe("ghost package", () => {
     );
   });
 
-  it("rejects the context key and points to `for`", async () => {
+  it("rejects any frontmatter key other than for", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "principle.density.md"),
-      "---\ncontext: Density stance.\n---\n\nUse density deliberately.\n",
+      "---\nfor: Density.\ncontext: Density stance.\nmaterials:\n  - materials/a.css\n---\n\nUse density deliberately.\n",
     );
 
     const report = await lintGhostPackage(dir);
-    expect(report.errors).toBeGreaterThan(0);
-    expect(
-      report.issues.some((issue) => issue.message.includes("use `for`")),
-    ).toBe(true);
-  });
 
-  it("rejects the description key and points to `for`", async () => {
-    await writeManifest(dir);
-    await writeFile(
-      join(dir, "principle.density.md"),
-      "---\ndescription: Density stance.\n---\n\nUse density deliberately.\n",
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "error",
+        rule: "node-invalid",
+        path: "principle.density.md",
+      }),
     );
-
-    const report = await lintGhostPackage(dir);
-    expect(report.errors).toBeGreaterThan(0);
-    expect(
-      report.issues.some((issue) => issue.message.includes("use `for`")),
-    ).toBe(true);
   });
 
   it("does not warn about for payloads when every node has one", async () => {
@@ -253,49 +243,21 @@ describe("ghost package", () => {
     );
   });
 
-  it("errors on a leftover glossary.md without reading it", async () => {
+  it("loads glossary.md as an ordinary node", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "glossary.md"),
-      "---\nkinds:\n  - name: principle\n---\n\n# principle\n\nFloor.\n",
-    );
-    await writeFile(
-      join(dir, "principle.density.md"),
-      "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
+      "---\nfor: Words this brand uses.\n---\n\nTerms.\n",
     );
 
     const report = await lintGhostPackage(dir);
+    const loaded = await loadGhostPackage(resolveGhostPackage(dir));
 
-    expect(report.errors).toBe(1);
-    expect(report.issues).toContainEqual(
-      expect.objectContaining({
-        severity: "error",
-        rule: "glossary-retired",
-        path: "glossary.md",
-      }),
-    );
+    expect(report.errors).toBe(0);
+    expect([...loaded.catalog.nodes.keys()]).toEqual(["glossary"]);
   });
 
-  it("errors on a `## Skeleton` section in a node", async () => {
-    await writeManifest(dir);
-    await writeFile(
-      join(dir, "pattern.shell.md"),
-      "---\nfor: Page shell.\n---\n\nShell prose.\n\n## Skeleton\n\n```html\n<main></main>\n```\n",
-    );
-
-    const report = await lintGhostPackage(dir);
-
-    expect(report.errors).toBe(1);
-    expect(report.issues).toContainEqual(
-      expect.objectContaining({
-        severity: "error",
-        rule: "skeleton-retired",
-        path: "pattern.shell.md",
-      }),
-    );
-  });
-
-  it("loads a node with a fenced block and no skeleton heading cleanly", async () => {
+  it("loads a node with a fenced block cleanly", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "pattern.shell.md"),
@@ -303,28 +265,8 @@ describe("ghost package", () => {
     );
 
     const report = await lintGhostPackage(dir);
-    const loaded = await loadGhostPackage(resolveGhostPackage(dir));
 
     expect(report.errors).toBe(0);
-    expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ rule: "skeleton-retired" }),
-    );
-    expect(loaded.catalog.nodes.get("pattern.shell")?.concrete).toBe(true);
-  });
-
-  it("loads node materials into the catalog", async () => {
-    await writeManifest(dir);
-    await writeFile(
-      join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n  - brand/mark.svg\n---\n\nLogo prose.\n",
-    );
-
-    const loaded = await loadGhostPackage(resolveGhostPackage(dir));
-
-    expect(loaded.catalog.nodes.get("asset.logo")?.materials).toEqual([
-      "brand/logo.svg",
-      "brand/mark.svg",
-    ]);
   });
 
   it("reserves materials/ — bundled materials are never nodes", async () => {
@@ -350,45 +292,13 @@ describe("ghost package", () => {
     ).toBe("material");
   });
 
-  it("warns on dead local material locators and orphaned bundled materials", async () => {
+  it("errors when a named material is not in the package", async () => {
     await writeManifest(dir);
     await mkdir(join(dir, "materials"), { recursive: true });
     await writeFile(join(dir, "materials", "claimed.txt"), "claimed\n");
-    await writeFile(join(dir, "materials", "orphan.txt"), "orphan\n");
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - materials/claimed.txt\n  - missing/logo.svg\n---\n\nLogo prose uses materials/claimed.txt and missing/logo.svg.\n",
-    );
-
-    const report = await lintGhostPackage(dir, dir);
-
-    expect(report.errors).toBe(0);
-    // Undeclared cover + dead locator + orphaned material.
-    expect(report.warnings).toBe(3);
-    expect(report.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          severity: "warning",
-          rule: "material-locator-dead",
-          path: "asset.logo.md.materials",
-          message: expect.stringContaining("missing/logo.svg"),
-        }),
-        expect.objectContaining({
-          severity: "warning",
-          rule: "material-orphaned",
-          path: "materials/orphan.txt",
-        }),
-      ]),
-    );
-  });
-
-  it("errors when a listed material is never named in the body", async () => {
-    await writeManifest(dir);
-    await mkdir(join(dir, "materials"), { recursive: true });
-    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
-    await writeFile(
-      join(dir, "asset.tokens.md"),
-      "---\nfor: Tokens.\nmaterials:\n  - materials/tokens.css\n---\n\nToken prose.\n",
+      "---\nfor: Logo.\n---\n\nLogo prose uses materials/claimed.txt and materials/missing/logo.svg.\n",
     );
 
     const report = await lintGhostPackage(dir, dir);
@@ -397,36 +307,61 @@ describe("ghost package", () => {
     expect(report.issues).toContainEqual(
       expect.objectContaining({
         severity: "error",
-        rule: "material-unnamed",
-        path: "asset.tokens.md.materials",
-        message: expect.stringContaining("materials/tokens.css"),
+        rule: "material-missing",
+        path: "asset.logo.md",
+        message: expect.stringContaining("materials/missing/logo.svg"),
       }),
     );
   });
 
-  it("accepts a material named in the body by its path, file name, or folder", async () => {
+  it("errors when a named folder or an escaping path is not in materials/", async () => {
+    await writeManifest(dir);
+    await writeFile(
+      join(dir, "asset.fonts.md"),
+      "---\nfor: Fonts.\n---\n\nLoad faces from materials/fonts/ as needed.\n",
+    );
+
+    const report = await lintGhostPackage(dir, dir);
+
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        rule: "material-missing",
+        path: "asset.fonts.md",
+        message: expect.stringContaining("materials/fonts/"),
+      }),
+    );
+  });
+
+  it("warns on a file under materials/ that no node names", async () => {
+    await writeManifest(dir);
+    await mkdir(join(dir, "materials"), { recursive: true });
+    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
+
+    const report = await lintGhostPackage(dir, dir);
+
+    expect(report.errors).toBe(0);
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({
+        severity: "warning",
+        rule: "material-unnamed",
+        path: "materials/tokens.css",
+      }),
+    );
+  });
+
+  it("accepts a material named by its path or by a folder that holds it", async () => {
     await writeManifest(dir);
     await mkdir(join(dir, "materials", "fonts"), { recursive: true });
     await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
-    await writeFile(join(dir, "materials", "logo.svg"), "<svg />\n");
     await writeFile(join(dir, "materials", "fonts", "a.woff2"), "a");
     await writeFile(join(dir, "materials", "fonts", "b.woff2"), "b");
-    const node = (materials: string[], body: string) =>
-      `---\nfor: Reference.\nmaterials:\n${materials.map((m) => `  - ${m}`).join("\n")}\n---\n\n${body}\n`;
     await writeFile(
       join(dir, "asset.path.md"),
-      node(["materials/tokens.css"], "Read materials/tokens.css first."),
-    );
-    await writeFile(
-      join(dir, "asset.file.md"),
-      node(["materials/logo.svg"], "Use logo.svg for the mark."),
+      "---\nfor: Reference.\n---\n\nRead `materials/tokens.css` first.\n",
     );
     await writeFile(
       join(dir, "asset.folder.md"),
-      node(
-        ["materials/fonts/a.woff2", "materials/fonts/b.woff2"],
-        "Load the faces in materials/fonts/ as needed.",
-      ),
+      "---\nfor: Fonts.\n---\n\nLoad the faces in materials/fonts/ as needed.\n",
     );
 
     const report = await lintGhostPackage(dir, dir);
@@ -434,6 +369,9 @@ describe("ghost package", () => {
     expect(report.errors).toBe(0);
     expect(report.issues).not.toContainEqual(
       expect.objectContaining({ rule: "material-unnamed" }),
+    );
+    expect(report.issues).not.toContainEqual(
+      expect.objectContaining({ rule: "material-missing" }),
     );
   });
 
@@ -443,7 +381,7 @@ describe("ghost package", () => {
     await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
     await writeFile(
       join(dir, "asset.tokens.md"),
-      "---\nfor: Tokens.\nmaterials:\n  - materials/tokens.css\n---\n\nSee the files in materials/ when relevant.\n",
+      "---\nfor: Tokens.\n---\n\nSee the files in materials/ when relevant.\n",
     );
 
     const report = await lintGhostPackage(dir, dir);
@@ -453,83 +391,26 @@ describe("ghost package", () => {
     );
   });
 
-  it("rejects glob material locators", async () => {
-    await writeManifest(dir);
-    await mkdir(join(dir, "materials"), { recursive: true });
-    await writeFile(join(dir, "materials", "tokens.css"), ":root {}\n");
-    await writeFile(
-      join(dir, "asset.tokens.md"),
-      "---\nfor: Tokens.\nmaterials:\n  - materials/*.css\n---\n\nToken prose.\n",
-    );
-
-    const report = await lintGhostPackage(dir, dir);
-
-    expect(report.errors).toBe(1);
-    expect(report.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          severity: "error",
-          rule: "node-invalid",
-          path: "asset.tokens.md",
-          message: expect.stringContaining(
-            "name each file explicitly; glob patterns are not supported",
-          ),
-        }),
-      ]),
-    );
-  });
-
-  it("rejects a URI material and a `{ locator, note }` material as invalid nodes", async () => {
-    await writeManifest(dir);
-    await writeFile(
-      join(dir, "asset.url.md"),
-      "---\nfor: Logo.\nmaterials:\n  - https://example.com/logo.svg\n---\n\nLogo prose.\n",
-    );
-    await writeFile(
-      join(dir, "asset.note.md"),
-      "---\nfor: Logo.\nmaterials:\n  - locator: brand/logo.svg\n    note: Approved mark\n---\n\nLogo prose.\n",
-    );
-
-    const report = await lintGhostPackage(dir);
-
-    expect(report.errors).toBe(2);
-    expect(report.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          rule: "node-invalid",
-          path: "asset.url.md",
-          message: expect.stringContaining("local file paths only"),
-        }),
-        expect.objectContaining({
-          rule: "node-invalid",
-          path: "asset.note.md",
-          message: expect.stringContaining("bare file paths"),
-        }),
-      ]),
-    );
-  });
-
-  it("rejects invalid material locators", async () => {
+  it("rejects a materials key as an invalid node", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - /absolute/logo.svg\n---\n\nLogo prose.\n",
+      "---\nfor: Logo.\nmaterials:\n  - materials/logo.svg\n---\n\nLogo prose.\n",
     );
 
     const report = await lintGhostPackage(dir);
 
     expect(report.errors).toBe(1);
-    expect(report.issues[0]).toMatchObject({
-      rule: "node-invalid",
-      path: "asset.logo.md",
-    });
+    expect(report.issues).toContainEqual(
+      expect.objectContaining({ rule: "node-invalid", path: "asset.logo.md" }),
+    );
   });
 
   it("reserves checks/ — check files are never nodes", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "asset.logo.md"),
-      "---\nfor: Logo.\nmaterials:\n  - brand/logo.svg\n---\n\nLogo prose uses brand/logo.svg.\n",
+      "---\nfor: Logo.\n---\n\nLogo prose.\n",
     );
     await writeChecks(dir, [
       [

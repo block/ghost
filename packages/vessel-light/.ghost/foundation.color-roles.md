@@ -1,7 +1,5 @@
 ---
 for: Choosing or applying color.
-materials:
-  - materials/tokens.css
 ---
 
 ## Usage

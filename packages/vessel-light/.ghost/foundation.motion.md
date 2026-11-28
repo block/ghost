@@ -1,7 +1,5 @@
 ---
 for: Any transition, animation, or hover treatment.
-materials:
-  - materials/tokens.css
 ---
 
 ## Usage

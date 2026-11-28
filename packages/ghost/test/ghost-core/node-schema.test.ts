@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   type GhostNodeDocument,
@@ -10,11 +7,6 @@ import {
   parseNode,
   serializeNode,
 } from "../../src/ghost-core/node/index.js";
-
-const REPO_ROOT = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../..",
-);
 
 function node(frontmatter: string, body = "Prose body."): string {
   return `---\n${frontmatter}\n---\n\n${body}\n`;
@@ -38,29 +30,25 @@ describe("ghost.node/v1 schema", () => {
     expect(report.errors).toBeGreaterThan(0);
   });
 
-  it("passes through free-form descriptive keys (e.g. audience)", () => {
-    // Authors may add descriptive keys; ghost does not gate on them.
-    expect(lintGhostNode(node("audience: enterprise")).errors).toBe(0);
+  it("rejects free-form keys as unrecognized", () => {
+    for (const key of [
+      "audience: enterprise",
+      "materials:\n  - materials/a.css",
+    ]) {
+      expect(lintGhostNode(node(key)).errors, key).toBeGreaterThan(0);
+    }
   });
 
   it("accepts for (the retrieval payload)", () => {
     expect(lintGhostNode(node("for: Lifecycle email.")).errors).toBe(0);
   });
 
-  it("rejects the context key and points to `for`", () => {
-    const report = lintGhostNode(node("context: Lifecycle email."));
-    expect(report.errors).toBeGreaterThan(0);
-    expect(
-      report.issues.some((issue) => issue.message.includes("use `for`")),
-    ).toBe(true);
-  });
-
-  it("rejects the description key and points to `for`", () => {
-    const report = lintGhostNode(node("description: Lifecycle email."));
-    expect(report.errors).toBeGreaterThan(0);
-    expect(
-      report.issues.some((issue) => issue.message.includes("use `for`")),
-    ).toBe(true);
+  it("rejects the context and description keys", () => {
+    for (const key of ["context", "description"]) {
+      expect(
+        lintGhostNode(node(`${key}: Lifecycle email.`)).errors,
+      ).toBeGreaterThan(0);
+    }
   });
 
   it("round-trips through serialize/parse (frontmatter is properties only)", () => {
@@ -76,102 +64,15 @@ describe("ghost.node/v1 schema", () => {
     expect(reparsed.node?.body).toBe(original.body);
   });
 
-  it("round-trips complete frontmatter through serialize/parse", () => {
-    const original = {
-      frontmatter: {
-        for: "Checkout trust signals.",
-        materials: [
-          "src/components/checkout/trust-signals.tsx",
-          "src/assets/logo.svg",
-        ],
-        audience: "enterprise",
-        stage: "purchase",
-      },
-      body: "# Trust signals\n\nNear payment, reduce felt risk.",
-    } satisfies GhostNodeDocument;
-    const reparsed = parseNode(serializeNode(original));
-    expect(reparsed.report.errors).toBe(0);
-    expect(reparsed.node?.frontmatter).toEqual(original.frontmatter);
-    expect(reparsed.node?.body).toBe(original.body);
-  });
-
-  it("accepts local file paths as materials", () => {
-    for (const locator of [
-      "src/components/button.tsx",
-      "materials/logo.svg",
-      "./materials/tokens.css",
-    ]) {
-      expect(lintGhostNode(node(`materials:\n  - ${locator}`)).errors).toBe(0);
-    }
-  });
-
-  it("rejects any URI scheme in a material", () => {
-    for (const locator of [
-      "https://example.com/logo.svg",
-      "http://example.com/assets",
-      "mcp://brand-assets/logo-lockups",
-      "github:acme/brand-assets",
-      "figma://file/abc123",
-      "file:///tmp/logo.svg",
-      "data:text/plain,secret",
-      "javascript:alert(1)",
-      "ftp://example.com/assets",
-      "chrome-extension://extension-id/asset.svg",
-    ]) {
-      const report = lintGhostNode(node(`materials:\n  - ${locator}`));
-      expect(report.errors, locator).toBeGreaterThan(0);
-    }
-  });
-
-  it("rejects an https material with a message that points to the body", () => {
-    const report = lintGhostNode(
-      node("materials:\n  - https://example.com/logo.svg"),
-    );
-    expect(report.errors).toBeGreaterThan(0);
+  it("serializes only for", () => {
     expect(
-      report.issues.some((issue) =>
-        issue.message.includes("local file paths only"),
-      ),
-    ).toBe(true);
-  });
-
-  it("rejects `{ locator, note }` material objects", () => {
-    const report = lintGhostNode(
-      node(
-        "materials:\n  - locator: src/logo.svg\n    note: Approved payment marks",
-      ),
+      serializeNode({
+        frontmatter: { for: "Checkout trust signals." },
+        body: "Near payment, reduce felt risk.",
+      }),
+    ).toBe(
+      "---\nfor: Checkout trust signals.\n---\n\nNear payment, reduce felt risk.\n",
     );
-    expect(report.errors).toBeGreaterThan(0);
-    expect(
-      report.issues.some((issue) =>
-        issue.message.includes("materials are bare file paths"),
-      ),
-    ).toBe(true);
-  });
-
-  it("serializes free-form frontmatter keys deterministically after known keys", () => {
-    const serialized = serializeNode({
-      frontmatter: {
-        stage: "purchase",
-        for: "Checkout trust signals.",
-        audience: "enterprise",
-        materials: ["src/components/checkout/**"],
-      },
-      body: "Near payment, reduce felt risk.",
-    } satisfies GhostNodeDocument);
-
-    expect(serialized).toMatchInlineSnapshot(`
-      "---
-      for: Checkout trust signals.
-      materials:
-        - src/components/checkout/**
-      audience: enterprise
-      stage: purchase
-      ---
-
-      Near payment, reduce felt risk.
-      "
-    `);
   });
 
   it("round-trips an empty-frontmatter node", () => {
@@ -189,23 +90,6 @@ describe("ghost.node/v1 schema", () => {
     const body = "# Heading\n\n- a list item\n\nA paragraph with `code`.";
     const { node: doc } = parseNode(node("", body));
     expect(doc?.body).toBe(body);
-  });
-
-  it("retains materials when serializing a parsed real fixture", () => {
-    const raw = readFileSync(
-      resolve(REPO_ROOT, "packages/vessel-light/.ghost/foundation.shape.md"),
-      "utf8",
-    );
-    const { node: doc, report } = parseNode(raw);
-    expect(report.errors).toBe(0);
-    expect(doc).not.toBeNull();
-
-    const reparsed = parseNode(serializeNode(doc as GhostNodeDocument));
-    expect(reparsed.report.errors).toBe(0);
-    expect(reparsed.node?.frontmatter.materials).toEqual([
-      "materials/tokens.css",
-      "materials/primitives.css",
-    ]);
   });
 });
 

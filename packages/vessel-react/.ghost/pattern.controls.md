@@ -1,14 +1,5 @@
 ---
 for: Building or changing views with buttons, inputs, forms, labels, or field errors.
-materials:
-  - packages/vessel-react/src/components/ui/button.tsx
-  - packages/vessel-react/src/components/ui/button-group.tsx
-  - packages/vessel-react/src/components/ui/input.tsx
-  - packages/vessel-react/src/components/ui/input-group.tsx
-  - packages/vessel-react/src/components/ui/textarea.tsx
-  - packages/vessel-react/src/components/ui/select.tsx
-  - packages/vessel-react/src/components/ui/form.tsx
-  - packages/vessel-react/src/components/ui/label.tsx
 ---
 
 ## Usage

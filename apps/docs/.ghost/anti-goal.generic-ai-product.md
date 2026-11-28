@@ -1,8 +1,5 @@
 ---
 for: Any visual surface at risk of generic AI-product spectacle or card chrome.
-materials:
-  - apps/docs/src/pages/index.astro
-  - apps/docs/src/styles/marked-doc.css
 ---
 
 Not: gradient hero text, purple or blue glows, aurora fields, blurred blobs, particle systems, giant claims, fake dashboards, benefit-icon grids, floating rounded tiles on tinted gray, pill clusters, mascots, robot metaphors, or ambient animation.

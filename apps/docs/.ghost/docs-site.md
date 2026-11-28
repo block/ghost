@@ -1,11 +1,5 @@
 ---
 for: Translating the ghost visual expression into another surface or medium.
-materials:
-  - apps/docs/src/pages/index.astro
-  - apps/docs/src/components/Hero.astro
-  - apps/docs/src/components/DocSection.astro
-  - apps/docs/src/components/docs/gather-demo.tsx
-  - apps/docs/src/styles/marked-doc.css
 ---
 
 The current docs site shows the relationships stated in `principles`,

@@ -8,7 +8,7 @@
 
 Agents can make almost anything. The hard part is making it yours.
 
-**ghost** keeps your brand decisions alongside your code and assets. Before each task, it gives your agent the relevant guidance and materials.
+**ghost** keeps your brand decisions alongside your code and assets. Before each task, it gives your agent the relevant guidance and the files that guidance names.
 
 Models generate the likeliest thing. **ghost** helps make *your brand* the likeliest thing.
 
@@ -47,7 +47,7 @@ ghost gather    shows the complete guidance menu
 Your agent      selects every item that applies
    │
    ▼
-ghost pull      delivers the guidance and lists its materials
+ghost pull      delivers the cover and the selected guidance
    │
    ▼
 Your agent      makes the work; you review the result
@@ -61,7 +61,7 @@ A `.ghost/` package is a versioned set of markdown files:
 ├── brand.md              guidance every task receives
 ├── foundation.voice.md   a broad brand decision
 ├── payment-recovery.md   guidance for one situation
-├── materials/            tokens, examples, and source files
+├── materials/            values, examples, fonts, and images the prose names
 └── checks/                optional review instructions
 ```
 

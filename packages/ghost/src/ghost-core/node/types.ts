@@ -1,5 +1,3 @@
-import type { GhostMaterial } from "../materials.js";
-
 export const GHOST_NODE_SCHEMA = "ghost.node/v1" as const;
 
 /**
@@ -8,24 +6,18 @@ export const GHOST_NODE_SCHEMA = "ghost.node/v1" as const;
  * filename prefix is the kind. The prose body carries the design expression;
  * why / with-what / how-assembled are drafting prompts, never fields.
  */
+/**
+ * A node's frontmatter: the `for` line only. Identity and kind come from the
+ * file path; the prose body carries the guidance and names any files by
+ * their package path.
+ */
 export interface GhostNodeFrontmatter {
-  /** Free-form descriptive properties parsed from node frontmatter. */
-  [key: string]: unknown;
   /**
    * Retrieval payload shown by gather: the situation or activity this
-   * guidance is for, never an audience. Together with the node's id, it is
-   * how an agent decides applicability. Optional, but strongly encouraged on
-   * any node worth anchoring a task at.
+   * guidance is for. Together with the node's id, it is how an agent decides
+   * applicability.
    */
   for?: string;
-  /**
-   * Optional locators for the concrete materials this guidance is about:
-   * explicit repo-relative file paths and supported external locators. Glob
-   * patterns are not supported and fail validation. A locator may be a bare
-   * string or an object with a short retrieval note. Guidance stays in
-   * prose; this list only says where the material can be found.
-   */
-  materials?: GhostMaterial[];
 }
 
 export interface GhostNodeDocument {

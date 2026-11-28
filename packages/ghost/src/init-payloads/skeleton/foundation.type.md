@@ -1,7 +1,5 @@
 ---
 for: Setting text in any view.
-materials:
-  - materials/values.css
 ---
 
 Each piece of text has a job, and the job picks its style: a page title, a

@@ -12,12 +12,6 @@ export {
 } from "./schema.js";
 export { serializeNode } from "./serialize.js";
 export {
-  carriesConcreteMaterial,
-  type FencedBlock,
-  hasSubstantialFencedExample,
-  hasThreeLineFence,
-} from "./steering.js";
-export {
   GHOST_NODE_SCHEMA,
   type GhostNodeDocument,
   type GhostNodeFrontmatter,

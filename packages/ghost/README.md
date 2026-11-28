@@ -14,7 +14,7 @@ ghost brings the right brand context into the work your agents create. Record
 your brand's decisions as markdown, alongside the code and assets they refer
 to. For each task, ghost provides the complete guidance menu. Your agent selects
 what is relevant rather than receiving all brand context every time, then ghost
-delivers the full guidance and materials before work begins.
+delivers the full guidance before work begins.
 
 A model generates the likeliest thing. ghost helps make your brand the
 likeliest thing, so agents can produce work your team would actually use.
@@ -44,7 +44,7 @@ ghost gather    shows the complete guidance menu
 Your agent      selects every item that applies
    │
    ▼
-ghost pull      delivers the selected guidance and lists its materials
+ghost pull      delivers the cover and the selected guidance
    │
    ▼
 Your agent      makes the work; you review the result
@@ -52,7 +52,7 @@ Your agent      makes the work; you review the result
 
 A `.ghost/` package turns your brand's identity into guidance an agent can
 find and use. It keeps broad brand stances, task-specific decisions, and
-pointers to concrete materials in one versioned place. The agent sees the
+the files they name in one versioned place. The agent sees the
 shape of the whole package, then loads only what the current task needs.
 
 ```text
@@ -61,7 +61,7 @@ shape of the whole package, then loads only what the current task needs.
 ├── brand.md                 guidance every task receives
 ├── foundation.voice.md      a broad brand decision
 ├── payment-failure.md       guidance for a specific situation
-├── materials/               tokens, examples, and other source files
+├── materials/               values, examples, fonts, and images the prose names
 └── checks/                   optional review instructions
 ```
 
@@ -121,8 +121,8 @@ reason, and do not imply fault.
 ```
 
 The `for` line tells the agent when to use the decision. The body says what to
-do. Review the draft before accepting it, and link the code or assets that make
-the decision concrete.
+do. Review the draft before accepting it. To point at a file, name it in the
+body by its package path, such as `materials/values.css`, and say when to open it.
 
 Now give your agent the work:
 
@@ -140,12 +140,13 @@ npx ghost pull payment-failure foundation.voice
 
 `gather` shows every valid, selectable guidance item. It does not filter or
 rank the menu. The agent selects every item that applies and uses `pull` to
-load the full guidance, the package cover, and a list of materials to open.
+load the package cover and the full guidance. When the guidance names a file,
+the agent opens it.
 
 ## What ghost changes
 
 A model starts from broad patterns. Your brand lives in specific decisions:
-what to emphasize, what to leave out, which materials to use, and how the parts
+what to emphasize, what to leave out, which files to use, and how the parts
 fit together. ghost makes those decisions available at the moment an agent
 needs them, helping close the gap between model output and brand intent.
 

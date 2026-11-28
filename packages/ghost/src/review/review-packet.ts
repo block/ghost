@@ -1,42 +1,29 @@
-import { join } from "node:path";
-import type { GhostCatalogNode, GhostMaterial } from "#ghost-core";
+import type { GhostCatalogNode } from "#ghost-core";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
-import { GHOST_MATERIALS_DIR } from "../scan/constants.js";
 import type { LoadedGhostPackage } from "../scan/ghost-package.js";
-import { resolveGitRoot } from "../scan/package-paths.js";
 import {
   neutralizeSentinels,
   untrustedBegin,
   untrustedEnd,
 } from "../untrusted-framing.js";
 import { type BaselineProse, resolveBaseline } from "./baseline.js";
-import type { CoverageGap } from "./resolve.js";
-import { resolveReview } from "./resolve.js";
+import { parseTouchedFiles } from "./diff.js";
+import { validateExplicitReviewNodes } from "./resolve.js";
 
 export type { BaselineProse };
 
-export interface PacketMaterialNode {
+/** Guidance the host names for this review, such as the nodes it pulled. */
+export interface PacketNode {
   id: string;
   kind?: string;
   for?: string;
   prose: string;
-  materials: GhostMaterial[];
-  matchedMaterials: string[];
-  files: string[];
 }
-
-/** Explicit guidance without invented touched-file or material-match claims. */
-export type PacketExplicitNode = Omit<
-  PacketMaterialNode,
-  "matchedMaterials" | "files"
->;
 
 export interface PacketCheck {
   id: string;
   severity: string | undefined;
-  offered: "matched" | "always" | "explicit";
-  via: string[];
-  explicitVia?: string[];
+  references: string[];
   prose: string;
   baseline: BaselineProse[];
 }
@@ -46,104 +33,57 @@ export interface ReviewPacket {
   /** Invalid guidance and check files skipped during loading. */
   diagnostics: ReadonlyArray<Readonly<{ file: string; message: string }>>;
   touchedFiles: string[];
-  materialNodes: PacketMaterialNode[];
-  /** Present only when the host explicitly names guidance for this review. */
-  explicitNodeIds?: string[];
-  /** Selected nodes not already included in materialNodes. */
-  explicitNodes?: PacketExplicitNode[];
+  /** Present only when the host names guidance for this review. */
+  nodes?: PacketNode[];
   checks: PacketCheck[];
-  gaps: CoverageGap[];
   diff: string;
   untrusted: true;
 }
 
 export interface BuildReviewPacketOptions {
-  /** Absolute path of the ghost package directory (default: cwd/.ghost). */
-  packageDir?: string;
-  cwd?: string;
   nodeIds?: readonly string[];
 }
 
-export async function buildReviewPacket(
+/** Every check, with the prose it references, plus any nodes the host names. */
+export function buildReviewPacket(
   ghostPackage: LoadedGhostPackage,
   diffText: string,
   options: BuildReviewPacketOptions = {},
-): Promise<ReviewPacket> {
-  const cwd = options.cwd ?? process.cwd();
-  const resolution = resolveReview(
+): ReviewPacket {
+  const nodeIds = validateExplicitReviewNodes(
     ghostPackage.catalog,
-    ghostPackage.checks,
-    diffText,
-    {
-      repoRoot: await resolveGitRoot(cwd),
-      packageDir: options.packageDir ?? join(cwd, ".ghost"),
-      materialsDir: GHOST_MATERIALS_DIR,
-    },
     options.nodeIds,
   );
-
-  const materialNodes: PacketMaterialNode[] = resolution.materialNodes.map(
-    (matched) => materialNodeFromMatch(ghostPackage, matched),
-  );
-
-  const matchedIds = new Set(materialNodes.map((node) => node.id));
-  const explicitNodes = resolution.explicitNodeIds
-    .filter((id) => !matchedIds.has(id))
-    .map((id): PacketExplicitNode => {
-      const node = ghostPackage.catalog.nodes.get(id) as GhostCatalogNode;
-      return {
-        id: node.id,
-        ...(node.kind !== undefined ? { kind: node.kind } : {}),
-        ...(node.for !== undefined ? { for: node.for } : {}),
-        prose: node.body,
-        materials: node.materials ?? [],
-      };
-    });
-
-  const checks: PacketCheck[] = resolution.offeredChecks.map((offered) => {
-    const check = ghostPackage.checks.get(offered.id);
+  const nodes = nodeIds.map((id): PacketNode => {
+    const node = ghostPackage.catalog.nodes.get(id) as GhostCatalogNode;
     return {
-      id: offered.id,
-      severity: offered.severity,
-      offered: offered.offered,
-      via: offered.via,
-      ...(offered.explicitVia ? { explicitVia: offered.explicitVia } : {}),
-      prose: check?.doc.body.trim() ?? "",
-      baseline:
-        check?.references
-          .map((ref) => resolveBaseline(ref, ghostPackage.catalog))
-          .filter((ref): ref is BaselineProse => ref !== null) ?? [],
+      id: node.id,
+      ...(node.kind !== undefined ? { kind: node.kind } : {}),
+      ...(node.for !== undefined ? { for: node.for } : {}),
+      prose: node.body,
     };
   });
+
+  const checks: PacketCheck[] = [...ghostPackage.checks.values()].map(
+    (check) => ({
+      id: check.id,
+      severity: check.doc.frontmatter.severity,
+      references: [...check.references],
+      prose: check.doc.body.trim(),
+      baseline: check.references
+        .map((ref) => resolveBaseline(ref, ghostPackage.catalog))
+        .filter((ref): ref is BaselineProse => ref !== null),
+    }),
+  );
 
   return {
     packageId: ghostPackage.manifest.id,
     diagnostics: [...ghostPackage.invalid, ...ghostPackage.invalidChecks],
-    touchedFiles: resolution.touchedFiles.map((file) => file.path),
-    materialNodes,
-    ...(resolution.explicitNodeIds.length > 0
-      ? { explicitNodeIds: resolution.explicitNodeIds, explicitNodes }
-      : {}),
+    touchedFiles: parseTouchedFiles(diffText).map((file) => file.path),
+    ...(nodes.length > 0 ? { nodes } : {}),
     checks,
-    gaps: resolution.gaps,
     diff: diffText,
     untrusted: true,
-  };
-}
-
-function materialNodeFromMatch(
-  ghostPackage: LoadedGhostPackage,
-  matched: { id: string; locators: string[]; files: string[] },
-): PacketMaterialNode {
-  const node = ghostPackage.catalog.nodes.get(matched.id) as GhostCatalogNode;
-  return {
-    id: node.id,
-    ...(node.kind !== undefined ? { kind: node.kind } : {}),
-    ...(node.for !== undefined ? { for: node.for } : {}),
-    prose: node.body,
-    materials: node.materials ?? [],
-    matchedMaterials: matched.locators,
-    files: matched.files,
   };
 }
 
@@ -154,9 +94,8 @@ export function formatReviewPacket(packet: ReviewPacket): string {
     out.push(formatLoadDiagnostics(packet.diagnostics), "");
   }
   out.push(
-    "You are reviewing a diff against ghost package guidance. The command has",
-    "assembled the touched files, matched material-backed nodes, and offered",
-    "checks. Weigh which checks apply. Do not invent obligations that are not grounded",
+    "You are reviewing a diff against ghost package guidance. Weigh which",
+    "checks apply to the change. Do not invent obligations that are not grounded",
     "in the ghost package guidance or check text.",
     "",
   );
@@ -167,95 +106,41 @@ export function formatReviewPacket(packet: ReviewPacket): string {
     out.push("");
   }
 
-  if (packet.materialNodes.length > 0) {
-    out.push("## Matched material-backed nodes");
-    for (const node of packet.materialNodes) {
-      const kind = node.kind ? ` _(${node.kind})_` : "";
-      out.push(`### \`${node.id}\`${kind}`);
-      if (node.for) out.push(`_${node.for}_`, "");
-      out.push(node.prose, "");
-      out.push("Matched materials:");
-      for (const locator of node.matchedMaterials) {
-        out.push(`- \`${locator}\``);
-      }
-      if (packet.explicitNodeIds?.includes(node.id)) {
-        const additional = node.materials.filter(
-          (material) => !node.matchedMaterials.includes(material),
-        );
-        if (additional.length > 0) {
-          out.push("Other declared materials (not diff matches):");
-          for (const material of additional) {
-            out.push(`- \`${material}\``);
-          }
-        }
-      }
-      out.push("Files:");
-      for (const file of node.files) out.push(`- \`${file}\``);
-      out.push("");
-    }
-  }
-
-  if (packet.explicitNodeIds?.length) {
+  const shownNodes = new Set<string>();
+  if (packet.nodes?.length) {
     out.push(
-      "## Explicit guidance",
+      "## Named guidance",
       "",
-      "The host supplied these nodes for this review. Weigh their applicability; selection does not establish a file match.",
+      "The host named these nodes for this review. Weigh their applicability.",
       "",
     );
-    const matchedIds = new Set(packet.materialNodes.map((node) => node.id));
-    for (const id of packet.explicitNodeIds) {
-      if (matchedIds.has(id)) out.push(`- \`${id}\` (prose shown above)`);
-    }
-    for (const node of packet.explicitNodes ?? []) {
+    for (const node of packet.nodes) {
       out.push(`### \`${node.id}\``, "");
       if (node.for) out.push(`Applies when: ${node.for}`, "");
       out.push(node.prose, "");
-      if (node.materials.length > 0) {
-        out.push("Declared materials (not diff matches):");
-        for (const material of node.materials) {
-          out.push(`- \`${material}\``);
-        }
-        out.push("");
-      }
+      shownNodes.add(node.id);
     }
-    out.push("");
   }
 
-  const shownNodes = new Set([
-    ...packet.materialNodes.map((node) => node.id),
-    ...(packet.explicitNodes ?? []).map((node) => node.id),
-  ]);
   const shownSections = new Set<string>();
-  out.push("## Offered checks — weigh which apply");
+  out.push("## Checks — weigh which apply");
   if (packet.checks.length === 0) {
-    out.push("_No checks were offered for this diff._", "");
+    out.push("_The package has no checks._", "");
   } else {
     for (const check of packet.checks) {
       out.push(
         `### checks/${check.id}${check.severity ? ` · ${check.severity}` : ""}`,
       );
-      const refs = check.via.map((ref) => `\`${ref}\``).join(", ");
       out.push(
-        check.offered === "matched"
-          ? `Offered via material match: ${refs}`
-          : check.offered === "explicit"
-            ? `Offered via explicit guidance: ${refs}`
-            : `Always offered — no referenced material-backed node gates it: ${refs}`,
+        `References: ${check.references.map((ref) => `\`${ref}\``).join(", ")}`,
         "",
       );
-      if (check.explicitVia?.length && check.offered !== "explicit") {
-        out.push(
-          `Also selected explicitly: ${check.explicitVia.map((ref) => `\`${ref}\``).join(", ")}`,
-          "",
-        );
-      }
       if (check.baseline.length > 0) {
         out.push("Baseline prose:");
         for (const baseline of check.baseline) {
           out.push(`- ${baseline.ref}`);
           if (baseline.warning) out.push(`  - ⚠ ${baseline.warning}`);
-          // A missing heading falls back to the whole node, so later sections
-          // can point back to it just as they can to a matched material node.
+          // A missing heading falls back to the whole node.
           const wholeNode =
             baseline.heading === undefined || baseline.warning !== undefined;
           const sectionKey = `${baseline.nodeId}\0${baseline.heading?.toLowerCase() ?? ""}`;
@@ -279,16 +164,6 @@ export function formatReviewPacket(packet: ReviewPacket): string {
       }
       out.push(check.prose, "");
     }
-  }
-
-  if (packet.gaps.length > 0) {
-    out.push("## Coverage gaps — report, do not grade");
-    for (const gap of packet.gaps) {
-      out.push(`- **${gap.kind}**: ${gap.detail}`);
-      for (const file of gap.files ?? []) out.push(`  - \`${file}\``);
-      for (const node of gap.nodes ?? []) out.push(`  - \`${node}\``);
-    }
-    out.push("");
   }
 
   out.push(

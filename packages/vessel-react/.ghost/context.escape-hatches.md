@@ -1,7 +1,5 @@
 ---
 for: Component work needs className, inline style, arbitrary values, or a local primitive fork.
-materials:
-  - packages/vessel-react/scripts/audit-agent-safety.mjs
 ---
 
 In this context: you are writing or reviewing Vessel component code and the

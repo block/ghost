@@ -1,7 +1,5 @@
 ---
 for: Laying out any view.
-materials:
-  - materials/primitives.css
 ---
 
 ## Usage

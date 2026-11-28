@@ -25,3 +25,8 @@ This package does not carry product stance, flows, copy, or trust obligations.
 Consuming repos author those in their own `.ghost/` packages. When guidance
 here conflicts with a consumer's package, the consumer's guidance wins in its
 repo.
+
+## If no guidance applies
+
+Continue with ordinary reasoning for reversible choices. Ask before
+consequential, irreversible, or brand-defining choices.

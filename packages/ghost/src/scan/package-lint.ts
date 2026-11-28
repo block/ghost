@@ -1,32 +1,25 @@
-import { readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import type { Dirent } from "node:fs";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
 import {
   closestIds,
   type GhostCatalog,
-  listBundledMaterialFiles,
-  materialLocatorClaimsPath,
   parseCheckReference,
-  resolveLocalMaterialFile,
   sliceNodeSection,
 } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
 import type { LoadedCheck } from "./check-files.js";
-import { GHOST_GLOSSARY_FILENAME, GHOST_MATERIALS_DIR } from "./constants.js";
-import {
-  type GhostPackagePaths,
-  resolveGhostPackage,
-} from "./ghost-package.js";
+import { GHOST_MATERIALS_DIR } from "./constants.js";
+import { resolveGhostPackage } from "./ghost-package.js";
 import type { LintIssue, LintReport } from "./lint.js";
 import {
   lintGhostPackageManifest,
   loadGhostPackage,
 } from "./package-loader.js";
-import { resolveGitRoot } from "./package-paths.js";
 
 /**
- * `validate` for a package: artifact shape, per-node validity, materials, and
- * check references. Kinds are filename prefixes with no declaration. The catalog is flat;
- * loading collects malformed nodes so they can be surfaced as structured issues.
+ * `validate` for a package: manifest shape, per-node validity, the files the
+ * prose names under `materials/`, kind prefixes, and check references.
  */
 export async function lintGhostPackage(
   dirArg: string | undefined,
@@ -73,12 +66,10 @@ export async function lintGhostPackage(
           path: entry.file,
         })),
       );
-      await lintRetiredGlossary(paths.glossary, issues);
       lintCover(manifest.cover, catalog, issues);
       lintKindNearMisses(catalog, issues);
       lintNodeForPayloads(catalog, issues);
-      lintRetiredSkeletons(catalog, issues);
-      await lintMaterialLocators(paths, catalog, issues, cwd);
+      await lintNamedMaterials(paths.packageDir, catalog, issues);
       lintCheckReferences(catalog, checks, issues);
     } catch (err) {
       issues.push({
@@ -91,25 +82,6 @@ export async function lintGhostPackage(
   }
 
   return finalize(issues);
-}
-
-/** The glossary schema is retired; a leftover file would otherwise sit unread. */
-async function lintRetiredGlossary(
-  glossaryPath: string,
-  issues: LintIssue[],
-): Promise<void> {
-  try {
-    await readFile(glossaryPath, "utf-8");
-  } catch (err) {
-    if (isMissingPathError(err)) return;
-    throw err;
-  }
-  issues.push({
-    severity: "error",
-    rule: "glossary-retired",
-    message: `${GHOST_GLOSSARY_FILENAME} is no longer read. Kinds are filename prefixes with no declaration; move any rule about which guidance wins into the cover, then delete the file.`,
-    path: GHOST_GLOSSARY_FILENAME,
-  });
 }
 
 function lintCover(
@@ -208,108 +180,94 @@ function lintNodeForPayloads(catalog: GhostCatalog, issues: LintIssue[]): void {
   }
 }
 
-const SKELETON_HEADING = /^##[ \t]+Skeleton[ \t]*$/im;
+/**
+ * A `materials/` path in a node body, in backticks, a link, or plain text.
+ * It ends on a path character other than `.`, so a sentence-final period is
+ * not part of the path. A trailing `/` names a folder.
+ */
+const NAMED_MATERIAL_PATTERN = new RegExp(
+  `(?<![\\w./-])${GHOST_MATERIALS_DIR}/(?:[\\w.-]*[\\w-]/?)*`,
+  "g",
+);
 
-/** `## Skeleton` sections are retired; a starting structure is a material file. */
-function lintRetiredSkeletons(
-  catalog: GhostCatalog,
-  issues: LintIssue[],
-): void {
-  for (const node of catalog.nodes.values()) {
-    if (!SKELETON_HEADING.test(node.body)) continue;
-    issues.push({
-      severity: "error",
-      rule: "skeleton-retired",
-      message:
-        "`## Skeleton` sections are retired; move the structure into a file under materials/, list it in `materials`, and name it in the body",
-      path: `${node.id}.md`,
-    });
+export function namedMaterialPaths(body: string): string[] {
+  const named = new Set<string>();
+  for (const match of body.matchAll(NAMED_MATERIAL_PATTERN)) {
+    if (match[0] !== `${GHOST_MATERIALS_DIR}/`) named.add(match[0]);
   }
+  return [...named];
 }
 
-async function lintMaterialLocators(
-  paths: GhostPackagePaths,
+/**
+ * Prose names files by package path. Every named path must exist inside the
+ * package's `materials/`, and every file there should be named by some node,
+ * directly or by a folder that holds it.
+ */
+async function lintNamedMaterials(
+  packageDir: string,
   catalog: GhostCatalog,
   issues: LintIssue[],
-  cwd: string,
 ): Promise<void> {
-  const repoRoot = await resolveGitRoot(cwd);
-  const options = {
-    repoRoot,
-    packageDir: paths.packageDir,
-    materialsDir: GHOST_MATERIALS_DIR,
-  };
-
-  const claimedLocators: string[] = [];
+  const materialsRoot = resolve(packageDir, GHOST_MATERIALS_DIR);
+  const named = new Set<string>();
   for (const node of catalog.nodes.values()) {
-    for (const locator of node.materials ?? []) {
-      claimedLocators.push(locator);
-      if (!bodyNamesMaterial(node.body, locator)) {
-        issues.push({
-          severity: "error",
-          rule: "material-unnamed",
-          message: `material '${locator}' is listed but the body never names it; say in prose when to open it, or drop it from \`materials\``,
-          path: `${node.id}.md.materials`,
-        });
-      }
-      const resolved = await resolveLocalMaterialFile(locator, options);
-      if (resolved.match !== undefined) continue;
+    for (const path of namedMaterialPaths(node.body)) {
+      named.add(path);
+      const absolute = resolve(packageDir, path);
+      const inside =
+        absolute === materialsRoot || absolute.startsWith(materialsRoot + sep);
+      if (inside && (await pathExists(absolute, path.endsWith("/")))) continue;
       issues.push({
-        severity: "warning",
-        rule: "material-locator-dead",
-        message: `material locator '${locator}' matches no local files`,
-        path: `${node.id}.md.materials`,
+        severity: "error",
+        rule: "material-missing",
+        message: `\`${path}\` is named in the body but is not in the package`,
+        path: `${node.id}.md`,
       });
     }
   }
 
-  const bundledFiles = await listBundledMaterialFiles(options);
-  for (const file of bundledFiles) {
-    const claimed = claimedLocators.some((locator) =>
-      materialLocatorClaimsPath(locator, file, options),
+  for (const file of await listFiles(materialsRoot)) {
+    const path = `${GHOST_MATERIALS_DIR}/${relative(materialsRoot, file).split(sep).join("/")}`;
+    const isNamed = [...named].some((name) =>
+      name.endsWith("/") ? path.startsWith(name) : path === name,
     );
-    if (claimed) continue;
+    if (isNamed) continue;
     issues.push({
       severity: "warning",
-      rule: "material-orphaned",
+      rule: "material-unnamed",
       message:
-        "bundled material is not claimed by any node `materials` locator",
-      path: toPackageRelative(file, repoRoot, paths.packageDir),
+        "no node names this file; name it in the prose that says when to open it, or delete it",
+      path,
     });
   }
 }
 
-/**
- * The body names a material by its listed path, its file name, or its folder
- * (`materials/fonts/`), so a set of one kind of file can be named once. The
- * package's `materials/` root alone does not count.
- */
-function bodyNamesMaterial(body: string, locator: string): boolean {
-  const normalized = locator.replace(/\\/g, "/");
-  const slash = normalized.lastIndexOf("/");
-  const basename = normalized.slice(slash + 1);
-  const folder = slash > 0 ? normalized.slice(0, slash + 1) : undefined;
-  return (
-    body.includes(normalized) ||
-    body.includes(basename) ||
-    (folder !== undefined &&
-      folder !== `${GHOST_MATERIALS_DIR}/` &&
-      body.includes(folder))
-  );
+async function pathExists(path: string, directory: boolean): Promise<boolean> {
+  try {
+    const info = await stat(path);
+    return directory ? info.isDirectory() : info.isFile();
+  } catch (err) {
+    if (isMissingPathError(err)) return false;
+    throw err;
+  }
 }
 
-function toPackageRelative(
-  repoRelativePath: string,
-  repoRoot: string,
-  packageDir: string,
-): string {
-  const packageRelative = relative(
-    packageDir,
-    resolve(repoRoot, repoRelativePath),
-  )
-    .replace(/\\/g, "/")
-    .replace(/^\.\//, "");
-  return packageRelative.startsWith("../") ? repoRelativePath : packageRelative;
+async function listFiles(dir: string): Promise<string[]> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    if (isMissingPathError(err)) return [];
+    throw err;
+  }
+  const files: string[] = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...(await listFiles(full)));
+    else if (entry.isFile()) files.push(full);
+  }
+  return files.sort();
 }
 
 function lintCheckReferences(
@@ -318,15 +276,6 @@ function lintCheckReferences(
   issues: LintIssue[],
 ): void {
   for (const check of checks.values()) {
-    if (check.usesDeprecatedSource) {
-      issues.push({
-        severity: "warning",
-        rule: "check-source-deprecated",
-        message:
-          "`source` is deprecated; replace it with `references:\n  - <node-id>`",
-        path: `checks/${check.id}.md.source`,
-      });
-    }
     for (const raw of check.references) {
       const parsed = parseCheckReference(raw);
       if (parsed === null) {

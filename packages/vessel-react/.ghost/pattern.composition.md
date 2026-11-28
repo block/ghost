@@ -1,12 +1,5 @@
 ---
 for: Composing layout, surfaces, text hierarchy, spacing, cards, separators, or loading states.
-materials:
-  - packages/vessel-react/src/components/ui/stack.tsx
-  - packages/vessel-react/src/components/ui/surface.tsx
-  - packages/vessel-react/src/components/ui/text.tsx
-  - packages/vessel-react/src/components/ui/card.tsx
-  - packages/vessel-react/src/components/ui/separator.tsx
-  - packages/vessel-react/src/components/ui/skeleton.tsx
 ---
 
 ## Usage

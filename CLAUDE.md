@@ -35,51 +35,54 @@ pnpm --filter @design-intelligence/ghost exec ghost <command>
 ghost is **BYOA (bring your own agent)**. Claude Code, Codex, Cursor, Goose, or
 another host agent reads, decides, and writes. ghost grounds that work with a
 deterministic CLI and an interpretive skill bundle. The CLI does repeatable work
-with no LLM: schema and node validation, glossary kind-prefix checks, check
+with no LLM: schema and node validation, materials/ path checks, check
 validation, a flat gather menu, selected-node pulls, local stats summaries, and
 review packet assembly. The skill teaches the agent how to author and consume
 the brand guidance.
 
-The canonical root `.ghost/` package is a flat set of prose nodes plus optional
-checks:
+The canonical root `.ghost/` package is a flat set of prose nodes, plain
+files the prose names, and optional checks:
 
 ```text
-manifest.yml          # schema + id (the package anchor)
-glossary.md           # the author's category vocabulary + what each kind means
-<kind>.<slug>.md      # guidance of a declared kind (principle.density.md)
-<slug>.md             # uncategorized guidance (voice.md)
-checks/               # optional review assertions; never a node source
+manifest.yml          # schema, id, optional cover
+brand.md              # the cover: universal guidance, authority rules if any
+<kind>.<slug>.md      # a node: `for` in frontmatter, guidance in the body (principle.density.md)
+<slug>.md             # a node with no kind (voice.md)
+materials/            # plain files the prose names: values, examples, fonts, images
+checks/               # review prose; never pulled
 ```
 
-The **corpus is flat**. A node is a markdown file: a `for` payload in
-frontmatter (the retrieval payload: the situation or activity the guidance is
-for), optional `materials`, and brand guidance in the prose body. A node's identity is its filename minus `.md`; its kind is the
-filename prefix before the first dot, declared in the glossary. There is no
-hierarchy, no inheritance, no edges; nesting into folders is a browsing
-convenience only.
+The **corpus is flat**. A node is a markdown file: a `for` line in
+frontmatter (the situation or activity the guidance is for) and brand guidance
+in the prose body. Nothing else goes in frontmatter. A node's identity is its
+filename minus `.md`; its kind is the filename prefix before the first dot, a
+naming convention only, with no declaration of kinds. There is no hierarchy, no
+inheritance, no edges; nesting into folders is a browsing convenience only.
 
-`materials` is the single locator field for concrete materials the guidance is
-about. It accepts explicit repo-relative file paths and supported external
-locators as bare strings or `{ locator, note }` objects. Name each file; glob
-patterns are not supported and fail validation, because in a live repo a
-glob can capture unintended files into pulls. Components, patterns, logos, motion
-files, illustrations, and external asset libraries all use the same field.
-Guidance stays in prose; `materials` only says where the material is. See
-`packages/ghost/src/skill-bundle/references/schema.md` for the supported
-external locator schemes.
+Prose names files by package path: `materials/values.css`, or a folder,
+`materials/fonts/`. The sentence that names a file says what it is and when to
+open it. That sentence is the whole link; there is no list of files anywhere.
+External resources (a Figma library, a repo, an MCP server) are named in prose;
+hosts reach them through their own connections. Each fact is stated once: prose
+names a data file and never restates its values. Bans live in checks, never in
+pulled prose. For web templates the conventional values file is
+`materials/values.css`: CSS custom properties only, with fonts and assets
+referenced by relative `url()`. A template links it directly; ghost never
+generates, maps, or converts brand files.
 
 While drafting a body, ask three questions of every node (drafting prompts,
-never fields): **why** (the stance), **with what** (the materials, and pointers
-to implementation or assets the agent can inspect), and **how it is assembled**
-(the patterns that make the output feel intentional).
+never fields): **why** (the stance), **with what** (the files and pointers to
+implementation or assets the agent can open), and **how it is assembled** (the
+patterns that make the output feel intentional).
 
 Altitude lives in the prose: universal guidance is stated plainly; narrower
 guidance names its **condition**, the situation it applies in, never a filing
-destination. `ghost gather` emits the complete menu (every node's id, kind,
-context, material count, and payload labels); the agent pulls every node
-whose stated situation applies to the actual task. `ghost pull` emits selected node bodies and materials. `ghost
-review` reads a diff, matches touched files to node materials, offers relevant
-checks, and emits an advisory packet for the host agent to judge.
+destination. `ghost gather` emits the complete menu (every node's id, kind, and
+`for`, grouped by filename prefix, never filtered or ranked); the agent pulls
+every node whose stated situation applies to the actual task. `ghost pull`
+emits the cover, then the selected node bodies, and never reads `materials/`.
+`ghost review` reads a diff and emits an advisory packet of touched files,
+checks with their referenced prose, and the diff, for the host agent to judge.
 
 **Checks** (`.ghost/checks/*.md`) are optional review assertions that declare
 `references` to guidance node ids (with optional heading anchors) and prose
@@ -105,12 +108,12 @@ Core workflow:
 
 | Command | Description |
 | --- | --- |
-| `ghost init` | Scaffold `.ghost/` with the starter package: manifest, glossary, a `brand.md` cover, foundation chapters, context nodes, and the shared model-defaults floor. `--body vessel-light` installs a full inhabited package instead. `--with checks` also adds the checks directory. |
+| `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. `--body vessel-light` installs a full inhabited package instead. `--with checks` also adds the checks directory. |
 | `ghost checks init` | Scaffold `.ghost/checks/` with an example review assertion. |
-| `ghost validate` | Validate the package: manifest shape, node validity, material locators, check references, and glossary kind prefixes. |
-| `ghost gather [ask…]` | Emit the complete guidance menu so the agent can pull applicable nodes. |
-| `ghost pull <id> [<id>…]` | Emit selected nodes' bodies and materials; append the selection to the local `.ghost/.events` tape. |
-| `ghost review` | Emit an advisory review packet for a diff using material-backed nodes and checks (requires `.ghost/checks/`). |
+| `ghost validate` | Validate the package: manifest and node shape (frontmatter is `for` only), that every `materials/` path the prose names exists and every file under `materials/` is named, check references, near-miss kind prefixes, and the cover. |
+| `ghost gather [ask…]` | Emit the complete menu (id, kind, `for` per node) so the agent can pull applicable nodes. |
+| `ghost pull <id> [<id>…]` | Emit the cover and selected nodes' bodies; append the selection to the local `.ghost/.events` tape. |
+| `ghost review` | Emit an advisory review packet for a diff: touched files, checks with referenced prose, nodes named with `--node`, and the diff (requires `.ghost/checks/`). |
 | `ghost stats` | Summarize local gather/pull events from `.ghost/.events`. |
 | `ghost skill install` | Install the unified `ghost` skill bundle. |
 
@@ -124,7 +127,7 @@ Advanced/maintenance:
 
 - `@design-intelligence/ghost` for the common package and embedded-host operations.
 - `@design-intelligence/ghost/package` for package initialization, loading, validation, and resolution.
-- `@design-intelligence/ghost/embed` for model-free host integration with gather, pull, snapshots, and material inspection.
+- `@design-intelligence/ghost/embed` for model-free host integration with `loadGhostSnapshot`, `gatherGhostPackage`, `pullGhostNodes`, and `stampGhostEvent`.
 - `@design-intelligence/ghost/core` for lower-level schemas, parsers, and types.
 - `@design-intelligence/ghost/cli` for `buildCli()` and command discovery.
 
@@ -169,9 +172,9 @@ release.
 - Keep publishable runtime code self-contained in `packages/ghost`; no
   `workspace:*` runtime dependencies in the packed public artifact.
 - The canonical on-disk form is a flat `.ghost/` package: `manifest.yml` plus
-  `glossary.md` plus prose nodes (`<kind>.<slug>.md` or bare `<slug>.md`) plus
-  an optional `.ghost/checks/` directory. The corpus is flat; kinds come
-  from filename prefixes declared in the glossary, never from a separate
-  declaration or a directory hierarchy.
+  `brand.md` plus prose nodes (`<kind>.<slug>.md` or bare `<slug>.md`) plus
+  a `materials/` directory of plain files the prose names and an optional
+  `.ghost/checks/` directory. The corpus is flat; kinds come from filename
+  prefixes, never from a separate declaration or a directory hierarchy.
 - Skill recipes live in `packages/ghost/src/skill-bundle/references/`; install
   them with `ghost skill install`.

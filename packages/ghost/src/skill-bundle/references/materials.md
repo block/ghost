@@ -1,132 +1,93 @@
 ---
 name: materials
-description: Bind ghost guidance to concrete material in formats agents can use directly.
+description: Put plain files under materials/ and name them in prose so agents open the right file at the right moment.
 ---
 
-# Recipe: Bind Guidance To Concrete Material
+# Recipe: Name Files In Prose
 
-**Goal:** make the intended continuation cheaper than the generic one without
-turning the package into a second implementation or a fixed template library.
+**Goal:** give the agent real files to imitate or emit against, so the intended
+continuation is cheaper than the generic one, without turning the package into a
+second implementation.
 
-Concrete material commonly does three jobs:
+## What goes in `materials/`
 
-| Form | What it constrains | What it buys |
+Plain files the guidance relies on and the agent should open rather than
+paraphrase:
+
+| File | What it constrains | What it buys |
 | --- | --- | --- |
-| Tokens | values and role names | stops plausible near-miss colors, sizes, and durations |
-| Starting structures | opening structure | commits layout before a generic structure wins the first tokens |
-| Components | reusable decisions | compresses variants, states, spacing, and behavior into names |
+| Values, such as `materials/values.css` | colors, sizes, durations, role names | stops plausible near-miss values |
+| Starting structure, such as `materials/example.html` | opening layout | commits a structure before a generic one wins the first tokens |
+| Fonts, images, logos | the assets themselves | stops substitutes and recreated path data |
 
-## Scope is not delivery
+Components, stories, and styles that already live in the repo stay where they
+are. Prose names them by repo path.
 
-Scope says how much a material constrains. Delivery says whether the agent actually
-receives it. `ghost pull` never pastes file contents: it lists each material
-as one line, and the agent must open the file. Material the agent never opens
-contributes nothing.
+## Name the file in the node that needs it
 
-Anything that must never be missed belongs in prose. Anything behind `materials`
-must repay the inspection turn: explicit, skimmable, and contract-first. The
-body must name each listed file and say when to open it.
+The sentence that names a file says what it is and when to open it. That
+sentence is the whole link. No list of files exists anywhere.
 
-## Ship the syntax the agent emits
+```markdown
+Use the full lockup when recognition matters. Open `materials/logo-lockups.svg`
+before placing a logo; copy the file, do not redraw it.
+```
 
-Every transform between what the agent reads and writes is an error
-opportunity. If it reads `color.background.default: "#fafafa"` in nested JSON
-but must write `var(--background)`, the model must reconstruct the mapping under
-attention pressure. Near-miss names are priors filling that gap.
+- Name a file by its package path, `materials/values.css`, or a whole folder,
+  `materials/fonts/`. The bare `materials/` root does not name its files.
+- Name every file under `materials/` in some node. `ghost validate` warns
+  (`material-unnamed`) on a file no node names, and errors (`material-missing`)
+  on a named path that does not exist.
+- A pull never opens `materials/`. A file the agent never opens contributes
+  nothing, so anything that must not be missed belongs in prose.
+- State each fact once. The node names `materials/values.css` and never
+  restates its values.
+- External resources, such as a Figma library, a repo, or an MCP server, are
+  named in prose with when to consult them. Hosts reach them through their own
+  connections.
 
-When a build pipeline owns the source of truth, point `materials` at the output
-the agent writes against, not an upstream representation. Name each file;
-glob patterns are invalid because a live repo can make them capture unintended
-content.
+## Values for web templates
 
-## Choose only what helps
+The conventional file is `materials/values.css`: CSS custom properties only,
+grouped by role, with fonts and assets referenced by relative `url()`. Lead with
+a comment such as `/* style only with these custom properties; never hardcode
+colors or timing. */`. A template links the file directly. ghost never
+generates, maps, or converts brand files, so the file the agent reads is the
+file the template ships.
 
-**Tokens are the visual floor.** Use one flat, contract-first file in the
-emission syntax. For CSS, lead with a comment such as `/* style only with these
-custom properties; never hardcode colors or timing. */`, then group flat
-`--name: value` pairs by role. In a utility codebase, name the emitted classes
-in prose and point to the built stylesheet. Avoid markdown token tables and
-nested source JSON when the output uses neither.
+Write each file in the syntax the agent will emit. If the agent reads a nested
+JSON value but must write `var(--background)`, it reconstructs the mapping under
+attention pressure, and near-miss names fill the gap. Avoid markdown token
+tables for the same reason.
 
-**Starting structures are earned by composition-critical openings.** Put one in
-a file under `materials/` (such as `materials/example.html`), in the target
-medium, with real token or class names and `{placeholders}` for task facts.
-List it in `materials` and name it in the body, with the surface it opens.
-Include only enough structure to commit the shape. A `## Skeleton` heading in a
-node is an error.
+## Starting structures
 
-**Components are earned by repeated, diverse surfaces.** The source is the API
-reference. Point to each component file explicitly and keep prose to usage
-grammar: purpose, reach-when, and not-when. Do not copy
-props into markdown. For a class vocabulary, lead each class block with a
-one-line contract comment so a skimming agent can recover the grammar.
-
-Examples are ordinary materials. When a complete runnable surface helps, point
-to it and follow the example guidance in [nodes.md](nodes.md). Name the file for
-the shape it shows, such as `composition.form.html`, not for arbitrary content.
-
-Absence can be the correct stance. A package that asks agents to compose fresh
-from tokens may reject a component kit. A package that values variation may use
-few starting structures. The reason for absence must be explicit.
-
-## Bind a component library
-
-An OSS component library should ship its own `.ghost/` packet beside the code,
-then let adopters copy and own both. The packet is a taste floor, not the
-consumer's brand.
-
-1. Vendor or install the components and packet together.
-2. Repoint every `materials` path to the receiving repo's exact files.
-3. State in the cover that local brand guidance overrides the vendored floor.
-4. Give prose only to components whose purpose or divergence is not generic.
-5. Put token and theming invariants in contract nodes.
-6. Add checks only for countable, review-critical invariants.
-7. Run `ghost validate`; `material-locator-dead` warnings identify paths that moved.
-
-For a familiar library, the model may already know the API. Guidance still
-matters for restraint and choice: which variant when, what not to combine, and
-which neighboring component fits instead. For a novel library, the component
-source supplies missing API knowledge; prose supplies the usage decision.
-
-Do not add a component schema, registry mirror, or prop manifest to ghost. Those
-copies drift. `materials` locates implementation; the node body explains why
-and when.
-
-## Bundle or reference
-
-Put brand-owned artifacts that should travel with a copied package or survive
-refactors under `.ghost/materials/`: token output, logos, type files, motion
-data, and portable examples. Reference living components, stories, tests, and
-styles at their repository paths. Guidance stays in prose in both cases.
-
-When the authoritative material remains external, such as a Figma file, a site,
-or a connector target, name it in the node's prose and say when to consult it.
-`materials` lists local files only.
+A starting structure earns a file when the opening layout itself must be copied
+verbatim. Write it in the target medium with real token or class names and
+`{placeholders}` for task facts. Commit only enough structure to fix the shape.
+The node that names it says which surface it opens, what to keep, and what
+changes with the task. Name the file for the shape it shows, such as
+`composition.form.html`.
 
 ## Copies drift
 
-Concrete material repeats decisions from the prose. After changing guidance,
-tokens, or component contracts, sweep starting structures, components, examples, and
-checks for stranded names or literals. Delete any copy whose maintenance cost
-exceeds its steering value.
+A file repeats decisions the prose makes. After changing guidance, sweep
+`materials/` and checks for stranded names or literals. Delete any file whose
+maintenance cost exceeds its steering value.
 
-`ghost pull` lists each material under every node that names it, by path only,
-so sharing a material across nodes is safe and does not inflate its salience.
+Absence can be the correct stance. A package that asks agents to compose fresh
+from values may have no starting structures. Say why in the prose.
 
-## Concrete self-check
+## Self-check
 
 1. Where does the emitted value vocabulary live?
 2. What commits the most composition-critical opening?
-3. Which reusable decisions are compressed into source-backed names?
-4. What material shows decisions working together when prose is not enough?
-5. Will the agent actually receive or inspect each material?
-6. Is each material in the syntax the agent will emit?
-7. Which copy goes stale when the underlying decision changes?
-
-Any answer may be "absent, because." An unexplained absence is the gap.
+3. Does a node name each file, say what it is, and say when to open it?
+4. Is each file in the syntax the agent will emit?
+5. Which copy goes stale when the underlying decision changes?
 
 ## Never
 
-- Never point materials at globs, directories, or generated junk.
-- Never duplicate component APIs or pipeline source formats in prose.
-- Never add concrete material only because a design-system convention says to.
+- Never put guidance in a `materials/` file; guidance lives in node prose.
+- Never restate a file's values in prose.
+- Never duplicate component APIs in prose; name the source file instead.

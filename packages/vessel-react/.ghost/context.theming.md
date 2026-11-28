@@ -1,7 +1,5 @@
 ---
 for: "Creating or changing a theme, or rebinding token values: font stack, radius, shadows, gray ramp, or semantic roles."
-materials:
-  - packages/vessel-react/src/styles/main.css
 ---
 
 In this context: you are creating or changing a theme, or rebinding the

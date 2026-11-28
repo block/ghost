@@ -1,6 +1,6 @@
 ---
 name: steering-audit
-description: Audit a ghost package for concrete steering coverage.
+description: Audit a ghost package for steering coverage.
 ---
 
 # Recipe: Audit Steering Coverage
@@ -19,34 +19,30 @@ ghost stats --format json
 
 If checks are installed and a diff exists, run `ghost review` too.
 
-## Headline the audit with concreteness
+## Headline the audit with pull rate
 
 Report first:
 
-- **Concreteness coverage:** total nodes, concrete-material nodes, prose-only
-  nodes. Concrete means non-empty `materials`, a fenced code block of at least 3
-  lines. Read these counts and payload labels from
-  `ghost gather --format json`; agent-facing Markdown omits them.
-- **Pull rate by concreteness:** concrete-material exposure/pull rate vs prose-only
-  exposure/pull rate. In markdown this is the `Concrete material` row. This is
-  the tuning instrument: if concrete nodes are not pulled when applicable,
-  `for` payloads or task selection are failing.
+- **Menu size:** total nodes and how many carry a `for` line that selects a
+  real situation. Read the menu from `ghost gather --format json`.
+- **Pull rate:** which nodes were offered and pulled, from `ghost stats`. If a
+  node is not pulled when it applies, its `for` line or the task selection is
+  failing. This is the tuning instrument.
 
 ## Corpus-level table
 
 | Row | Status | Evidence | Next move |
 | --- | --- | --- | --- |
-| Retrieval | strong / weak | `for` payloads, ids, cover | sharpen `for` payloads or move universal guidance to the cover |
-| Concreteness | strong / thin | materials, fenced examples | add material files, examples, or opening structures |
-| Replacements | present / missing / vague | `Never` sections, `standard.model-defaults`, review packet | write not-X-instead-Y replacements and material files |
-| Consistency | clean / conflicting | guidance vs concrete material | update or remove stale material |
+| Retrieval | strong / weak | `for` lines, ids, cover | sharpen `for` lines or move universal guidance to the cover |
+| Replacements | present / missing / vague | `standard.model-defaults`, review packet | write not-X-instead-Y replacements |
+| Consistency | clean / conflicting | prose vs files under `materials/` | update or remove stale files |
 | Stance | present / missing | cover, `foundation.*` | write forced-choice foundations |
-| Materials | present / missing | `materials`, pull's material lines | point at real assets/components/tokens |
+| Files | present / missing | `materials/`, the sentences that name them | name real values, assets, and examples, and say when to open each |
 | Patterns | bound-open / loose / missing | `pattern.*`, starting-structure files | state applies / bound / open and add a starting-structure file when opening structure matters |
 | Checks | covered / partial / missing | checks/, review packet | add checks for high-risk invariants |
 | Silence posture | defined / missing | cover | say when to proceed provisionally or ask |
 
-For task-level use, gather, pull, inspect material when available, name gaps,
+For task-level use, gather, pull, open the named files when available, name gaps,
 proceed provisionally for reversible gaps, and ask or author guidance for
 consequential, irreversible, or brand-defining gaps. Never present steering
 coverage as deterministic pass/fail.

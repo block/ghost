@@ -120,8 +120,8 @@ describe("CLI process exit lifecycle", () => {
       },
       {
         args: ["init", "--template", "skeleton"],
-        failure: "--template was removed",
-        fix: "omit the flag",
+        failure: "Unknown option `--template`",
+        fix: "ghost init --help",
       },
       {
         args: ["checks"],

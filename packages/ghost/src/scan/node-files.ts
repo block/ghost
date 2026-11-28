@@ -3,22 +3,17 @@ import { join } from "node:path";
 import { YAMLParseError } from "yaml";
 import { type PlacedNode, parseNode } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
-import {
-  GHOST_GLOSSARY_FILENAME,
-  GHOST_MANIFEST_FILENAME,
-  GHOST_MATERIALS_DIR,
-} from "./constants.js";
+import { GHOST_MANIFEST_FILENAME, GHOST_MATERIALS_DIR } from "./constants.js";
 
 /**
  * Reserved package-root entries that are never nodes: the manifest (the
- * package anchor), the retired glossary, `materials/` (bundled materials), and
+ * package anchor), `materials/` (files the prose names), and
  * `checks/` (review checks — feed-back only, never generation context). The
  * list is closed.
  */
 const RESERVED_ROOT_ENTRIES = new Set<string>([
   GHOST_MANIFEST_FILENAME,
   "manifest.yaml",
-  GHOST_GLOSSARY_FILENAME,
   GHOST_MATERIALS_DIR,
   "checks",
 ]);
@@ -37,7 +32,7 @@ export interface LoadedNodeFiles {
  * Every `*.md` file under the package directory is a node. Its id is its path
  * with `.md` dropped, uniformly (`marketing/email.md` → `marketing/email`,
  * `index.md` → `index`). The reserved root entries — `manifest.yml`,
- * `glossary.md`, `materials/`, and `checks/` — are skipped.
+ * `materials/`, and `checks/` — are skipped.
  *
  * A file that fails per-node lint is collected in `invalid` (with its first
  * error) and skipped rather than throwing, so one bad node does not block
@@ -51,7 +46,7 @@ export async function loadNodeFiles(
 
   await walk(packageDir, "", true, nodes, invalid);
 
-  // Deterministic order by id, mirroring the old sorted readdir.
+  // Deterministic order by id.
   nodes.sort((a, b) => a.id.localeCompare(b.id));
   invalid.sort((a, b) => a.file.localeCompare(b.file));
   return { nodes, invalid };

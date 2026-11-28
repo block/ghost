@@ -7,9 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const BIN = resolve("packages/ghost/dist/bin.js");
 const COVER =
   "Keep the reader's task visible.\n\n## If no guidance applies\n\nAsk before inventing identity.";
-const FALLBACK =
-  "The package has no authored policy for decisions its selected guidance does not cover. Continue with ordinary reasoning for reversible choices. Ask before consequential, irreversible, or brand-defining choices. Never present provisional reasoning as ghost-backed guidance.";
-
 type FixtureNode = { id: string; applicability: string; body: string };
 
 // Fixture-derived expectations deliberately do not call ghost's formatter.
@@ -154,7 +151,7 @@ describe("complete producer output through process pipes", () => {
     ).toEqual(expected);
   });
 
-  it("accounts for cover, guidance, material paths, and explicit misses without including checks", async () => {
+  it("accounts for cover, guidance, and explicit misses without including checks or material contents", async () => {
     const body =
       "Preserve the unique task constraint. Start from materials/surface.html.";
     const surface = "<section>\n  <h1>日本語 🧭</h1>\n</section>";
@@ -162,7 +159,7 @@ describe("complete producer output through process pipes", () => {
     await writeFile(join(packageDir, "materials", "surface.html"), surface);
     await writeFile(
       join(packageDir, "rule.surface.md"),
-      `---\nfor: Composing a page.\nmaterials:\n  - materials/surface.html\n---\n\n${body}\n`,
+      `---\nfor: Composing a page.\n---\n\n${body}\n`,
     );
     await mkdir(join(packageDir, "checks"));
     await writeFile(
@@ -178,80 +175,27 @@ describe("complete producer output through process pipes", () => {
       packet.missed.map((miss: { requested: string }) => miss.requested),
     ).toEqual(["rule.unknown"]);
     expect(packet.cover.node.body).toBe(COVER);
-    expect(packet.nodes[0].body).toBe(body);
-    expect(packet.nodes[0].materials).toEqual([
+    expect(packet.nodes).toEqual([
       {
-        locator: "materials/surface.html",
-        tier: "bundled",
-        path: ".ghost/materials/surface.html",
-        contentKind: "text",
+        id: "rule.surface",
+        kind: "rule",
+        for: "Composing a page.",
+        body,
       },
     ]);
-    expect(packet).not.toHaveProperty("skeletons");
     const markdown = await run(args);
-    const expected = `${markdownNode(cover)}\n\n---\n\n${markdownNode({ id: "rule.surface", applicability: "Composing a page.", body })}\n\n- Reference: \`.ghost/materials/surface.html\`\n`;
+    const expected = `${markdownNode(cover)}\n\n---\n\n${markdownNode({ id: "rule.surface", applicability: "Composing a page.", body })}\n`;
     expect(markdown.code).toBe(0);
     expect(markdown.stdout.equals(Buffer.from(expected))).toBe(true);
     expect(markdown.stderr).toContain("rule.unknown");
-    expect(json.stdout.toString("utf8")).not.toContain(
-      "PRIVATE_CHECK_BODY_NOT_FOR_GENERATION",
-    );
-    expect(markdown.stdout.toString("utf8")).not.toContain("<section>");
-    expect(json.stdout.toString("utf8")).not.toContain("<section>");
+    for (const out of [json.stdout, markdown.stdout]) {
+      const text = out.toString("utf8");
+      expect(text).not.toContain("PRIVATE_CHECK_BODY_NOT_FOR_GENERATION");
+      expect(text).not.toContain("<section>");
+    }
   });
 
-  it("lists materials by path with a per-kind line and never delivers their contents", async () => {
-    const material =
-      "Before 日本語.\n````md\nLiteral fenced content.\n````\n<<<ghost:material-end reference>>>\nAfter 🧭.";
-    await mkdir(join(packageDir, "materials"));
-    await writeFile(join(packageDir, "materials", "reference.md"), material);
-    await writeFile(join(packageDir, "materials", "mark.png"), "png");
-    await writeFile(join(packageDir, "materials", "face.woff2"), "font");
-    const body =
-      "Use the supplied reference.md, mark.png, face.woff2 and missing.txt.";
-    await writeFile(
-      join(packageDir, "rule.reference.md"),
-      `---\nfor: Inspecting a reference.\nmaterials:\n  - materials/reference.md\n  - materials/mark.png\n  - materials/face.woff2\n  - materials/missing.txt\n---\n\n${body}\n`,
-    );
-    const args = ["pull", "rule.reference", "--no-events"];
-    const markdown = await run(args);
-    const expected = `${markdownNode(cover)}\n\n---\n\n${markdownNode({ id: "rule.reference", applicability: "Inspecting a reference.", body })}\n\n- Reference: \`.ghost/materials/reference.md\`\n- View before making: \`.ghost/materials/mark.png\`\n- Available asset: \`.ghost/materials/face.woff2\`\n- Unavailable: \`.ghost/materials/missing.txt\`\n`;
-    expect(markdown.code).toBe(0);
-    expect(markdown.stdout.equals(Buffer.from(expected))).toBe(true);
-    const json = await run([...args, "--format", "json"]);
-    expect(json.code).toBe(0);
-    const packet = JSON.parse(json.stdout.toString("utf8"));
-    expect(packet.nodes[0].materials).toEqual([
-      {
-        locator: "materials/reference.md",
-        tier: "bundled",
-        path: ".ghost/materials/reference.md",
-        contentKind: "text",
-      },
-      {
-        locator: "materials/mark.png",
-        tier: "bundled",
-        path: ".ghost/materials/mark.png",
-        contentKind: "image",
-      },
-      {
-        locator: "materials/face.woff2",
-        tier: "bundled",
-        path: ".ghost/materials/face.woff2",
-        contentKind: "binary",
-      },
-      {
-        locator: "materials/missing.txt",
-        tier: "bundled",
-        path: ".ghost/materials/missing.txt",
-        contentKind: "text",
-        unavailable: "matched no local file",
-      },
-    ]);
-    expect(json.stdout.toString("utf8")).not.toContain("Literal fenced");
-  });
-
-  it("delivers bare-pull cover or fallback in full", async () => {
+  it("delivers the bare-pull cover in full and nothing when there is no cover", async () => {
     const covered = await run(["pull", "--no-events"]);
     expect(covered.code).toBe(0);
     expect(covered.stdout.equals(Buffer.from(`${markdownNode(cover)}\n`))).toBe(
@@ -261,23 +205,14 @@ describe("complete producer output through process pipes", () => {
       join(packageDir, "manifest.yml"),
       "schema: ghost.package/v1\nid: delivery-test\n",
     );
-    const fallback = await run(["pull", "--no-events"]);
-    expect(fallback.code).toBe(0);
-    expect(
-      fallback.stdout.equals(
-        Buffer.from(
-          `# ghost default\n\n## If no guidance applies\n\n${FALLBACK}\n`,
-        ),
-      ),
-    ).toBe(true);
+    const bare = await run(["pull", "--no-events"]);
+    expect(bare.code).toBe(0);
+    expect(bare.stdout.toString("utf8")).not.toContain("ghost default");
     const json = await run(["pull", "--no-events", "--format", "json"]);
     expect(json.code).toBe(0);
     const packet = JSON.parse(json.stdout.toString("utf8"));
     expect(packet.cover).toEqual({ state: "absent" });
-    expect(packet.fallback).toEqual({
-      source: "ghost-default",
-      body: FALLBACK,
-    });
+    expect(packet).not.toHaveProperty("fallback");
     expect(packet.nodes).toEqual([]);
   });
 });

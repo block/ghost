@@ -1,7 +1,5 @@
 ---
 for: Any transition, animation, or hover treatment.
-materials:
-  - materials/values.css
 ---
 
 Motion shows that something changed: a hover, a press, something opening,
