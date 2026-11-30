@@ -4,6 +4,7 @@ import {
   sliceNodeSection,
   UsageError,
 } from "#ghost-core";
+import { maskFencedCode } from "../ghost-core/markdown.js";
 import type { LoadedGhostPackage } from "./ghost-package.js";
 import type { GhostProvenance } from "./package-hash.js";
 
@@ -62,7 +63,7 @@ export function fallbackPolicy(
   { legacy = false } = {},
 ): string | undefined {
   // Released cover packages treat the heading alone as an authored policy.
-  if (legacy) return LEGACY_FALLBACK_HEADING.exec(body)?.[0];
+  if (legacy) return LEGACY_FALLBACK_HEADING.exec(maskFencedCode(body))?.[0];
   return sliceNodeSection(body, FALLBACK_POLICY_HEADING)?.trim() || undefined;
 }
 

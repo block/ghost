@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { sliceNodeSection } from "../src/ghost-core/check/reference.js";
 import { runCli } from "./cli-test-utils.js";
 
 let root: string;
@@ -370,6 +371,151 @@ it("uses any authored automatic policy, accepts identical text and identifies di
   expect(conflicting.code).not.toBe(0);
   expect(JSON.parse(conflicting.stdout).issues[0].message).toMatch(
     /distinct "If no guidance applies".*"parts\/zebra" \(package "universal"\).*"optional-piece" \(package "fingerprint"\).*"another" \(package "fingerprint"\)/,
+  );
+});
+
+it("uses real automatic policies and preserves the default for fenced examples", async () => {
+  const example = [
+    "````md",
+    "## If no guidance applies",
+    "```",
+    "An example.",
+    "`````",
+  ].join("\n");
+  await put("shared/starter.md", node([], example));
+
+  const args = [...brandArgs, "--format", "json"];
+  const initial = await runCli(["pull", ...args, "--no-events"], root);
+  expect(initial.code).toBe(0);
+  expect(JSON.parse(initial.stdout).fallback.source).toBe("ghost-default");
+
+  await put(
+    "brand/another.md",
+    node([], "## If no guidance applies\n\nAsk the owner."),
+  );
+  const validated = await runCli(["validate", ...args], root);
+  expect(validated.code).toBe(0);
+  const pull = await runCli(["pull", ...args, "--no-events"], root);
+  expect(pull.code).toBe(0);
+  expect(JSON.parse(pull.stdout)).not.toHaveProperty("fallback");
+});
+
+it("ignores fenced check headings without cutting real sections short", async () => {
+  const excerpt = [
+    "Rule one.",
+    "",
+    "~~~md",
+    "## Never",
+    "Example only.",
+    "~~~~",
+    "",
+    "Rule two.",
+  ].join("\n");
+  const body = `## Rules\n\n${excerpt}\n\n## Other\nOutside the section.`;
+  await put("brand/another.md", node([], body));
+  await put(
+    "brand/checks/rules.md",
+    '---\nname: rules\ndescription: Review guidance.\nseverity: medium\nreferences: ["another > Never", "another > Rules"]\n---\nCheck the rules.\n',
+  );
+
+  const args = [...brandArgs, "--format", "json"];
+  const validate = await runCli(["validate", ...args], root);
+  expect(validate.code, validate.stdout).toBe(0);
+  expect(
+    JSON.parse(validate.stdout).issues.filter(
+      (issue: { rule: string }) =>
+        issue.rule === "check-reference-heading-missing",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      message: expect.stringContaining("another > Never"),
+    }),
+  ]);
+
+  await put("empty.diff", "");
+  const review = await runCli(
+    ["review", "--diff", "empty.diff", ...args],
+    root,
+  );
+  expect(review.code).toBe(0);
+  expect(JSON.parse(review.stdout).checks[0].baseline).toEqual([
+    expect.objectContaining({
+      heading: "Never",
+      warning: expect.stringContaining("not found"),
+    }),
+    expect.objectContaining({ heading: "Rules" }),
+  ]);
+  expect(sliceNodeSection(body, "Rules")).toBe(excerpt);
+});
+
+it("preserves fenced examples and reads real Skeleton and glossary sections", async () => {
+  const example = [
+    "```md",
+    "## Skeleton",
+    "Example only.",
+    "Third line.",
+    "```",
+  ].join("\n");
+  const skeleton = [
+    "## Skeleton",
+    "",
+    "```html",
+    "## Literal heading",
+    "<main></main>",
+    "```",
+  ].join("\n");
+  await put("shared/prefix.optional.md", node([], example));
+  await put(
+    "shared/real-skeleton.md",
+    node([], `${skeleton}\n\n## Rules\nKeep this prose.`),
+  );
+  await put(
+    "shared/glossary.md",
+    "---\nkinds: [{name: prefix}]\n---\n## prefix\nPick by intent.\n\n~~~md\n## prefix\nIllustration only.\n~~~\n\nRead the complete rule.\n",
+  );
+
+  const args = ["--package", "shared", "--format", "json"];
+  const gather = await runCli(["gather", ...args, "--no-events"], root);
+  expect(gather.code).toBe(0);
+  const menu = JSON.parse(gather.stdout);
+  const exampleEntry = menu.nodes.find(
+    (entry: { id: string }) => entry.id === "prefix.optional",
+  );
+  expect(exampleEntry).toMatchObject({ hasFencedExample: true });
+  expect(exampleEntry).not.toHaveProperty("hasSkeleton");
+  expect(menu.kinds[0].purpose).toBe(
+    "Pick by intent.\n\n~~~md\n## prefix\nIllustration only.\n~~~\n\nRead the complete rule.",
+  );
+
+  const pull = await runCli(
+    ["pull", "prefix.optional", "real-skeleton", ...args, "--no-events"],
+    root,
+  );
+  expect(pull.code).toBe(0);
+  const packet = JSON.parse(pull.stdout);
+  expect(packet.nodes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: "prefix.optional", body: example }),
+      expect.objectContaining({
+        id: "real-skeleton",
+        body: "## Rules\nKeep this prose.",
+      }),
+    ]),
+  );
+  expect(packet.skeletons).toEqual([
+    {
+      nodeId: "real-skeleton",
+      info: "html",
+      content: "## Literal heading\n<main></main>",
+    },
+  ]);
+
+  const validate = await runCli(["validate", ...args], root);
+  expect(validate.code).toBe(0);
+  expect(JSON.parse(validate.stdout).issues).not.toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ rule: "skeleton-fence-count" }),
+    ]),
   );
 });
 
@@ -866,6 +1012,47 @@ it("shows check-only guidance and its prerequisites without offering extra check
   expect(markdown.stdout.split(brandRule)).toHaveLength(2);
   expect(markdown.stdout).toContain("Baseline prose shown above.");
   expect(markdown.stdout).not.toContain("checks/fixture-check");
+});
+
+it("ignores fenced headings when reading a legacy cover and review excerpt", async () => {
+  const excerpt = [
+    "Rule one.",
+    "",
+    "```markdown",
+    "## If no guidance applies",
+    "Example only.",
+    "```",
+    "",
+    "Rule two.",
+  ].join("\n");
+  await put(
+    "legacy/manifest.yml",
+    "schema: ghost.package/v1\nid: legacy\ncover: brand\n",
+  );
+  await put(
+    "legacy/brand.md",
+    `---\nfor: Any task.\n---\n\n## Rules\n\n${excerpt}\n\n## Other\nOutside the section.\n`,
+  );
+  await put(
+    "legacy/checks/rules.md",
+    '---\nname: rules\ndescription: Review guidance.\nseverity: medium\nreferences: ["brand > Rules"]\n---\nCheck the rules.\n',
+  );
+  await put("empty.diff", "");
+  const args = ["--package", "legacy", "--format", "json"];
+  const validate = await runCli(["validate", ...args], root);
+  expect(validate.code, validate.stdout).toBe(0);
+  expect(JSON.parse(validate.stdout).issues).toContainEqual(
+    expect.objectContaining({ rule: "cover-no-guidance-policy-missing" }),
+  );
+  const pull = await runCli(["pull", ...args, "--no-events"], root);
+  expect(pull.code, pull.stderr).toBe(0);
+  expect(JSON.parse(pull.stdout).fallback.source).toBe("ghost-default");
+  const review = await runCli(
+    ["review", "--diff", "empty.diff", ...args],
+    root,
+  );
+  expect(review.code, review.stderr).toBe(0);
+  expect(JSON.parse(review.stdout).checks[0].baseline[0].body).toBe(excerpt);
 });
 
 it("retains the legacy cover shape and menu", async () => {

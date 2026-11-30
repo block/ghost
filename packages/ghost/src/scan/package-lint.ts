@@ -14,7 +14,7 @@ import {
   sliceNodeSection,
 } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
-import { CascadeGraphError, materialRoot } from "./cascade.js";
+import { CascadeGraphError, fallbackPolicy, materialRoot } from "./cascade.js";
 import type { LoadedCheck } from "./check-files.js";
 import { GHOST_GLOSSARY_FILENAME, GHOST_MATERIALS_DIR } from "./constants.js";
 import {
@@ -192,7 +192,7 @@ function lintCover(
     return;
   }
 
-  if (!/^##[ \t]+If no guidance applies[ \t]*$/im.test(cover.body)) {
+  if (!fallbackPolicy(cover.body, { legacy: true })) {
     issues.push({
       severity: "warning",
       rule: "cover-no-guidance-policy-missing",

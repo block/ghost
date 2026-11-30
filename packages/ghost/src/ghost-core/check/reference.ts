@@ -1,3 +1,4 @@
+import { maskFencedCode } from "../markdown.js";
 import { NodeIdSchema } from "../node/schema.js";
 
 /**
@@ -39,13 +40,13 @@ export function parseCheckReference(raw: string): ParsedCheckReference | null {
  */
 export function sliceNodeSection(body: string, heading: string): string | null {
   const wanted = heading.trim().toLowerCase();
-  const lines = body.split("\n");
+  const headingLines = maskFencedCode(body).split("\n");
   const headingPattern = /^(#{1,6})\s+(.*)$/;
 
   let startLine = -1;
   let level = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = headingPattern.exec(lines[i]);
+  for (let i = 0; i < headingLines.length; i += 1) {
+    const match = headingPattern.exec(headingLines[i]);
     const headingText = match?.[2]
       .replace(/[ \t]+#+[ \t]*$/, "")
       .trim()
@@ -60,16 +61,17 @@ export function sliceNodeSection(body: string, heading: string): string | null {
     return null;
   }
 
-  let endLine = lines.length;
-  for (let i = startLine + 1; i < lines.length; i += 1) {
-    const match = headingPattern.exec(lines[i]);
+  let endLine = headingLines.length;
+  for (let i = startLine + 1; i < headingLines.length; i += 1) {
+    const match = headingPattern.exec(headingLines[i]);
     if (match && match[1].length <= level) {
       endLine = i;
       break;
     }
   }
 
-  return lines
+  return body
+    .split("\n")
     .slice(startLine + 1, endLine)
     .join("\n")
     .trim();
