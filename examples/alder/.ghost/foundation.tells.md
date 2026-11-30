@@ -4,13 +4,13 @@ for: Any work applying this brand's signature.
 
 ## Usage
 
-These are the near-misses of Vessel's own signature: outputs that got close
+These are the near-misses of Alder's own signature: outputs that got close
 enough to cite the brand and still missed it. Each reject names its
 replacement. When a tell fires, the fix direction is always toward the
 token, the role, or deletion — never toward adding a compensating style on
 top of the miss.
 
-Fidelity note: pills and fluid clamp display headings are medians Vessel
+Fidelity note: pills and fluid clamp display headings are medians Alder
 deliberately shares — their presence is fidelity, not drift. Convergence is
 not the crime; surrendering the choice is.
 
@@ -26,7 +26,7 @@ not the crime; surrendering the choice is.
 - Never put expression hues on interactive controls, invent a sixth hue, or
   pass off a tinted gray as monochrome — instead use the five named
   expression hues at the context's sanctioned volume, and a true gray spine.
-  An invented hue is not a bolder Vessel; it is a different brand.
+  An invented hue is not a bolder Alder; it is a different brand.
 - Never write custom shadows that sit near a tier — instead use the exact
   tier — card, popover, or modal — chosen by interaction importance.
 - Never borrow `--shadow-btn` for layout — component shadows belong to the

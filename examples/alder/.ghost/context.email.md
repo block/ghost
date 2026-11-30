@@ -28,7 +28,7 @@ palette.
 
 - Use `#1a1a1a` (`--color-gray-900`, foreground) for text, `#999999`
   (`--color-gray-500`, muted) for muted text, and `#e8e8e8`
-  (`--color-gray-200`, border) for borders when the email needs the Vessel
+  (`--color-gray-200`, border) for borders when the email needs the Alder
   palette.
 - Keep the surface radius on cards and the control radius on buttons (see
   foundation.shape). The values survive even when the token names cannot

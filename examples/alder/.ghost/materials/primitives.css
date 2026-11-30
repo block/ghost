@@ -64,7 +64,7 @@ body {
   box-shadow: var(--shadow-modal);
 }
 
-/* stack — defaults: column, gap-md(16px), stretch. Write class="stack" and you get vessel rhythm. */
+/* stack — defaults: column, gap-md(16px), stretch. Write class="stack" and you get Alder rhythm. */
 .stack {
   display: flex;
   flex-direction: column;

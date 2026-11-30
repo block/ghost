@@ -223,7 +223,7 @@ for creating and updating guidance.
 | [`packages/context-control`](https://github.com/block/ghost/tree/main/packages/context-control) | Tests whether agents select the right guidance. |
 | [`packages/steering-control`](https://github.com/block/ghost/tree/main/packages/steering-control) | Compares work made with and without a ghost package. |
 | [`vessels`](https://github.com/block/ghost/tree/main/vessels) | Starting workspaces for `ghost new`, one per platform. `vessels/html` is for plain HTML pages. |
-| [`packages/vessel-light`](https://github.com/block/ghost/tree/main/packages/vessel-light) | An example design language packaged for raw HTML and CSS work. |
+| [`examples/alder`](https://github.com/block/ghost/tree/main/examples/alder) | Alder, an example brand packaged for raw HTML and CSS work. |
 | [`apps/docs`](https://github.com/block/ghost/tree/main/apps/docs) | The project site and development log. |
 
 ## Contributing

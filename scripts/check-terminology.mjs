@@ -14,6 +14,8 @@ const ROOTS = [
   "packages/ghost/src",
   "packages/ghost/test",
   "vessels",
+  "examples/alder/.ghost",
+  "examples/alder/README.md",
   ".changeset",
 ];
 
@@ -40,6 +42,8 @@ const FORBIDDEN_PHRASES = [
   "the kit",
   "kit's",
   "kits",
+  "vessel-light",
+  "Vessel Light",
   "memory stack",
   "memory bundle",
   "memory skeleton",

@@ -21,7 +21,7 @@ import { runCli } from "./cli-test-utils.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const VESSELS = resolve(here, "../../../vessels");
 const VESSEL = join(VESSELS, "html");
-const VESSEL_LIGHT = resolve(here, "../../vessel-light");
+const ALDER = resolve(here, "../../../examples/alder");
 const REPO_ROOT = resolve(here, "../../..");
 
 function git(args: string[], cwd: string): string {
@@ -147,12 +147,12 @@ describe("ghost new", () => {
     expect(report.errors).toBe(0);
   });
 
-  it("pairs the HTML vessel with vessel-light: the linked values exist", async () => {
+  it("pairs the HTML vessel with Alder: the linked values exist", async () => {
     const ws = join(dir, "ws");
     await newGhostWorkspace({
       dir: ws,
       vessel: VESSEL,
-      packet: VESSEL_LIGHT,
+      packet: ALDER,
     });
     expect(existsSync(join(ws, ".ghost/materials/values.css"))).toBe(true);
     expect(lint(ws).status).toBe(0);

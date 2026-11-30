@@ -1,13 +1,13 @@
 ---
-for: Any task using the complete Vessel design language.
+for: Any task using the complete Alder design language.
 ---
 
-vessel-light is Vessel's design language for agents writing raw HTML and CSS.
+alder is Alder's design language for agents writing raw HTML and CSS.
 
 Use only the tokens in `materials/values.css` and the foundations' closed
 sets. Use examples only when the task matches.
 
-Foundations carry Vessel's load-bearing decisions. Their role logic survives
+Foundations carry Alder's load-bearing decisions. Their role logic survives
 adaptation; the answered shape, palette, type, and temperature values stand
 until you replace them. `standard.model-defaults` is shared guidance: prune a
 Default only when explicit brand guidance replaces it, then adapt its paired

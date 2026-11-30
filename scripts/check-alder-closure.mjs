@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Closure contract for the vessel-light ghost materials:
+// Closure contract for the Alder example's ghost materials:
 // 1. Every token declared in values.css is consumed somewhere (or allowlisted).
 // 2. Every class defined in primitives.css renders in at least one example.
 // 3. Example <style> blocks bind tokens, never raw colors, shadows, or timing.
 // 4. email.html's hex-transcription map stays in sync with values.css.
 
-const MATERIALS_DIR = "packages/vessel-light/.ghost/materials";
+const MATERIALS_DIR = "examples/alder/.ghost/materials";
 const EXAMPLE_DIR = join(MATERIALS_DIR, "examples");
 
 // Declared inventory: the closed five-hue expression set is the brand answer;
@@ -145,7 +145,7 @@ if (email) {
 }
 
 if (failures.length > 0) {
-  console.error("vessel-light closure check failed:\n");
+  console.error("Alder closure check failed:\n");
   for (const failure of failures) {
     console.error(`  ✗ ${failure}`);
   }
@@ -153,5 +153,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `vessel-light closure check passed: ${declared.size} tokens, ${primitiveClasses.size} primitive classes, ${exampleFiles.length} examples.`,
+  `Alder closure check passed: ${declared.size} tokens, ${primitiveClasses.size} primitive classes, ${exampleFiles.length} examples.`,
 );

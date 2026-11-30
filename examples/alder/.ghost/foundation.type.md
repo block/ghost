@@ -4,7 +4,7 @@ for: Any text, hero, landing page, or editorial moment.
 
 ## Usage
 
-This is Vessel's answer to type — it stands until you replace it.
+This is Alder's answer to type — it stands until you replace it.
 
 The relationship is fixed: one typeface is the voice of the interface,
 everywhere, with a mono variant only for code, tool detail, and machine
@@ -27,7 +27,7 @@ parts worth keeping.
 
 ## Rules
 
-- The typeface is HK Grotesk. vessel-light ships it as its embedded voice —
+- The typeface is HK Grotesk. alder ships it as its embedded voice —
   here, `values.css` is canonical.
 - The heading scale is editorial: display, section, and sub each carry their
   own rhythm (`--heading-display-*`, `--heading-section-*`,

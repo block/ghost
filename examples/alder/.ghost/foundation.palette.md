@@ -4,7 +4,7 @@ for: Color beyond the base roles, in any register.
 
 ## Usage
 
-This is Vessel's answer to palette — it stands until you replace it.
+This is Alder's answer to palette — it stands until you replace it.
 
 The relationship is fixed: one brand at different volumes. A monochrome spine
 is the default atmosphere in every medium — calm, legible, and resistant to
@@ -12,7 +12,7 @@ novelty — and a closed expression set supplies the atmosphere, with volume
 set by context, never by taste.
 
 Expressive color outside the closed set is not expression; it is another
-brand. An invented hue is not a bolder Vessel; it is a different brand.
+brand. An invented hue is not a bolder Alder; it is a different brand.
 
 Loudness comes from commitment to few colors at scale, not variety.
 
@@ -44,7 +44,7 @@ part worth keeping.
 ## Never
 
 - Never use expressive color outside the five named hues — an invented hue
-  is not a bolder Vessel; it is a different brand; instead stay inside the
+  is not a bolder Alder; it is a different brand; instead stay inside the
   `--expression-*` set at the context's sanctioned volume.
 - Never put expression on what you click — instead keep buttons, inputs, and
   links monochrome in every context.

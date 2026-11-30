@@ -8,7 +8,7 @@ out/<arm>/<ask-n>/run-<k>.html.
 2. Give the ask. No ghost package anywhere.
 
 ## Arm B — dump
-1. Concatenate every node in packages/vessel-light/.ghost/*.md (bodies, in
+1. Concatenate every node in examples/alder/.ghost/*.md (bodies, in
    filename order) at the TOP of context — the naive system-prompt integration.
 2. Load ballast.md after it.
 3. Give the ask. Do not mention gather or selection.
@@ -18,9 +18,9 @@ Same as B without ballast.
 
 ## Arm C — gather
 1. Load ballast.md.
-2. Run: ghost gather "<ask>" --package packages/vessel-light/.ghost
+2. Run: ghost gather "<ask>" --package examples/alder/.ghost
 3. Let the agent select nodes against the ask, then:
-   ghost pull <ids> --package packages/vessel-light/.ghost
+   ghost pull <ids> --package examples/alder/.ghost
 4. Give the ask. Pulls sit near the ask, after ballast.
 
 ## Scoring

@@ -11,7 +11,7 @@ references:
   - context.email
 ---
 
-These assertions test Vessel's current answers to the signature dials. A
+These assertions test Alder's current answers to the signature dials. A
 adaptation that changes the dials rewrites this check with them; the paired
 relationship check stays.
 
@@ -45,7 +45,7 @@ Flag expression hues on buttons, inputs, or links in every register. Controls
 stay monochrome; no budget covers them.
 
 Flag raw hex, rgb, hsl, or named color values in changed CSS or inline styles
-when a Vessel token could express the same role. The authoring vocabulary is
+when a Alder token could express the same role. The authoring vocabulary is
 semantic tokens, not literal color. Exception: email files — hardcoded values
 transcribed from tokens are the contract there; flag only values that
 correspond to no token and no expression hue.

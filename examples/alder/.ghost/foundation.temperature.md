@@ -4,7 +4,7 @@ for: Writing any copy or choosing the character of motion.
 
 ## Usage
 
-This is Vessel's answer to temperature — it stands until you replace it.
+This is Alder's answer to temperature — it stands until you replace it.
 
 The relationship is fixed: voice and motion carry the same temperature. Copy
 states what happened, what is possible, or what the user must decide — it
@@ -12,7 +12,7 @@ does not perform personality — and motion confirms rather than entertains.
 
 The system should sound reliable, not excited by basic competence.
 Destructive copy is direct because the risk is direct; softening the verb
-makes the interface less honest. Vessel never celebrates at the user. Trust
+makes the interface less honest. Alder never celebrates at the user. Trust
 comes from precision, restraint, and naming the truth plainly.
 
 The voice is a mechanical edit, not a mood — apply it as transformations:

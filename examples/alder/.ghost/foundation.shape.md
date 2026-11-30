@@ -4,10 +4,10 @@ for: Choosing or implementing any radius or corner treatment.
 
 ## Usage
 
-This is Vessel's answer to shape — it stands until you replace it.
+This is Alder's answer to shape — it stands until you replace it.
 
 The relationship is fixed: controls and surfaces carry different radius
-roles, and the two never swap. The pill is Vessel's most visible control
+roles, and the two never swap. The pill is Alder's most visible control
 signature; a rectangular button is not a variant, it is a different design
 system.
 
@@ -30,7 +30,7 @@ part worth keeping.
 ## Never
 
 - Never give a button the surface radius — a rectangular button is the
-  fastest tell that the output is not Vessel; instead controls take
+  fastest tell that the output is not Alder; instead controls take
   `--radius-control`, the pill.
 - Never swap the two radius roles — instead keep `--radius-control` on what
   you click and `--radius-surface` on what contains.

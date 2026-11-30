@@ -1,4 +1,4 @@
-# vessel-light steering demo
+# alder steering demo
 
 An A/B/C comparison showing why `ghost gather` (just-in-time selection) beats
 context-dumping — especially under production context pressure.
@@ -69,7 +69,7 @@ antimedian experiment: 300 generations, 3 models, no design context) in any
 HTML artifact. Calibration on real data:
 
 - antimedian unsteered pages: mean **9.1/22** (gpt runs up to 15/22)
-- vessel-light examples: mean **0.2/22**
+- alder examples: mean **0.2/22**
 
 Score every arm's artifacts; report the mean per arm alongside `ghost review`
 results. Known caveat: the font tells (`inter-font-default`,

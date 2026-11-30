@@ -8,14 +8,11 @@
     "dump": true,
     "gather": true,
     "dump-growth": {
-      "extraPackages": [
-        "../../vessel-react/.ghost",
-        "../../../apps/docs/.ghost"
-      ],
+      "extraPackages": ["../../../apps/docs/.ghost"],
       "asks": [1]
     }
   },
   "tells": "./median-tells.json",
   "out": "./out",
-  "ghostBin": "node ../../ghost/dist/bin.js"
+  "ghostBin": "node ../../../packages/ghost/dist/bin.js"
 }

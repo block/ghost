@@ -17,7 +17,7 @@ references:
   - standard.model-defaults > Eyebrow kicker
 ---
 
-This is Vessel's adaptation of the shared median check; the fidelity carve-outs
+This is Alder's adaptation of the shared median check; the fidelity carve-outs
 below are the body's own. These flags target the measured convergence patterns
 of unsteered model generation, plus tells specific to individual models. Each
 is mechanically detectable in a diff. Pruning a rule from `standard.model-defaults`
@@ -26,7 +26,7 @@ its reference together.
 
 Flag `transform` with `translateY` inside a `:hover` rule on cards, buttons,
 or list items, especially paired with a shadow increase. Hover confirmation
-in Vessel is color and background change, not lift.
+in Alder is color and background change, not lift.
 (`standard.model-defaults > Hover-lift`)
 
 Flag accent values in the indigo/blue/purple default family (`#4f46e5`,
@@ -35,7 +35,7 @@ diff shows the user asked for them. They are model defaults, not palette
 members. (`standard.model-defaults > Indigo accent`)
 
 Flag whole-page dark backgrounds when the ask did not request dark mode.
-Dark surfaces in Vessel are the editorial dark band or an explicit `.dark`
+Dark surfaces in Alder are the editorial dark band or an explicit `.dark`
 theme, never an unprompted default. (`standard.model-defaults > Dark theme`)
 
 Flag `linear-gradient` or `radial-gradient` as page or section backgrounds,
@@ -99,5 +99,5 @@ Gemini: flag `transform` (scale, rotate, translate) on `img` inside a
 Animate the card's background, border, or shadow instead.
 
 Do not flag pill-shaped controls or fluid clamp display headings — those
-median patterns are deliberately shared by Vessel and their presence is
+median patterns are deliberately shared by Alder and their presence is
 fidelity.
