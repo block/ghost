@@ -29,7 +29,7 @@ it serves the voice. Email copy uses the product voice: factual, not
 campaign-like.
 
 To adapt: rewrite this node's current answers in your brand's voice and edit
-the duration and ease values in `materials/tokens.css`. The coupling — words
+the duration and ease values in `materials/values.css`. The coupling — words
 and motion sharing one temperature — is the part worth keeping.
 
 ## Rules

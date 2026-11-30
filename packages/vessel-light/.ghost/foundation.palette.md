@@ -17,7 +17,7 @@ brand. An invented hue is not a bolder Vessel; it is a different brand.
 Loudness comes from commitment to few colors at scale, not variety.
 
 To adapt: edit the `--expression-*` values (and the gray ramp, if the spine
-changes) in `materials/tokens.css` and restate this node's current answer.
+changes) in `materials/values.css` and restate this node's current answer.
 The ladder — a quiet spine, a closed hue set, context-gated volume — is the
 part worth keeping.
 

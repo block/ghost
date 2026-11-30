@@ -19,7 +19,7 @@ ladder (see foundation.palette). Commit to few colors at scale; variety is
 where expression collapses into decoration.
 
 Start from `materials/examples/composition.editorial.html`. The display and
-dark-surface tokens it uses live in `materials/tokens.css`.
+dark-surface tokens it uses live in `materials/values.css`.
 
 A hero built at product scale reads as timid. Timidity is drift here, exactly
 as spectacle is drift in product UI.

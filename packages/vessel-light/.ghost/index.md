@@ -4,7 +4,7 @@ for: Any task using the complete Vessel design language.
 
 vessel-light is Vessel's design language for agents writing raw HTML and CSS.
 
-Use only the tokens in `materials/tokens.css` and the foundations' closed
+Use only the tokens in `materials/values.css` and the foundations' closed
 sets. Use examples only when the task matches.
 
 Foundations carry Vessel's load-bearing decisions. Their role logic survives

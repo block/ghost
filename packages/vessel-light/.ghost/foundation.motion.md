@@ -8,7 +8,7 @@ Motion is evidence of a state change. It confirms hover, press, reveal,
 collapse, entrance, exit, and spatial movement. It does not entertain.
 
 The entire vocabulary is three duration roles and one ease, defined in
-`materials/tokens.css`. The ease's
+`materials/values.css`. The ease's
 character is a brand answer — see the temperature signature.
 
 Prefer opacity and small transform changes. If removing an animation does not

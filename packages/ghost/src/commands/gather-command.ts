@@ -43,7 +43,8 @@ export function registerGatherCommand(cli: CAC): void {
         }
         const menu = gatherGhostPackage(snapshot, { ask });
         const runId = resolveRunId(opts.run);
-        const packet = await readPacketStamp(paths.packageDir);
+        const { packet, warning } = await readPacketStamp(paths.packageDir);
+        if (warning) console.error(`warning: ${warning}`);
         await appendGhostEvent(paths.packageDir, {
           event: "gather",
           ...(runId ? { run: runId } : {}),

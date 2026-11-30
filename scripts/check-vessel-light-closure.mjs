@@ -2,10 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Closure contract for the vessel-light ghost materials:
-// 1. Every token declared in tokens.css is consumed somewhere (or allowlisted).
+// 1. Every token declared in values.css is consumed somewhere (or allowlisted).
 // 2. Every class defined in primitives.css renders in at least one example.
 // 3. Example <style> blocks bind tokens, never raw colors, shadows, or timing.
-// 4. email.html's hex-transcription map stays in sync with tokens.css.
+// 4. email.html's hex-transcription map stays in sync with values.css.
 
 const MATERIALS_DIR = "packages/vessel-light/.ghost/materials";
 const EXAMPLE_DIR = join(MATERIALS_DIR, "examples");
@@ -24,7 +24,7 @@ const TOKEN_ALLOWLIST = new Set([
   "--numeric-tabular",
 ]);
 
-const tokensCss = readFileSync(join(MATERIALS_DIR, "tokens.css"), "utf8");
+const tokensCss = readFileSync(join(MATERIALS_DIR, "values.css"), "utf8");
 const primitivesCss = readFileSync(
   join(MATERIALS_DIR, "primitives.css"),
   "utf8",
@@ -55,14 +55,14 @@ for (const source of [
 for (const token of declared) {
   if (!consumed.has(token) && !TOKEN_ALLOWLIST.has(token)) {
     failures.push(
-      `orphaned token: ${token} is declared in tokens.css but consumed nowhere`,
+      `orphaned token: ${token} is declared in values.css but consumed nowhere`,
     );
   }
 }
 for (const token of consumed) {
   if (!declared.has(token)) {
     failures.push(
-      `undeclared token: var(${token}) is consumed but not declared in tokens.css`,
+      `undeclared token: var(${token}) is consumed but not declared in values.css`,
     );
   }
 }
@@ -120,7 +120,7 @@ for (const { name, content } of exampleFiles) {
 }
 
 // 4. email.html transcription map: every "<value> = --token" comment pair must
-// still match the token's declared value in tokens.css.
+// still match the token's declared value in values.css.
 const email = exampleFiles.find((f) => f.name === "email.html");
 if (email) {
   for (const match of email.content.matchAll(
@@ -136,7 +136,7 @@ if (email) {
       );
     } else if (declaration[1].trim().toLowerCase() !== value.toLowerCase()) {
       failures.push(
-        `email transcription: email.html maps ${value} to ${token}, but tokens.css declares ${declaration[1].trim()}`,
+        `email transcription: email.html maps ${value} to ${token}, but values.css declares ${declaration[1].trim()}`,
       );
     }
   }

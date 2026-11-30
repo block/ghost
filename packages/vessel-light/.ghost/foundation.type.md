@@ -21,14 +21,14 @@ Product UI lives in headline, title, body, label, and mono. A modal title is
 not a poster. When in doubt, make type quieter and layout clearer.
 
 To adapt: swap the font files in `materials/fonts/`, edit `--font-sans`, `--font-mono`, and the
-heading tokens in `materials/tokens.css`, and restate this node's current
+heading tokens in `materials/values.css`, and restate this node's current
 answer. The one-voice rule and the editorial/product vocabulary split are the
 parts worth keeping.
 
 ## Rules
 
 - The typeface is HK Grotesk. vessel-light ships it as its embedded voice —
-  here, `tokens.css` is canonical.
+  here, `values.css` is canonical.
 - The heading scale is editorial: display, section, and sub each carry their
   own rhythm (`--heading-display-*`, `--heading-section-*`,
   `--heading-sub-*`).

@@ -12,11 +12,11 @@ export function registerNewCommand(cli: CAC): void {
     )
     .option(
       "--template <src>",
-      "Template source: a local directory or a git URL with optional #ref",
+      "Template source: a local directory or a git URL with optional #ref, #ref:path, or #:path",
     )
     .option(
       "--packet <src>",
-      "Packet source: a local directory or a git URL with optional #ref (default: the template's .ghost/, else ./.ghost)",
+      "Packet source, in the same forms (default: the template's .ghost/, else ./.ghost)",
     )
     .option("--format <fmt>", "Output format: cli or json", { default: "cli" })
     .action(async (dir: string, opts) => {

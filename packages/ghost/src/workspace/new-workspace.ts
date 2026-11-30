@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFile,
   mkdir,
@@ -7,12 +5,10 @@ import {
   readdir,
   readFile,
   rm,
-  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
+import { dirname, join, resolve, sep } from "node:path";
 import { UsageError } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
 import {
@@ -25,25 +21,32 @@ import {
   loadGhostPackage,
   resolveGhostPackage,
 } from "../scan/ghost-package.js";
+import { GHOST_WORKSPACE_RECORD, type GhostWorkspaceRecord } from "./record.js";
 import {
-  GHOST_WORKSPACE_RECORD,
-  type GhostSourceRecord,
-  type GhostWorkspaceRecord,
-} from "./record.js";
+  type FetchedSource,
+  fetchSource,
+  git,
+  isDirectory,
+  isFile,
+  joinPath,
+  readSourceFiles,
+} from "./sources.js";
 
-const execFileAsync = promisify(execFile);
-
-/** Directories never copied from a source and never part of its digest. */
-const SKIPPED_DIRS = new Set([".git", "node_modules"]);
+/** The ignore line `ghost new` keeps in the workspace's `.gitignore`. */
+const EVENTS_IGNORE = `${GHOST_PACKAGE_DIR}/${GHOST_EVENTS_FILENAME}`;
 
 export interface NewGhostWorkspaceOptions {
   /** Directory to create. Must be missing or empty. */
   dir: string;
-  /** Template source: a local directory or a git URL with optional `#ref`. */
+  /**
+   * Template source: a local directory, or a git URL with an optional
+   * `#ref`, `#ref:path`, or `#:path`.
+   */
   template: string;
   /**
-   * Packet source. Defaults to the template's own `.ghost/` when the
-   * template is a kit, otherwise to the package resolved from `cwd`.
+   * Packet source, in the same forms. Defaults to the template's own
+   * `.ghost/` when the template is a kit, otherwise to the package resolved
+   * from `cwd`.
    */
   packet?: string;
   cwd?: string;
@@ -56,13 +59,6 @@ export interface NewGhostWorkspaceResult {
   files: string[];
 }
 
-interface FetchedSource {
-  root: string;
-  source: string;
-  /** Set when the source is pinned by a git commit. */
-  commit?: string;
-}
-
 /**
  * Create a prepared workspace: the template's files, the packet under
  * `.ghost/`, `ghost.json`, an `AGENTS.md` block naming the package, and a
@@ -71,6 +67,10 @@ interface FetchedSource {
  * A template that holds a package in `.ghost/` is a kit. Its own packet is
  * used unless `packet` is given, in which case the given packet replaces it.
  * Either way the workspace holds exactly one packet.
+ *
+ * Inside a git work tree a source copies what git would keep: tracked files
+ * and untracked files that are not ignored. It is pinned by commit when
+ * those files match `HEAD`, otherwise by a digest of the files copied.
  */
 export async function newGhostWorkspace(
   options: NewGhostWorkspaceOptions,
@@ -85,6 +85,7 @@ export async function newGhostWorkspace(
       options.template,
       join(stage, "template"),
       cwd,
+      target,
     );
     const kitPacket = join(template.root, GHOST_PACKAGE_DIR);
     const isKit = await isFile(join(kitPacket, GHOST_MANIFEST_FILENAME));
@@ -101,41 +102,66 @@ export async function newGhostWorkspace(
           `No packet at ${packetSpec}. Pass --packet <src>, use a template that holds .ghost/, or run ghost new where .ghost/ exists.`,
         );
       }
-      packetSource = await fetchSource(packetSpec, join(stage, "packet"), cwd);
+      packetSource = await fetchSource(
+        packetSpec,
+        join(stage, "packet"),
+        cwd,
+        target,
+      );
       packetRoot = await locatePackage(packetSource.root, packetSpec);
+    }
+    for (const source of [template, packetSource]) {
+      if (source.local && isWithin(target, source.local)) {
+        throw new UsageError(
+          `${target} is inside the source ${source.local}. Create the workspace outside its template and packet.`,
+        );
+      }
     }
     const id = await readPacketId(packetRoot);
 
-    wrote = true;
-    await mkdir(target, { recursive: true });
-    const files = await copyTree(template.root, target, [
-      GHOST_PACKAGE_DIR,
-      GHOST_WORKSPACE_RECORD,
-    ]);
-    const packetFiles = await copyTree(
+    const templateFiles = await readSourceFiles(
+      template.root,
+      options.template,
+      [GHOST_PACKAGE_DIR, GHOST_WORKSPACE_RECORD],
+    );
+    const packetFiles = await readSourceFiles(
       packetRoot,
-      join(target, GHOST_PACKAGE_DIR),
+      options.packet ?? options.template,
       [GHOST_EVENTS_FILENAME],
     );
-    files.push(...packetFiles.map((f) => `${GHOST_PACKAGE_DIR}/${f}`));
-
     const record: GhostWorkspaceRecord = {
-      template: await pin(template, template.root, [
-        GHOST_PACKAGE_DIR,
-        GHOST_WORKSPACE_RECORD,
-      ]),
+      template: { ...template.location, ...templateFiles.version },
       packet: {
         id,
-        ...(await pin(packetSource, packetRoot, [GHOST_EVENTS_FILENAME])),
+        ...packetSource.location,
+        ...(packetRoot === packetSource.root
+          ? {}
+          : { path: joinPath(packetSource.location.path, GHOST_PACKAGE_DIR) }),
+        ...packetFiles.version,
       },
     };
+
+    wrote = true;
+    await mkdir(target, { recursive: true });
+    await copyFiles(template.root, target, templateFiles.files);
+    await copyFiles(
+      packetRoot,
+      join(target, GHOST_PACKAGE_DIR),
+      packetFiles.files,
+    );
+    const files = [
+      ...templateFiles.files,
+      ...packetFiles.files.map((f) => `${GHOST_PACKAGE_DIR}/${f}`),
+    ];
     await writeFile(
       join(target, GHOST_WORKSPACE_RECORD),
       `${JSON.stringify(record, null, 2)}\n`,
     );
     await writeAgentsBlock(join(target, "AGENTS.md"), id);
-    files.push(GHOST_WORKSPACE_RECORD);
-    if (!files.includes("AGENTS.md")) files.push("AGENTS.md");
+    await ignoreEvents(join(target, ".gitignore"));
+    for (const file of [GHOST_WORKSPACE_RECORD, "AGENTS.md", ".gitignore"]) {
+      if (!files.includes(file)) files.push(file);
+    }
 
     await commitBaseline(target);
     return { dir: target, record, files: files.sort() };
@@ -151,29 +177,17 @@ export async function newGhostWorkspace(
   }
 }
 
-/**
- * Pin a source by its git commit, or, with no clean commit, by a digest of
- * the files copied from it.
- */
-async function pin(
-  source: FetchedSource,
-  copiedRoot: string,
-  skipTopLevel: string[],
-): Promise<GhostSourceRecord> {
-  return source.commit
-    ? { source: source.source, commit: source.commit }
-    : {
-        source: source.source,
-        digest: await digestTree(copiedRoot, skipTopLevel),
-      };
-}
-
 async function assertEmptyTarget(target: string): Promise<boolean> {
   let entries: string[];
   try {
     entries = await readdir(target);
   } catch (err) {
     if (isMissingPathError(err)) return true;
+    if ((err as NodeJS.ErrnoException).code === "ENOTDIR") {
+      throw new UsageError(
+        `${target} is a file. ghost new only creates a workspace in a missing or empty directory.`,
+      );
+    }
     throw err;
   }
   if (entries.length > 0) {
@@ -190,63 +204,8 @@ async function emptyDir(dir: string): Promise<void> {
   }
 }
 
-function isGitSource(spec: string): boolean {
-  return (
-    /^[a-z][a-z0-9+.-]*:\/\//i.test(spec) ||
-    /^[\w.-]+@[\w.-]+:/.test(spec) ||
-    spec.split("#")[0]?.endsWith(".git") === true
-  );
-}
-
-async function fetchSource(
-  spec: string,
-  stageDir: string,
-  cwd: string,
-): Promise<FetchedSource> {
-  if (isGitSource(spec)) {
-    const [url, ref] = splitRef(spec);
-    const args = ["clone", "--quiet", "--depth", "1"];
-    if (ref) args.push("--branch", ref);
-    args.push("--", url, stageDir);
-    try {
-      await git(args, cwd);
-    } catch (err) {
-      throw new UsageError(`Cannot clone ${spec}: ${gitMessage(err)}`);
-    }
-    const commit = (await git(["rev-parse", "HEAD"], stageDir)).trim();
-    return { root: stageDir, source: spec, commit };
-  }
-  const root = resolve(cwd, spec);
-  if (!(await isDirectory(root))) {
-    throw new UsageError(`${spec} is not a directory or a git URL.`);
-  }
-  const commit = await cleanCommit(root);
-  return { root, source: root, ...(commit ? { commit } : {}) };
-}
-
-function splitRef(spec: string): [string, string | undefined] {
-  const hash = spec.lastIndexOf("#");
-  if (hash === -1) return [spec, undefined];
-  return [spec.slice(0, hash), spec.slice(hash + 1) || undefined];
-}
-
-/**
- * The commit of a directory whose files are tracked in a git work tree with
- * no local changes. An untracked or ignored directory has no commit.
- */
-async function cleanCommit(dir: string): Promise<string | undefined> {
-  try {
-    const tracked = await git(["ls-files", "--", "."], dir);
-    if (tracked.trim().length === 0) return undefined;
-    const status = await git(
-      ["status", "--porcelain", "--untracked-files=all", "--", "."],
-      dir,
-    );
-    if (status.trim().length > 0) return undefined;
-    return (await git(["rev-parse", "HEAD"], dir)).trim();
-  } catch {
-    return undefined;
-  }
+function isWithin(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(`${dir}${sep}`);
 }
 
 /** A packet source is a package directory, or a directory holding one in `.ghost/`. */
@@ -277,81 +236,68 @@ async function readPacketId(root: string): Promise<string> {
   return (await loadGhostPackage(resolveGhostPackage(root))).manifest.id;
 }
 
-async function listFiles(
-  root: string,
-  skipTopLevel: string[],
-): Promise<string[]> {
-  const out: string[] = [];
-  const walk = async (dir: string): Promise<void> => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      const rel = relative(root, path).split("\\").join("/");
-      if (dir === root && skipTopLevel.includes(entry.name)) continue;
-      if (entry.isDirectory()) {
-        if (!SKIPPED_DIRS.has(entry.name)) await walk(path);
-      } else if (entry.isFile()) {
-        out.push(rel);
-      }
-    }
-  };
-  await walk(root);
-  return out.sort();
-}
-
-async function copyTree(
+async function copyFiles(
   from: string,
   to: string,
-  skipTopLevel: string[],
-): Promise<string[]> {
-  const files = await listFiles(from, skipTopLevel);
+  files: string[],
+): Promise<void> {
   for (const rel of files) {
     const dest = join(to, rel);
     await mkdir(dirname(dest), { recursive: true });
     await copyFile(join(from, rel), dest);
   }
-  return files;
 }
 
-async function digestTree(
-  root: string,
-  skipTopLevel: string[],
-): Promise<string> {
-  const hash = createHash("sha256");
-  for (const rel of await listFiles(root, skipTopLevel)) {
-    hash.update(rel).update("\0");
-    hash.update(await readFile(join(root, rel))).update("\0");
-  }
-  return `sha256:${hash.digest("hex")}`;
-}
+const AGENTS_OPEN = "<!-- ghost -->";
+const AGENTS_CLOSE = "<!-- /ghost -->";
 
 function agentsBlock(id: string): string {
-  return `## Brand
+  return `${AGENTS_OPEN}
+## Brand
 
 This workspace uses the ghost package \`${id}\`, in \`.ghost/\`. Before you
 make anything, run \`ghost gather "<task>"\`, pull every node whose situation
 applies with \`ghost pull <id>...\`, then build on the starter files. Do not
 edit \`.ghost/\` during the task.
+${AGENTS_CLOSE}
 `;
 }
 
-/** The block as `agentsBlock` writes it, for any package id. */
-const AGENTS_BLOCK =
-  /\n*## Brand\n\nThis workspace uses the ghost package `[^`]*`[\s\S]*?during the task\.\n/g;
+/** A block between the markers, with any blank lines before it. */
+const AGENTS_BLOCK = /(?:\r?\n)*<!-- ghost -->[\s\S]*?<!-- \/ghost -->\r?\n?/g;
 
 /**
  * Append the block naming the package to `AGENTS.md`, replacing a block a
  * previous `ghost new` wrote (a kit committed from a workspace has one).
  */
 async function writeAgentsBlock(path: string, id: string): Promise<void> {
-  let existing = "";
-  try {
-    existing = await readFile(path, "utf8");
-  } catch (err) {
-    if (!isMissingPathError(err)) throw err;
-  }
+  const existing = (await readOptional(path)) ?? "";
   const kept = existing.replace(AGENTS_BLOCK, "").trimEnd();
   const lead = kept.length > 0 ? `${kept}\n\n` : "";
   await writeFile(path, `${lead}${agentsBlock(id)}`);
+}
+
+/** Keep the event tape out of the workspace's commits. */
+async function ignoreEvents(path: string): Promise<void> {
+  const existing = (await readOptional(path)) ?? "";
+  const lines = existing.split(/\r?\n/).map((line) => line.trim());
+  if (lines.includes(EVENTS_IGNORE) || lines.includes(`/${EVENTS_IGNORE}`)) {
+    return;
+  }
+  const lead =
+    existing.length === 0 || existing.endsWith("\n")
+      ? existing
+      : `${existing}\n`;
+  await writeFile(path, `${lead}${EVENTS_IGNORE}\n`);
+}
+
+async function readOptional(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (err) {
+    if (isMissingPathError(err)) return undefined;
+    throw err;
+  }
 }
 
 async function commitBaseline(dir: string): Promise<void> {
@@ -371,34 +317,5 @@ async function commitBaseline(dir: string): Promise<void> {
       "ghost new: baseline",
     ],
     dir,
-  );
-}
-
-/** Run git with hooks off: ghost new runs no code from sources or config. */
-async function git(args: string[], cwd: string): Promise<string> {
-  const { stdout } = await execFileAsync(
-    "git",
-    ["-c", "core.hooksPath=/dev/null", ...args],
-    { cwd },
-  );
-  return stdout;
-}
-
-function gitMessage(err: unknown): string {
-  const stderr = (err as { stderr?: string }).stderr?.trim();
-  return stderr || (err instanceof Error ? err.message : String(err));
-}
-
-async function isDirectory(path: string): Promise<boolean> {
-  return stat(path).then(
-    (s) => s.isDirectory(),
-    () => false,
-  );
-}
-
-async function isFile(path: string): Promise<boolean> {
-  return stat(path).then(
-    (s) => s.isFile(),
-    () => false,
   );
 }

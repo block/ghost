@@ -16,7 +16,7 @@ Use the radius system as restraint, not as decoration. The `.button` and
 `.surface` classes in `materials/primitives.css` already apply both roles.
 
 To adapt: edit the `--radius-control` and `--radius-surface` values in
-`materials/tokens.css` and restate this node's current answer. The
+`materials/values.css` and restate this node's current answer. The
 role split — one radius for what you click, one for what contains — is the
 part worth keeping.
 

@@ -310,7 +310,7 @@ describe("ghost CLI", () => {
     expect(written).toContain("foundation.tells.md");
     expect(written).toContain("context.email.md");
     expect(written).toContain("foundation.shape.md");
-    expect(written).toContain("materials/tokens.css");
+    expect(written).toContain("materials/values.css");
     expect(written).toContain("materials/fonts/HKGrotesk-Regular.woff2");
     expect(written).toContain("materials/examples/composition.form.html");
     expect(written).toContain("checks/median-tells.md");

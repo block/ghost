@@ -27,7 +27,7 @@ ghost review
 
 ## Structure
 
-The corpus is factored by rate of change under adaptation: `foundation.*` nodes carry Vessel's load-bearing decisions — value-free decision logic that survives any adaptation, plus the identity dials (shape, palette, type, temperature), each stating Vessel's current answer; `context.*` nodes are named situations that re-tune the contract; `standard.model-defaults` is the model's measured shared defaults (prune lines your brand legitimately violates) and `foundation.tells` guards near-misses of Vessel's own signature. Every literal value lives in `materials/tokens.css`.
+The corpus is factored by rate of change under adaptation: `foundation.*` nodes carry Vessel's load-bearing decisions — value-free decision logic that survives any adaptation, plus the identity dials (shape, palette, type, temperature), each stating Vessel's current answer; `context.*` nodes are named situations that re-tune the contract; `standard.model-defaults` is the model's measured shared defaults (prune lines your brand legitimately violates) and `foundation.tells` guards near-misses of Vessel's own signature. Every literal value lives in `materials/values.css`.
 
 ## Curation
 

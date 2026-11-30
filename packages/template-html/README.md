@@ -1,11 +1,16 @@
 # template-html
 
-A starting workspace for plain HTML pages. `ghost new` copies it into a fresh
-directory and copies a ghost package into `.ghost/` beside it.
+A starting workspace for plain HTML pages. `ghost new` copies `template/`
+into a fresh directory and copies a ghost package into `.ghost/` beside it.
+Everything in `template/` lands in the workspace; this README and the
+package's `package.json` stay here.
 
 ```bash
-ghost new my-page --template packages/template-html
+ghost new my-page --template "https://github.com/block/ghost#main:packages/template-html/template"
 ```
+
+From a clone of this repository, `--template packages/template-html/template`
+does the same.
 
 ## Contract with the package
 
@@ -15,8 +20,8 @@ and references fonts and assets by relative `url()`. `index.html` links it.
 The template names no property; the agent reads the file and uses the names
 it finds there.
 
-A package without the file still copies. The link in `index.html` then
-breaks visibly.
+A package without the file still copies. `npm run lint` then fails on the
+link, before stylelint runs.
 
 ## Files
 
@@ -27,8 +32,10 @@ breaks visibly.
   `AGENTS.md`; the import loads the same instructions.
 - `.stylelintrc.json`: colors, typefaces and font sizes only through
   `var()`. Inline `<style>` blocks are linted too. `.ghost/` is not linted.
-- `lint.mjs`: runs stylelint, and skips with a note when dependencies are
-  not installed. Installing is the launcher's job.
+- `lint.mjs`: checks that every `.ghost/` path a page or stylesheet links
+  exists, then runs stylelint. Stylelint is skipped with a note when
+  dependencies are not installed; installing is the launcher's job.
+- `package.json`: the workspace's lint script and its dependencies.
 
 ## As a kit
 

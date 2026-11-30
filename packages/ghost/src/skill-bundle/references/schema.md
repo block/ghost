@@ -107,22 +107,33 @@ it does not grade them.
 ## Command behavior
 
 - `ghost new <dir> --template <src> [--packet <src>]` prepares a workspace.
-  A source is a local directory or a git URL with optional `#ref`, and a
-  packet source may hold its package at the root or in `.ghost/`. A template
-  that holds a package in `.ghost/` is a kit: a brand's environment and
-  packet kept together. With no `--packet`, a kit's own packet is used;
-  otherwise the packet defaults to the package resolved from the current
-  directory. A given `--packet` replaces a kit's packet, so a workspace
-  always holds one. It refuses a non-empty `<dir>` and validates the packet
-  before writing anything. It copies the template (without `.git`,
-  `node_modules`, `.ghost/` or `ghost.json`), copies the packet into
-  `.ghost/` (without `.events`), writes `ghost.json` (`template` and
-  `packet`, each with `source` and a `commit`, or a `sha256:` `digest` when
-  the source is not a clean git tree; the packet also records its `id`),
-  ends `AGENTS.md` with one block naming the package (replacing a block an
-  earlier `ghost new` wrote), and commits the result as a baseline so
-  `ghost review` sees only the agent's work. It runs no template scripts or
-  git hooks and installs nothing.
+  A source is a local directory or a git URL with an optional `#ref`,
+  `#ref:path`, or `#:path`; the ref is a branch, a tag, or a commit id, and
+  the path is a directory in the repository. A packet source may hold its
+  package at the root or in `.ghost/`. A template that holds a package in
+  `.ghost/` is a kit: a brand's environment and packet kept together. With
+  no `--packet`, a kit's own packet is used; otherwise the packet defaults
+  to the package resolved from the current directory. A given `--packet`
+  replaces a kit's packet, so a workspace always holds one.
+  It refuses a non-empty `<dir>`, a `<dir>` inside a local source, and a
+  source holding a symlink, and validates the packet before writing
+  anything. A template copies its whole directory except `.ghost/` and
+  `ghost.json`, so a template keeps its own documentation outside that
+  directory. From a git work tree a source copies what git keeps: tracked
+  files and untracked files that are not ignored. Outside git it copies
+  every file except `.git/`, `node_modules/` and `.DS_Store`. The packet goes
+  into `.ghost/` without `.events`.
+  `ghost.json` records `template` and `packet`, each with `source` (a git
+  URL without credentials, or a local directory relative to the workspace),
+  optional `ref` and `path`, and a `commit` when the copied files match
+  that commit, otherwise a `sha256:` `digest` of them. The packet also
+  records its `id`, and a kit's packet records the template's source with
+  `path` ending in `.ghost`. `AGENTS.md` ends with one block between
+  `<!-- ghost -->` and `<!-- /ghost -->`, replacing a block an earlier
+  `ghost new` wrote; `.gitignore` lists `.ghost/.events`. The result is
+  committed as a baseline so `ghost review` sees only the agent's work. It
+  runs no template scripts, git hooks or git fsmonitor, and installs
+  nothing.
 - `ghost gather <ask>` emits the complete menu: one entry per node with its id,
   kind, and `for`, grouped by filename prefix, never filtered or ranked, plus
   one instruction line telling the agent to pull every node whose situation

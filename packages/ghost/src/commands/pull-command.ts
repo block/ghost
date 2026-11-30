@@ -58,7 +58,8 @@ export function registerPullCommand(cli: CAC): void {
 
         if (opts.events !== false) {
           const runId = resolveRunId(opts.run);
-          const packet = await readPacketStamp(paths.packageDir);
+          const { packet, warning } = await readPacketStamp(paths.packageDir);
+          if (warning) console.error(`warning: ${warning}`);
           await appendGhostEvent(paths.packageDir, {
             event: "pull",
             ...(runId ? { run: runId } : {}),

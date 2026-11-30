@@ -12,7 +12,7 @@ stylesheets, flex layout, and webfonts are unreliable materials here.
 
 Email inverts the material contract deliberately. Transcribe token values by
 hand instead of referencing tokens — every hex below is a transcription of
-`materials/tokens.css`, which stays the single source; if a token changes,
+`materials/values.css`, which stays the single source; if a token changes,
 re-transcribe. Hardcoding hex here is fidelity, not drift. The check
 exemption is the condition itself.
 
@@ -45,7 +45,7 @@ palette.
 
 - Never reference tokens directly in email — custom properties are
   unreliable materials here; instead transcribe token values by hand from
-  `materials/tokens.css`, and re-transcribe if a token changes.
+  `materials/values.css`, and re-transcribe if a token changes.
 - Never add further color to compensate for email constraints — constraint
   is not permission to perform; instead hold to the one expressive moment in
   one hue.
