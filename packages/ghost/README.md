@@ -224,7 +224,6 @@ for creating and updating guidance.
 | [`packages/steering-control`](https://github.com/block/ghost/tree/main/packages/steering-control) | Compares work made with and without a ghost package. |
 | [`packages/template-html`](https://github.com/block/ghost/tree/main/packages/template-html) | A starting workspace for plain HTML pages, used with `ghost new`. |
 | [`packages/vessel-light`](https://github.com/block/ghost/tree/main/packages/vessel-light) | An example design language packaged for raw HTML and CSS work. |
-| [`packages/vessel-react`](https://github.com/block/ghost/tree/main/packages/vessel-react) | The reference component system used to exercise ghost workflows. |
 | [`apps/docs`](https://github.com/block/ghost/tree/main/apps/docs) | The project site and development log. |
 
 ## Contributing
