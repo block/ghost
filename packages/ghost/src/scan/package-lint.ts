@@ -91,6 +91,13 @@ export async function lintGhostPackage(
         })),
       );
       await lintGlossary(paths.glossary, issues);
+      if (universalPaths) {
+        await lintGlossary(
+          universalPaths.glossary,
+          issues,
+          universalPaths.glossary,
+        );
+      }
       if (!cascade) {
         lintCover(manifest.cover, catalog, issues);
         await lintKindPrefixes(paths, catalog, issues);
@@ -144,6 +151,7 @@ export async function lintGhostPackage(
 async function lintGlossary(
   glossaryPath: string,
   issues: LintIssue[],
+  issuePath = GHOST_GLOSSARY_FILENAME,
 ): Promise<void> {
   let raw: string;
   try {
@@ -153,14 +161,20 @@ async function lintGlossary(
     throw err;
   }
 
-  const result = parseGlossary(raw);
-  if (result.glossary !== null) return;
+  let errors: string[];
+  try {
+    errors = parseGlossary(raw).errors;
+  } catch (err) {
+    // Preserve the primary glossary's existing invalid-YAML diagnostic.
+    if (issuePath === GHOST_GLOSSARY_FILENAME) throw err;
+    errors = [err instanceof Error ? err.message : String(err)];
+  }
   issues.push(
-    ...result.errors.map((message) => ({
+    ...errors.map((message) => ({
       severity: "error" as const,
       rule: "glossary-invalid",
       message,
-      path: GHOST_GLOSSARY_FILENAME,
+      path: issuePath,
     })),
   );
 }

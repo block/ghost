@@ -82,7 +82,12 @@ export function registerGatherCommand(cli: CAC): void {
           const continuation = args
             ? `\nKeep the same package options for pull, validate, and review:\n\n    ${args}\n`
             : "";
-          process.stdout.write(formatMenuMarkdown(menu) + continuation);
+          process.stdout.write(
+            formatMenuMarkdown(
+              menu,
+              !!snapshot.universalGlossary?.kinds.length,
+            ) + continuation,
+          );
         }
         await exitCli(0);
       } catch (err) {
@@ -126,7 +131,10 @@ function formatGatherJson(
   };
 }
 
-function formatMenuMarkdown(menu: GhostGatherResult): string {
+function formatMenuMarkdown(
+  menu: GhostGatherResult,
+  includeUnusedKinds: boolean,
+): string {
   if (!menu.ask) {
     throw new UsageError("Markdown gather output requires a task.");
   }
@@ -164,7 +172,7 @@ function formatMenuMarkdown(menu: GhostGatherResult): string {
     );
   }
   const kinds = menu.kinds ?? [];
-  const groups = groupMenuByKind(menu.nodes, kinds);
+  const groups = groupMenuByKind(menu.nodes, kinds, includeUnusedKinds);
   for (const group of groups) {
     lines.push(group.kind ? `### ${group.kind}` : "### Other guidance", "");
     const purpose = kinds.find((kind) => kind.name === group.kind)?.purpose;
@@ -189,6 +197,7 @@ interface MenuGroup {
 function groupMenuByKind(
   menu: readonly CatalogMenuEntry[],
   kinds: NonNullable<GhostGatherResult["kinds"]>,
+  includeUnusedKinds: boolean,
 ): MenuGroup[] {
   const declaredOrder = kinds.map((kind) => kind.name);
   const declaredSet = new Set(declaredOrder);
@@ -213,7 +222,12 @@ function groupMenuByKind(
     .sort((a, b) => a.localeCompare(b));
 
   const orderedKeys: (string | undefined)[] = [
-    ...declaredOrder.filter((kind) => groups.has(kind)),
+    ...kinds
+      .filter(
+        ({ name, purpose }) =>
+          groups.has(name) || (includeUnusedKinds && purpose),
+      )
+      .map(({ name }) => name),
     ...undeclaredKinds,
     ...(groups.has(undefined) ? [undefined] : []),
   ];

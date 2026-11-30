@@ -128,10 +128,28 @@ export function menuCoverage(
 }
 
 function menuKinds(snapshot: GhostEmbedSnapshot): GhostMenuKind[] {
-  return (snapshot.glossary?.kinds ?? []).map((kind) => ({
+  const localKinds = (snapshot.glossary?.kinds ?? []).map((kind) => ({
     name: kind.name,
     // Later paragraphs may carry selection rules. Preserve the parsed purpose,
     // including Markdown structure, rather than silently shortening its meaning.
     purpose: kind.purpose.trim(),
   }));
+  const universalKinds = snapshot.universalGlossary?.kinds;
+  if (!universalKinds?.length) return localKinds;
+
+  const kinds = new Map<string, GhostMenuKind>();
+  for (const { name, purpose } of universalKinds) {
+    kinds.set(name, { name, purpose: purpose.trim() });
+  }
+  for (const { name, purpose } of localKinds) {
+    const universalPurpose = kinds.get(name)?.purpose;
+    kinds.set(name, {
+      name,
+      purpose:
+        universalPurpose && purpose
+          ? `**Universal guidance**\n\n${universalPurpose}\n\n**Brand guidance**\n\n${purpose}`
+          : purpose || universalPurpose || "",
+    });
+  }
+  return [...kinds.values()];
 }

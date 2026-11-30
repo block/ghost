@@ -519,6 +519,69 @@ it("preserves fenced examples and reads real Skeleton and glossary sections", as
   );
 });
 
+it("gathers both paired glossaries and keeps both descriptions for a shared kind name", async () => {
+  await put(
+    "shared/glossary.md",
+    "---\nkinds: [{name: prefix}, {name: universal-only}]\n---\n## prefix\nSelect shared examples for common tasks.\n\n## universal-only\nShared selection instructions without a listed node.\n",
+  );
+  await put(
+    "brand/glossary.md",
+    "---\nkinds: [{name: prefix}, {name: universal}]\n---\n## prefix\nSelect brand examples for local tasks.\n\n## universal\nSelect the brand-specific treatment.\n",
+  );
+  await put("brand/prefix.local.md", node([]));
+  const args = ["gather", "Build a page", ...brandArgs, "--no-events"];
+  const json = await runCli([...args, "--format", "json"], root);
+  expect(json.code, json.stderr).toBe(0);
+  const menu = JSON.parse(json.stdout);
+  expect(menu.kinds).toEqual([
+    {
+      name: "prefix",
+      purpose:
+        "**Universal guidance**\n\nSelect shared examples for common tasks.\n\n**Brand guidance**\n\nSelect brand examples for local tasks.",
+    },
+    {
+      name: "universal-only",
+      purpose: "Shared selection instructions without a listed node.",
+    },
+    {
+      name: "universal",
+      purpose: "Select the brand-specific treatment.",
+    },
+  ]);
+
+  const markdown = await runCli(args, root);
+  expect(markdown.code, markdown.stderr).toBe(0);
+  expect(markdown.stdout.match(/^### prefix$/gm)).toHaveLength(1);
+  for (const { purpose } of menu.kinds) {
+    expect(markdown.stdout).toContain(purpose);
+  }
+
+  const validate = await runCli(["validate", ...brandArgs], root);
+  expect(validate.code, validate.stdout).toBe(0);
+});
+
+it.each([
+  "---\nkinds: bogus\n---\n",
+  "---\nkinds: [\n---\n",
+])("rejects an invalid universal glossary in paired gather and validate", async (glossary) => {
+  await put("shared/glossary.md", glossary);
+  const args = [...brandArgs, "--format", "json"];
+  const validate = await runCli(["validate", ...args], root);
+  expect(validate.code).toBe(1);
+  expect(JSON.parse(validate.stdout).issues).toEqual([
+    expect.objectContaining({
+      rule: "glossary-invalid",
+      path: join(root, "shared/glossary.md"),
+    }),
+  ]);
+
+  const gather = await runCli(["gather", ...args, "--no-events"], root);
+  expect(gather.code).toBe(2);
+  expect(gather.stderr).toContain(
+    `Cannot load glossary "${join(root, "shared/glossary.md")}"`,
+  );
+});
+
 it("reports several graph errors in one validation and identifies malformed dependencies", async () => {
   await put("shared/parts/zebra.md", "---\nfor: A.\nfor: B.\n---\nBody.\n");
   await put("brand/broken.md", node(["missing", "cycle"]));

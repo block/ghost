@@ -47,6 +47,7 @@ export interface GhostEmbedSnapshot {
   cover: GhostCoverState;
   cascade?: Readonly<GhostCascade>;
   glossary?: Readonly<GhostGlossarySnapshot>;
+  universalGlossary?: Readonly<GhostGlossarySnapshot>;
   checks: ReadOnlySnapshotMap<string, Readonly<LoadedCheck>>;
   invalid: readonly Readonly<{ file: string; message: string }>[];
   invalidChecks: readonly Readonly<{ file: string; message: string }>[];

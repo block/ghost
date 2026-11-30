@@ -16,6 +16,9 @@ export async function loadGhostSnapshot(
   const nodes = snapshotMap(cloneNodeMap(loaded.catalog.nodes));
   const cover = resolveCoverState(loaded.manifest.cover, nodes);
   const glossary = await loadSnapshotGlossary(paths.glossary);
+  const universalGlossary = universalPaths
+    ? await loadSnapshotGlossary(universalPaths.glossary)
+    : undefined;
 
   return deepFreeze({
     package: {
@@ -30,6 +33,7 @@ export async function loadGhostSnapshot(
     cover,
     ...(loaded.cascade ? { cascade: loaded.cascade } : {}),
     ...(glossary ? { glossary } : {}),
+    ...(universalGlossary ? { universalGlossary } : {}),
     checks: snapshotMap(cloneCheckMap(loaded.checks)),
     invalid: loaded.invalid.map((entry) => ({ ...entry })),
     invalidChecks: loaded.invalidChecks.map((entry) => ({ ...entry })),
