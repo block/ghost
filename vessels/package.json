@@ -1,0 +1,11 @@
+{
+  "name": "@design-intelligence/vessels",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Repository package for the vessels in this directory. Its dev dependencies let the repo's tests run each vessel's lint.",
+  "devDependencies": {
+    "postcss": "^8.5.26",
+    "postcss-html": "^2.0.0",
+    "stylelint": "^17.16.0"
+  }
+}

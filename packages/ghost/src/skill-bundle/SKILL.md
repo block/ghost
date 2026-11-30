@@ -182,7 +182,7 @@ cover's own `## If no guidance applies` section says what to do.
 `review` does no grading. It assembles the review packet: touched files, every
 check with its referenced node prose as baseline, any nodes you name with
 `--node <id>` (repeat the flag for several), and the diff. The host agent
-renders findings. Running linters is the template's job.
+renders findings. Running linters is the vessel's job.
 
 For visual work, do not stop at generation: ground, make, then verify in two
 tracks, repair within budget, and review. See

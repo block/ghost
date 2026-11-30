@@ -69,12 +69,12 @@ before placing it; copy the file, do not redraw it.
 ## Materials
 
 `materials/` holds plain files: values, examples, fonts, images. For web
-templates the conventional values file is `materials/values.css`: CSS custom
+vessels the conventional values file is `materials/values.css`: CSS custom
 properties only, with fonts and assets referenced by relative `url()`. A
-template links it directly at `.ghost/materials/values.css`; that path is the
-whole contract between a packet and a template. It is documented, not
-validated: a packet without the file still copies, and the template's link
-breaks visibly. ghost never generates, maps, or converts brand files.
+vessel links it directly at `.ghost/materials/values.css`; that path is the
+whole contract between a packet and a vessel. ghost does not validate it: a
+packet without the file still copies, and the vessel's own lint fails on the
+link. ghost never generates, maps, or converts brand files.
 
 `ghost validate` checks both directions:
 
@@ -106,33 +106,36 @@ it does not grade them.
 
 ## Command behavior
 
-- `ghost new <dir> --template <src> [--packet <src>]` prepares a workspace.
+- `ghost new <dir> --vessel <src> [--packet <src>]` prepares a workspace. A
+  vessel is the environment the work happens in, such as an HTML page with
+  its lint, and says nothing about the brand.
   A source is a local directory or a git URL with an optional `#ref`,
   `#ref:path`, or `#:path`; the ref is a branch, a tag, or a commit id, and
   the path is a directory in the repository. A packet source may hold its
-  package at the root or in `.ghost/`. A template that holds a package in
-  `.ghost/` is a kit: a brand's environment and packet kept together. With
-  no `--packet`, a kit's own packet is used; otherwise the packet defaults
-  to the package resolved from the current directory. A given `--packet`
-  replaces a kit's packet, so a workspace always holds one.
+  package at the root or in `.ghost/`. A vessel that holds a package in
+  `.ghost/` is inhabited: a brand's environment and packet kept together.
+  With no `--packet`, an inhabited vessel's own packet is used; otherwise the
+  packet defaults to the package resolved from the current directory. A
+  given `--packet` replaces a vessel's packet, so a workspace always holds
+  one.
   It refuses a non-empty `<dir>`, a `<dir>` inside a local source, and a
   source holding a symlink, and validates the packet before writing
-  anything. A template copies its whole directory except `.ghost/` and
-  `ghost.json`, so a template keeps its own documentation outside that
+  anything. A vessel copies its whole directory except `.ghost/` and
+  `ghost.json`, so a vessel keeps its own documentation outside that
   directory. From a git work tree a source copies what git keeps: tracked
   files and untracked files that are not ignored. Outside git it copies
   every file except `.git/`, `node_modules/` and `.DS_Store`. The packet goes
   into `.ghost/` without `.events`.
-  `ghost.json` records `template` and `packet`, each with `source` (a git
+  `ghost.json` records `vessel` and `packet`, each with `source` (a git
   URL without credentials, or a local directory relative to the workspace),
   optional `ref` and `path`, and a `commit` when the copied files match
   that commit, otherwise a `sha256:` `digest` of them. The packet also
-  records its `id`, and a kit's packet records the template's source with
+  records its `id`, and an inhabited vessel's packet records the vessel's source with
   `path` ending in `.ghost`. `AGENTS.md` ends with one block between
   `<!-- ghost -->` and `<!-- /ghost -->`, replacing a block an earlier
   `ghost new` wrote; `.gitignore` lists `.ghost/.events`. The result is
   committed as a baseline so `ghost review` sees only the agent's work. It
-  runs no template scripts, git hooks or git fsmonitor, and installs
+  runs no vessel scripts, git hooks or git fsmonitor, and installs
   nothing.
 - `ghost gather <ask>` emits the complete menu: one entry per node with its id,
   kind, and `for`, grouped by filename prefix, never filtered or ranked, plus
@@ -154,7 +157,7 @@ it does not grade them.
   the cover. The cover is not added automatically. Unknown IDs stop review with
   exit 2; duplicates are ignored in first-request order. The flag accepts node
   IDs rather than paths to node files, globs, or heading references. Running
-  linters is the template's job.
+  linters is the vessel's job.
 - `ghost stats` summarizes local gather and pull events.
 - `ghost skill check` compares an installed `SKILL.md` and `references/` with
   this CLI's bundle. It uses install's `--agent` and `--dest` resolution,

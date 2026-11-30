@@ -8,15 +8,15 @@ export function registerNewCommand(cli: CAC): void {
   cli
     .command(
       "new <dir>",
-      "Create a prepared workspace: copy a template, copy the packet into .ghost/, record both in ghost.json, and commit a baseline.",
+      "Create a prepared workspace: copy a vessel, copy the packet into .ghost/, record both in ghost.json, and commit a baseline.",
     )
     .option(
-      "--template <src>",
-      "Template source: a local directory or a git URL with optional #ref, #ref:path, or #:path",
+      "--vessel <src>",
+      "Vessel source: a local directory or a git URL with optional #ref, #ref:path, or #:path",
     )
     .option(
       "--packet <src>",
-      "Packet source, in the same forms (default: the template's .ghost/, else ./.ghost)",
+      "Packet source, in the same forms (default: the vessel's .ghost/, else ./.ghost)",
     )
     .option("--format <fmt>", "Output format: cli or json", { default: "cli" })
     .action(async (dir: string, opts) => {
@@ -25,14 +25,14 @@ export function registerNewCommand(cli: CAC): void {
           "cli",
           "json",
         ] as const);
-        if (typeof opts.template !== "string" || opts.template.length === 0) {
+        if (typeof opts.vessel !== "string" || opts.vessel.length === 0) {
           throw new UsageError(
-            "ghost new needs --template <src>: a local directory or a git URL.",
+            "ghost new needs --vessel <src>: a local directory or a git URL.",
           );
         }
         const result = await newGhostWorkspace({
           dir,
-          template: opts.template,
+          vessel: opts.vessel,
           ...(typeof opts.packet === "string" ? { packet: opts.packet } : {}),
         });
         if (format === "json") {

@@ -5,7 +5,7 @@ import { readOptionalUtf8 } from "../internal/fs.js";
 export const GHOST_WORKSPACE_RECORD = "ghost.json";
 
 /**
- * Where a template or packet came from and which version was copied.
+ * Where a vessel or packet came from and which version was copied.
  * `source` is a git URL (credentials removed) or a local directory relative
  * to the workspace. `ref` is the ref asked for, `path` the directory inside
  * the source, and `commit` or `digest` the version actually copied.
@@ -17,7 +17,7 @@ export type GhostSourceRecord = {
 } & ({ commit: string } | { digest: string });
 
 export interface GhostWorkspaceRecord {
-  template: GhostSourceRecord;
+  vessel: GhostSourceRecord;
   packet: { id: string } & GhostSourceRecord;
 }
 

@@ -46,14 +46,14 @@ before placing a logo; copy the file, do not redraw it.
   named in prose with when to consult them. Hosts reach them through their own
   connections.
 
-## Values for web templates
+## Values for web vessels
 
 The conventional file is `materials/values.css`: CSS custom properties only,
 grouped by role, with fonts and assets referenced by relative `url()`. Lead with
 a comment such as `/* style only with these custom properties; never hardcode
-colors or timing. */`. A template links the file directly. ghost never
+colors or timing. */`. A vessel links the file directly. ghost never
 generates, maps, or converts brand files, so the file the agent reads is the
-file the template ships.
+file the vessel ships.
 
 Write each file in the syntax the agent will emit. If the agent reads a nested
 JSON value but must write `var(--background)`, it reconstructs the mapping under

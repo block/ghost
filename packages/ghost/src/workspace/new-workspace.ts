@@ -39,14 +39,14 @@ export interface NewGhostWorkspaceOptions {
   /** Directory to create. Must be missing or empty. */
   dir: string;
   /**
-   * Template source: a local directory, or a git URL with an optional
+   * Vessel source: a local directory, or a git URL with an optional
    * `#ref`, `#ref:path`, or `#:path`.
    */
-  template: string;
+  vessel: string;
   /**
-   * Packet source, in the same forms. Defaults to the template's own
-   * `.ghost/` when the template is a kit, otherwise to the package resolved
-   * from `cwd`.
+   * Packet source, in the same forms. Defaults to the vessel's own `.ghost/`
+   * when the vessel is inhabited, otherwise to the package resolved from
+   * `cwd`.
    */
   packet?: string;
   cwd?: string;
@@ -60,12 +60,13 @@ export interface NewGhostWorkspaceResult {
 }
 
 /**
- * Create a prepared workspace: the template's files, the packet under
+ * Create a prepared workspace: the vessel's files, the packet under
  * `.ghost/`, `ghost.json`, an `AGENTS.md` block naming the package, and a
  * baseline commit. ghost copies and records; it generates no brand file.
  *
- * A template that holds a package in `.ghost/` is a kit. Its own packet is
- * used unless `packet` is given, in which case the given packet replaces it.
+ * A vessel that holds a package in `.ghost/` is inhabited. Its own packet
+ * is used unless `packet` is given, in which case the given packet replaces
+ * it.
  * Either way the workspace holds exactly one packet.
  *
  * Inside a git work tree a source copies what git would keep: tracked files
@@ -81,25 +82,25 @@ export async function newGhostWorkspace(
   const stage = await mkdtemp(join(tmpdir(), "ghost-new-"));
   let wrote = false;
   try {
-    const template = await fetchSource(
-      options.template,
-      join(stage, "template"),
+    const vessel = await fetchSource(
+      options.vessel,
+      join(stage, "vessel"),
       cwd,
       target,
     );
-    const kitPacket = join(template.root, GHOST_PACKAGE_DIR);
-    const isKit = await isFile(join(kitPacket, GHOST_MANIFEST_FILENAME));
+    const ownPacket = join(vessel.root, GHOST_PACKAGE_DIR);
+    const inhabited = await isFile(join(ownPacket, GHOST_MANIFEST_FILENAME));
     let packetSource: FetchedSource;
     let packetRoot: string;
-    if (options.packet === undefined && isKit) {
-      packetSource = template;
-      packetRoot = kitPacket;
+    if (options.packet === undefined && inhabited) {
+      packetSource = vessel;
+      packetRoot = ownPacket;
     } else {
       const packetSpec =
         options.packet ?? resolveGhostPackage(undefined, cwd).packageDir;
       if (options.packet === undefined && !(await isDirectory(packetSpec))) {
         throw new UsageError(
-          `No packet at ${packetSpec}. Pass --packet <src>, use a template that holds .ghost/, or run ghost new where .ghost/ exists.`,
+          `No packet at ${packetSpec}. Pass --packet <src>, use a vessel that holds .ghost/, or run ghost new where .ghost/ exists.`,
         );
       }
       packetSource = await fetchSource(
@@ -110,27 +111,26 @@ export async function newGhostWorkspace(
       );
       packetRoot = await locatePackage(packetSource.root, packetSpec);
     }
-    for (const source of [template, packetSource]) {
+    for (const source of [vessel, packetSource]) {
       if (source.local && isWithin(target, source.local)) {
         throw new UsageError(
-          `${target} is inside the source ${source.local}. Create the workspace outside its template and packet.`,
+          `${target} is inside the source ${source.local}. Create the workspace outside its vessel and packet.`,
         );
       }
     }
     const id = await readPacketId(packetRoot);
 
-    const templateFiles = await readSourceFiles(
-      template.root,
-      options.template,
-      [GHOST_PACKAGE_DIR, GHOST_WORKSPACE_RECORD],
-    );
+    const vesselFiles = await readSourceFiles(vessel.root, options.vessel, [
+      GHOST_PACKAGE_DIR,
+      GHOST_WORKSPACE_RECORD,
+    ]);
     const packetFiles = await readSourceFiles(
       packetRoot,
-      options.packet ?? options.template,
+      options.packet ?? options.vessel,
       [GHOST_EVENTS_FILENAME],
     );
     const record: GhostWorkspaceRecord = {
-      template: { ...template.location, ...templateFiles.version },
+      vessel: { ...vessel.location, ...vesselFiles.version },
       packet: {
         id,
         ...packetSource.location,
@@ -143,14 +143,14 @@ export async function newGhostWorkspace(
 
     wrote = true;
     await mkdir(target, { recursive: true });
-    await copyFiles(template.root, target, templateFiles.files);
+    await copyFiles(vessel.root, target, vesselFiles.files);
     await copyFiles(
       packetRoot,
       join(target, GHOST_PACKAGE_DIR),
       packetFiles.files,
     );
     const files = [
-      ...templateFiles.files,
+      ...vesselFiles.files,
       ...packetFiles.files.map((f) => `${GHOST_PACKAGE_DIR}/${f}`),
     ];
     await writeFile(
@@ -268,7 +268,7 @@ const AGENTS_BLOCK = /(?:\r?\n)*<!-- ghost -->[\s\S]*?<!-- \/ghost -->\r?\n?/g;
 
 /**
  * Append the block naming the package to `AGENTS.md`, replacing a block a
- * previous `ghost new` wrote (a kit committed from a workspace has one).
+ * previous `ghost new` wrote (an inhabited vessel committed from a workspace has one).
  */
 async function writeAgentsBlock(path: string, id: string): Promise<void> {
   const existing = (await readOptional(path)) ?? "";

@@ -119,8 +119,8 @@ describe("CLI process exit lifecycle", () => {
         fix: "ghost gather --help",
       },
       {
-        args: ["init", "--template", "skeleton"],
-        failure: "Unknown option `--template`",
+        args: ["init", "--preset", "skeleton"],
+        failure: "Unknown option `--preset`",
         fix: "ghost init --help",
       },
       {

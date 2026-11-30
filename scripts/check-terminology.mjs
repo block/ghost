@@ -13,6 +13,7 @@ const ROOTS = [
   "packages/ghost/package.json",
   "packages/ghost/src",
   "packages/ghost/test",
+  "vessels",
   ".changeset",
 ];
 
@@ -32,6 +33,13 @@ const FILE_EXTENSIONS = new Set([
 const EXCLUDED_PATHS = new Set(["scripts/check-terminology.mjs"]);
 
 const FORBIDDEN_PHRASES = [
+  "--template",
+  "template-html",
+  "packages/template",
+  "a kit",
+  "the kit",
+  "kit's",
+  "kits",
   "memory stack",
   "memory bundle",
   "memory skeleton",

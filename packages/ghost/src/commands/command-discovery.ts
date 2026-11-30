@@ -119,7 +119,7 @@ const COMMAND_DISCOVERY = [
     defaultHelp: true,
     compactName: "new <dir>",
     summary:
-      "Create a prepared workspace from a template and the packet, with a baseline commit.",
+      "Create a prepared workspace from a vessel and the packet, with a baseline commit.",
   },
   {
     name: "validate",

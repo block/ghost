@@ -95,7 +95,7 @@ importers:
 
   packages/steering-control: {}
 
-  packages/template-html:
+  vessels:
     devDependencies:
       postcss:
         specifier: ^8.5.26
