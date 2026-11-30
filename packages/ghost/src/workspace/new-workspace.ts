@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  appendFile,
   copyFile,
   mkdir,
   mkdtemp,
@@ -42,7 +41,10 @@ export interface NewGhostWorkspaceOptions {
   dir: string;
   /** Template source: a local directory or a git URL with optional `#ref`. */
   template: string;
-  /** Packet source; defaults to the package resolved from `cwd`. */
+  /**
+   * Packet source. Defaults to the template's own `.ghost/` when the
+   * template is a kit, otherwise to the package resolved from `cwd`.
+   */
   packet?: string;
   cwd?: string;
 }
@@ -65,6 +67,10 @@ interface FetchedSource {
  * Create a prepared workspace: the template's files, the packet under
  * `.ghost/`, `ghost.json`, an `AGENTS.md` block naming the package, and a
  * baseline commit. ghost copies and records; it generates no brand file.
+ *
+ * A template that holds a package in `.ghost/` is a kit. Its own packet is
+ * used unless `packet` is given, in which case the given packet replaces it.
+ * Either way the workspace holds exactly one packet.
  */
 export async function newGhostWorkspace(
   options: NewGhostWorkspaceOptions,
@@ -80,24 +86,32 @@ export async function newGhostWorkspace(
       join(stage, "template"),
       cwd,
     );
-    const packetSpec =
-      options.packet ?? resolveGhostPackage(undefined, cwd).packageDir;
-    if (options.packet === undefined && !(await isDirectory(packetSpec))) {
-      throw new UsageError(
-        `No packet at ${packetSpec}. Pass --packet <src>, or run ghost new where .ghost/ exists.`,
-      );
+    const kitPacket = join(template.root, GHOST_PACKAGE_DIR);
+    const isKit = await isFile(join(kitPacket, GHOST_MANIFEST_FILENAME));
+    let packetSource: FetchedSource;
+    let packetRoot: string;
+    if (options.packet === undefined && isKit) {
+      packetSource = template;
+      packetRoot = kitPacket;
+    } else {
+      const packetSpec =
+        options.packet ?? resolveGhostPackage(undefined, cwd).packageDir;
+      if (options.packet === undefined && !(await isDirectory(packetSpec))) {
+        throw new UsageError(
+          `No packet at ${packetSpec}. Pass --packet <src>, use a template that holds .ghost/, or run ghost new where .ghost/ exists.`,
+        );
+      }
+      packetSource = await fetchSource(packetSpec, join(stage, "packet"), cwd);
+      packetRoot = await locatePackage(packetSource.root, packetSpec);
     }
-    const packetSource = await fetchSource(
-      packetSpec,
-      join(stage, "packet"),
-      cwd,
-    );
-    const packetRoot = await locatePackage(packetSource.root, packetSpec);
     const id = await readPacketId(packetRoot);
 
     wrote = true;
     await mkdir(target, { recursive: true });
-    const files = await copyTree(template.root, target, []);
+    const files = await copyTree(template.root, target, [
+      GHOST_PACKAGE_DIR,
+      GHOST_WORKSPACE_RECORD,
+    ]);
     const packetFiles = await copyTree(
       packetRoot,
       join(target, GHOST_PACKAGE_DIR),
@@ -106,7 +120,10 @@ export async function newGhostWorkspace(
     files.push(...packetFiles.map((f) => `${GHOST_PACKAGE_DIR}/${f}`));
 
     const record: GhostWorkspaceRecord = {
-      template: await pin(template, template.root, []),
+      template: await pin(template, template.root, [
+        GHOST_PACKAGE_DIR,
+        GHOST_WORKSPACE_RECORD,
+      ]),
       packet: {
         id,
         ...(await pin(packetSource, packetRoot, [GHOST_EVENTS_FILENAME])),
@@ -116,7 +133,7 @@ export async function newGhostWorkspace(
       join(target, GHOST_WORKSPACE_RECORD),
       `${JSON.stringify(record, null, 2)}\n`,
     );
-    await appendFile(join(target, "AGENTS.md"), agentsBlock(id, files));
+    await writeAgentsBlock(join(target, "AGENTS.md"), id);
     files.push(GHOST_WORKSPACE_RECORD);
     if (!files.includes("AGENTS.md")) files.push("AGENTS.md");
 
@@ -307,15 +324,34 @@ async function digestTree(
   return `sha256:${hash.digest("hex")}`;
 }
 
-function agentsBlock(id: string, files: string[]): string {
-  const lead = files.includes("AGENTS.md") ? "\n" : "";
-  return `${lead}## Brand
+function agentsBlock(id: string): string {
+  return `## Brand
 
 This workspace uses the ghost package \`${id}\`, in \`.ghost/\`. Before you
 make anything, run \`ghost gather "<task>"\`, pull every node whose situation
 applies with \`ghost pull <id>...\`, then build on the starter files. Do not
 edit \`.ghost/\` during the task.
 `;
+}
+
+/** The block as `agentsBlock` writes it, for any package id. */
+const AGENTS_BLOCK =
+  /\n*## Brand\n\nThis workspace uses the ghost package `[^`]*`[\s\S]*?during the task\.\n/g;
+
+/**
+ * Append the block naming the package to `AGENTS.md`, replacing a block a
+ * previous `ghost new` wrote (a kit committed from a workspace has one).
+ */
+async function writeAgentsBlock(path: string, id: string): Promise<void> {
+  let existing = "";
+  try {
+    existing = await readFile(path, "utf8");
+  } catch (err) {
+    if (!isMissingPathError(err)) throw err;
+  }
+  const kept = existing.replace(AGENTS_BLOCK, "").trimEnd();
+  const lead = kept.length > 0 ? `${kept}\n\n` : "";
+  await writeFile(path, `${lead}${agentsBlock(id)}`);
 }
 
 async function commitBaseline(dir: string): Promise<void> {

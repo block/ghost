@@ -16,7 +16,7 @@ export function registerNewCommand(cli: CAC): void {
     )
     .option(
       "--packet <src>",
-      "Packet source: a local directory or a git URL with optional #ref (default: ./.ghost)",
+      "Packet source: a local directory or a git URL with optional #ref (default: the template's .ghost/, else ./.ghost)",
     )
     .option("--format <fmt>", "Output format: cli or json", { default: "cli" })
     .action(async (dir: string, opts) => {

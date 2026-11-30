@@ -278,6 +278,78 @@ describe("ghost new", () => {
     }
   });
 
+  it("picks up a kit whole: its own packet, one copy, one block", async () => {
+    const kit = join(dir, "kit");
+    await newGhostWorkspace({ dir: kit, template: TEMPLATE, packet });
+
+    const ws = join(dir, "ws");
+    const { record, files } = await newGhostWorkspace({
+      dir: ws,
+      template: kit,
+      cwd: dir,
+    });
+    const head = git(["rev-parse", "HEAD"], kit);
+    expect(record.template).toEqual({ source: kit, commit: head });
+    expect(record.packet).toEqual({ id: "local", source: kit, commit: head });
+    expect(new Set(files).size).toBe(files.length);
+    expect(files).toContain(".ghost/manifest.yml");
+
+    const agents = await readFile(join(ws, "AGENTS.md"), "utf8");
+    expect(agents.startsWith("# Working in this workspace")).toBe(true);
+    expect(agents.match(/## Brand/g)).toHaveLength(1);
+    expect(git(["log", "--format=%s"], ws)).toBe("ghost new: baseline");
+    expect(git(["status", "--porcelain"], ws)).toBe("");
+
+    await writeFile(join(kit, ".ghost", ".events"), "{}\n");
+    await writeFile(
+      join(kit, ".ghost", "brand.md"),
+      `${await readFile(join(kit, ".ghost", "brand.md"), "utf8")}\nDraft.\n`,
+    );
+    const dirty = await newGhostWorkspace({
+      dir: join(dir, "ws-dirty"),
+      template: kit,
+      cwd: dir,
+    });
+    expect(existsSync(join(dir, "ws-dirty", ".ghost", ".events"))).toBe(false);
+    expect(dirty.record.packet).toEqual({
+      id: "local",
+      source: kit,
+      digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+    });
+  });
+
+  it("replaces a kit's packet when --packet is given", async () => {
+    const kit = join(dir, "kit");
+    await newGhostWorkspace({ dir: kit, template: TEMPLATE, packet });
+    await writeFile(
+      join(kit, ".ghost", "context.kit-only.md"),
+      "---\nfor: Only in the kit.\n---\n\nBody.\n",
+    );
+
+    const other = join(dir, "other", ".ghost");
+    await initGhostPackage(other);
+    const manifest = join(other, "manifest.yml");
+    await writeFile(
+      manifest,
+      (await readFile(manifest, "utf8")).replace("id: local", "id: other"),
+    );
+
+    const ws = join(dir, "ws");
+    const { record } = await newGhostWorkspace({
+      dir: ws,
+      template: kit,
+      packet: other,
+    });
+    expect(record.packet.id).toBe("other");
+    expect(record.packet.source).toBe(other);
+    expect(existsSync(join(ws, ".ghost", "context.kit-only.md"))).toBe(false);
+
+    const agents = await readFile(join(ws, "AGENTS.md"), "utf8");
+    expect(agents.match(/## Brand/g)).toHaveLength(1);
+    expect(agents).toContain("ghost package `other`");
+    expect(agents).not.toContain("ghost package `local`");
+  });
+
   it("requires --template on the command line", async () => {
     const result = await runCli(["new", join(dir, "ws")], dir);
     expect(result.code).toBe(2);

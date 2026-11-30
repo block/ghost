@@ -110,7 +110,7 @@ Core workflow:
 | Command | Description |
 | --- | --- |
 | `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. `--body vessel-light` installs a full inhabited package instead. `--with checks` also adds the checks directory. |
-| `ghost new <dir> --template <src>` | Prepare a workspace: copy a template and the packet (into `.ghost/`), record both in `ghost.json`, append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs. |
+| `ghost new <dir> --template <src>` | Prepare a workspace: copy a template and the packet (into `.ghost/`), record both in `ghost.json`, append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs. A template that already holds `.ghost/` is a kit; its own packet is used unless `--packet` is given. |
 | `ghost checks init` | Scaffold `.ghost/checks/` with an example review assertion. |
 | `ghost validate` | Validate the package: manifest and node shape (frontmatter is `for` only), that every `materials/` path the prose names exists and every file under `materials/` is named, check references, near-miss kind prefixes, and the cover. |
 | `ghost gather [ask…]` | Emit the complete menu (id, kind, `for` per node) so the agent can pull applicable nodes. |

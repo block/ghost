@@ -29,3 +29,10 @@ breaks visibly.
   `var()`. Inline `<style>` blocks are linted too. `.ghost/` is not linted.
 - `lint.mjs`: runs stylelint, and skips with a note when dependencies are
   not installed. Installing is the launcher's job.
+
+## As a kit
+
+A brand can keep this template and its packet in one repo, with the packet
+in `.ghost/`. `ghost new <dir> --template <kit>` then copies the kit whole and
+uses its packet. Keep the boundary: brand guidance lives only in `.ghost/`,
+and the template's files say nothing about the brand.

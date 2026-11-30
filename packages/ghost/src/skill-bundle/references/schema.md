@@ -107,17 +107,22 @@ it does not grade them.
 ## Command behavior
 
 - `ghost new <dir> --template <src> [--packet <src>]` prepares a workspace.
-  A source is a local directory or a git URL with optional `#ref`; the packet
-  defaults to the package resolved from the current directory, and a packet
-  source may hold its package at the root or in `.ghost/`. It refuses a
-  non-empty `<dir>` and validates the packet before writing anything. It
-  copies the template (without `.git` or `node_modules`), copies the packet
-  into `.ghost/` (without `.events`), writes `ghost.json` (`template` and
+  A source is a local directory or a git URL with optional `#ref`, and a
+  packet source may hold its package at the root or in `.ghost/`. A template
+  that holds a package in `.ghost/` is a kit: a brand's environment and
+  packet kept together. With no `--packet`, a kit's own packet is used;
+  otherwise the packet defaults to the package resolved from the current
+  directory. A given `--packet` replaces a kit's packet, so a workspace
+  always holds one. It refuses a non-empty `<dir>` and validates the packet
+  before writing anything. It copies the template (without `.git`,
+  `node_modules`, `.ghost/` or `ghost.json`), copies the packet into
+  `.ghost/` (without `.events`), writes `ghost.json` (`template` and
   `packet`, each with `source` and a `commit`, or a `sha256:` `digest` when
   the source is not a clean git tree; the packet also records its `id`),
-  appends a block naming the package to `AGENTS.md`, and commits the result
-  as a baseline so `ghost review` sees only the agent's work. It runs no
-  template scripts or git hooks and installs nothing.
+  ends `AGENTS.md` with one block naming the package (replacing a block an
+  earlier `ghost new` wrote), and commits the result as a baseline so
+  `ghost review` sees only the agent's work. It runs no template scripts or
+  git hooks and installs nothing.
 - `ghost gather <ask>` emits the complete menu: one entry per node with its id,
   kind, and `for`, grouped by filename prefix, never filtered or ranked, plus
   one instruction line telling the agent to pull every node whose situation
