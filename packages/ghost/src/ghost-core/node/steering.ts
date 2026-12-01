@@ -1,3 +1,4 @@
+import { maskFencedCode } from "../markdown.js";
 import type { GhostMaterial } from "../materials.js";
 
 const FENCED_BLOCK_PATTERN =
@@ -38,11 +39,12 @@ export function hasThreeLineFence(body: string): boolean {
 }
 
 export function extractSkeletonSections(body: string): SkeletonSection[] {
-  const headings = [...body.matchAll(SKELETON_HEADING_PATTERN)];
+  const headingSource = maskFencedCode(body);
+  const headings = [...headingSource.matchAll(SKELETON_HEADING_PATTERN)];
   return headings.map((heading, index) => {
     const start = (heading.index ?? 0) + heading[0].length;
     const next = headings[index + 1];
-    const end = next?.index ?? findNextHeading(body, start);
+    const end = next?.index ?? findNextHeading(headingSource, start);
     const sectionBody = body.slice(start, end).trim();
     return { body: sectionBody, fences: extractFencedBlocks(sectionBody) };
   });
@@ -53,14 +55,15 @@ export function extractSkeletonFences(body: string): FencedBlock[] {
 }
 
 export function stripSkeletonSections(body: string): string {
-  const headings = [...body.matchAll(SKELETON_HEADING_PATTERN)];
+  const headingSource = maskFencedCode(body);
+  const headings = [...headingSource.matchAll(SKELETON_HEADING_PATTERN)];
   if (headings.length === 0) return body;
 
   let stripped = "";
   let cursor = 0;
   for (const heading of headings) {
     const start = heading.index ?? 0;
-    const end = findNextHeading(body, start + heading[0].length);
+    const end = findNextHeading(headingSource, start + heading[0].length);
     stripped += body.slice(cursor, start);
     cursor = end;
   }

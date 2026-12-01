@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { splitMarkdownFrontmatter } from "./markdown.js";
+import { maskFencedCode, splitMarkdownFrontmatter } from "./markdown.js";
 
 export const GhostGlossaryFrontmatterSchema = z
   .object({
@@ -66,6 +66,7 @@ export function parseGlossary(raw: string): GhostGlossaryParseResult {
 function parseMarkdownSections(body: string): Map<string, string> {
   const sections = new Map<string, string>();
   const lines = body.split(/\r?\n/);
+  const headingLines = maskFencedCode(body).split(/\r?\n/);
   let current: string | undefined;
   let buffer: string[] = [];
 
@@ -75,15 +76,15 @@ function parseMarkdownSections(body: string): Map<string, string> {
     }
   };
 
-  for (const line of lines) {
-    const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+  for (let index = 0; index < lines.length; index++) {
+    const match = /^(#{1,6})\s+(.+?)\s*$/.exec(headingLines[index]);
     if (match) {
       flush();
       current = normalizeHeading(match[2] ?? "");
       buffer = [];
       continue;
     }
-    if (current !== undefined) buffer.push(line);
+    if (current !== undefined) buffer.push(lines[index]);
   }
   flush();
 
