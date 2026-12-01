@@ -167,6 +167,14 @@ describe("ghost new", () => {
 
       expect(lint(ws).status).toBe(0);
 
+      // Email clients ignore custom properties, so email carries literal
+      // values and the lint skips it.
+      await writeFile(
+        join(ws, "receipt.email.html"),
+        '<!doctype html><table><tr><td style="color:#1a1a1a">x</td></tr></table>\n',
+      );
+      expect(lint(ws).status).toBe(0);
+
       await writeFile(
         join(ws, "page.html"),
         "<!doctype html><style>p { color: #ff0000; }</style><p>x</p>\n",

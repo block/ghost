@@ -1,5 +1,5 @@
 {
-  "ignoreFiles": [".ghost/**", "node_modules/**"],
+  "ignoreFiles": [".ghost/**", "node_modules/**", "**/*.email.html"],
   "overrides": [{ "files": ["**/*.html"], "customSyntax": "postcss-html" }],
   "rules": {
     "color-no-hex": true,

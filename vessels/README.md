@@ -37,7 +37,9 @@ link, before anything else runs.
 - `CLAUDE.md`: one line, `@AGENTS.md`. Claude Code reads `CLAUDE.md`, not
   `AGENTS.md`; the import loads the same instructions.
 - `.stylelintrc.json`: colors, typefaces and font sizes only through
-  `var()`. Inline `<style>` blocks are linted too. `.ghost/` is not linted.
+  `var()`. Inline `<style>` blocks are linted too. `.ghost/` and
+  `*.email.html` files are not linted; email clients ignore custom
+  properties, so email carries literal values.
 - `lint.mjs`: checks that every `.ghost/` path a page or stylesheet links
   exists, then runs stylelint. Stylelint is skipped with a note when
   dependencies are not installed; installing is the launcher's job.
