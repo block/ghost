@@ -2,36 +2,13 @@
 for: Choosing or implementing any radius or corner treatment.
 ---
 
-## Usage
+Alder has two radius roles, and they never swap: `--radius-control` for what
+you click and `--radius-surface` for what contains, both in
+`materials/values.css`. Controls are pills. The pill is Alder's most visible
+signature; a rectangular button is a different design system, not a
+variant.
 
-This is Alder's answer to shape — it stands until you replace it.
-
-The relationship is fixed: controls and surfaces carry different radius
-roles, and the two never swap. The pill is Alder's most visible control
-signature; a rectangular button is not a variant, it is a different design
-system.
-
-20px is a considered position: rounder than default shadcn, but not bubbly.
-Use the radius system as restraint, not as decoration. The `.button` and
-`.surface` classes in `materials/primitives.css` already apply both roles.
-
-To adapt: edit the `--radius-control` and `--radius-surface` values in
-`materials/values.css` and restate this node's current answer. The
-role split — one radius for what you click, one for what contains — is the
-part worth keeping.
-
-## Rules
-
-- Buttons and text inputs use `--radius-control`; cards and other surfaces
-  use `--radius-surface`.
-- Controls are pills (`--radius-control: 999px`).
-- Surfaces take the 20px signature radius (`--radius-surface: 20px`).
-
-## Never
-
-- Never give a button the surface radius — a rectangular button is the
-  fastest tell that the output is not Alder; instead controls take
-  `--radius-control`, the pill.
-- Never swap the two radius roles — instead keep `--radius-control` on what
-  you click and `--radius-surface` on what contains.
-- Never use the radius system as decoration — instead use it as restraint.
+The surface radius is rounder than a default component library and stops
+short of bubbly. A table's data surface takes `--radius-sm`, so the signature
+stays on cards. The `.button` and `.surface` classes in `materials/primitives.css`
+already apply both roles; use them rather than setting a radius by hand.

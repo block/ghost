@@ -2,52 +2,25 @@
 for: Heroes, marketing pages, pull quotes, or full-bleed dark moments.
 ---
 
-Condition: this node applies to marketing, landing, and editorial surfaces —
-never to product UI.
+This applies to marketing, landing and editorial pages, never to product UI,
+and here the product type rules invert. Display scale is the job: when the
+words are the composition, use the `--heading-display-*` values. A hero at
+product scale is drift here, as spectacle is drift in product UI. Section
+heads take the `--heading-section-*` values and secondary figures, such as a
+plan price, the `--heading-sub-*` values, in classes local to the page.
+The space under a section head is `--section-heading-margin-bottom`, the
+one margin Alder sets.
 
-## Usage
+Sections breathe on `--section-padding-vertical`, not on a product stack
+stretched until it looks important. A tracked uppercase label is the kicker,
+once per page, giving it an edge before the headline lands. Pull quotes are
+punctuation for longform: they interrupt with a verdict.
 
-Editorial surfaces invert the product type rules. Display scale is not an
-indulgence here; it is the job.
+The sanctioned dramatic moment is a full-bleed dark section on the
+`--surface-dark-*` values, carried by contrast and tinted by mixing one
+expression hue into the dark surface, as the example does. Editorial is the loud end of
+the ladder in `foundation.palette`; commit to few hues at scale. The page
+still has one primary action, and it keeps the pill. A pricing page puts it
+after the plans, not on each plan: comparing is not completing.
 
-Pull quotes are visual punctuation for longform. They interrupt reading with
-verdicts, not decoration. The tracked uppercase label is the kicker grammar.
-It gives the page a hard editorial edge before the headline lands.
-
-Monochrome remains the spine, but editorial is the loud end of the expression
-ladder (see foundation.palette). Commit to few colors at scale; variety is
-where expression collapses into decoration.
-
-Start from `materials/examples/composition.editorial.html`. The display and
-dark-surface tokens it uses live in `materials/values.css`.
-
-A hero built at product scale reads as timid. Timidity is drift here, exactly
-as spectacle is drift in product UI.
-
-## Rules
-
-- Use the `--heading-display-*` tokens — size, line height, and weight —
-  when the words are the composition. The display tier belongs to this
-  context (see foundation.type for the scale's character).
-- Section rhythm uses `--section-padding-vertical`.
-- The sanctioned dramatic moment is the full-bleed dark section. Use the
-  `--surface-dark-*` family and let contrast carry the scene.
-- Up to two expression hues per page as atmosphere — a tinted dark section,
-  a colored pull-quote accent, a duotone image moment.
-- There is one primary action per page, and it keeps the control radius from
-  foundation.shape.
-
-## Never
-
-- Never stretch a product stack until it looks important — instead use
-  `--section-padding-vertical` for section rhythm.
-- Never use pull quotes as decoration — instead let them interrupt reading
-  with a verdict; they are visual punctuation for longform.
-- Never let variety carry the expression — that is where expression
-  collapses into decoration; instead commit to few colors at scale, up to
-  two hues per page.
-- Never allow competing calls to action — editorial confidence does not
-  excuse them; instead keep one primary action per page.
-- Never build a hero at product scale — it reads as timid, and timidity is
-  drift here exactly as spectacle is drift in product UI; instead let the
-  display scale do its job.
+Start from `materials/examples/composition.editorial.html`.

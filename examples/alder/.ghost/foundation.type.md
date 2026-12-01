@@ -2,48 +2,18 @@
 for: Any text, hero, landing page, or editorial moment.
 ---
 
-## Usage
+One typeface is the voice everywhere, HK Grotesk from `materials/fonts/`,
+with mono only for code, tool detail and machine output. Both stacks are in
+`materials/values.css`.
 
-This is Alder's answer to type — it stands until you replace it.
+There are two type vocabularies, and a view uses one. Product UI lives in the
+text variants: headline, title, body, label and mono. Editorial pages add the
+heading scale (`--heading-display-*`, `--heading-section-*`,
+`--heading-sub-*`), set tight because the words act as composition. A modal
+title is not a poster, and a hero at product scale reads as timid. Inside an
+editorial feature, card headings drop back to the title variant.
 
-The relationship is fixed: one typeface is the voice of the interface,
-everywhere, with a mono variant only for code, tool detail, and machine
-output. The heading scale is editorial — its tokens exist for pages composed
-outside the text variants — and product UI never mixes the two vocabularies
-in one view.
-
-Display sizes use tight tracking and sub-1 line heights because the words
-behave like composition, not paragraph text. Labels should feel precise,
-never loud.
-
-Condition: display and section scale are for editorial or hero moments.
-Product UI lives in headline, title, body, label, and mono. A modal title is
-not a poster. When in doubt, make type quieter and layout clearer.
-
-To adapt: swap the font files in `materials/fonts/`, edit `--font-sans`, `--font-mono`, and the
-heading tokens in `materials/values.css`, and restate this node's current
-answer. The one-voice rule and the editorial/product vocabulary split are the
-parts worth keeping.
-
-## Rules
-
-- The typeface is HK Grotesk. alder ships it as its embedded voice —
-  here, `values.css` is canonical.
-- The heading scale is editorial: display, section, and sub each carry their
-  own rhythm (`--heading-display-*`, `--heading-section-*`,
-  `--heading-sub-*`).
-- Card-level headings inside editorial features use the product `title`
-  variant — the scale does not reach below sub.
-- Labels are small, semibold, and tracked wide.
-- Body text keeps the established reading sizes with relaxed line height.
-- Product UI lives in headline, title, body, label, and mono.
-
-## Never
-
-- Never mix the editorial heading scale and the product text variants in one
-  view — instead keep each vocabulary in its own context; a modal title is
-  not a poster.
-- Never shrink important prose until it becomes legal copy — instead keep
-  body text at the established reading sizes with relaxed line height.
-- Never make labels loud — instead keep them small, semibold, and tracked
-  wide so they feel precise.
+Labels are precise, not loud: small, semibold, tracked wide, from the
+`--label-*` values. Body keeps its reading size and relaxed line height;
+important prose never shrinks toward legal copy. When in doubt, make type
+quieter and layout clearer.

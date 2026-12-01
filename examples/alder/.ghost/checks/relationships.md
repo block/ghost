@@ -1,12 +1,11 @@
 ---
 name: Relationship discipline
-description: Flags structural violations of the grammar — emphasis-ladder breaks, sibling margins, decorative borders, nested cards. These rules survive any adaptation.
+description: "Flags structural violations of the grammar: emphasis-ladder breaks, sibling margins, decorative borders, nested cards, borrowed shadows, invented sizes, misplaced errors. These rules survive any adaptation."
 severity: high
 references:
   - foundation.hierarchy
   - foundation.rhythm
   - foundation.surfaces
-  - standard.model-defaults > Nested cards
 ---
 
 These assertions test relationships between token roles, not the values behind
@@ -30,4 +29,14 @@ container.
 
 Flag `box-shadow` values that belong to no declared elevation tier and no
 component-owned shadow. Do not accept a custom shadow because it is visually
-close to a tier — elevation is a closed set, whatever the values are.
+close to a tier; elevation is a closed set, whatever the values are. Flag a
+component-owned shadow, such as `--shadow-btn`, borrowed for layout.
+
+Flag font sizes set outside the text variants and heading values. Hierarchy
+picks a variant, then tone and weight; it does not invent a size.
+
+Flag destructive styling on an action that destroys nothing, used for
+urgency or emphasis.
+
+Flag a field's error shown in a toast, modal or page banner when the person
+needs to fix that one field. The error belongs next to the field.

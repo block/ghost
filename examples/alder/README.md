@@ -29,8 +29,27 @@ ghost review
 
 ## Structure
 
-The corpus is factored by rate of change under adaptation: `foundation.*` nodes carry Alder's load-bearing decisions — value-free decision logic that survives any adaptation, plus the identity dials (shape, palette, type, temperature), each stating Alder's current answer; `context.*` nodes are named situations that re-tune the contract; `standard.model-defaults` is the model's measured shared defaults (prune lines your brand legitimately violates) and `foundation.tells` guards near-misses of Alder's own signature. Every literal value lives in `materials/values.css`.
+`index.md` is the cover. `foundation.*` nodes hold everywhere: the reader's
+job, hierarchy, rhythm, surfaces, color, shape, type, motion, temperature, and
+the deletion pass. `context.*` nodes bend them for one situation: editorial,
+email, data-dense consoles, or conversation. `standard.model-defaults` keeps
+only the model defaults Alder's own nodes do not already decide. Every value
+lives in `materials/values.css`, and every ban lives in `checks/`.
+
+## Adapting
+
+Change values in `materials/values.css` and fonts in `materials/fonts/`, then
+rewrite the sentences that state Alder's answers: the radius character in
+`foundation.shape`, the hues and their ladder in `foundation.palette`, the
+typeface in `foundation.type`, and the voice in `foundation.temperature`.
+Rewrite `checks/values.md` with them. The relationships hold for any brand:
+one radius for what you click and one for what contains, a gray spine with a
+closed hue set, one type voice, and words and motion at one temperature.
 
 ## Curation
 
-Each example says what to keep and what to change. Together they demonstrate every closed set the foundations enumerate: the emphasis ladder, text variants, tones, and elevation tiers. Regenerate examples whenever tokens or answered foundation values change. Add one when repeated work proves a gap, not because a surface might exist someday.
+Each example says what to keep and what to change. Together they demonstrate
+every closed set the foundations name: the emphasis ladder, text variants,
+tones, and elevation tiers. Regenerate examples whenever values or answered
+foundation sentences change. Add one when repeated work proves a gap, not
+because a surface might exist someday.

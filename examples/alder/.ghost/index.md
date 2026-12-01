@@ -1,32 +1,28 @@
 ---
-for: Any task using the complete Alder design language.
+for: Any task using the Alder design language.
 ---
 
-alder is Alder's design language for agents writing raw HTML and CSS.
+Alder is a quiet product brand for interfaces written in raw HTML and CSS.
+Every value lives in `materials/values.css`, and the classes in
+`materials/primitives.css` already apply them. Link both, values first, and
+open `primitives.css` for the class names. Build from those two files; do
+not write a styling system of your own.
 
-Use only the tokens in `materials/values.css` and the foundations' closed
-sets. Use examples only when the task matches.
+Before composing, name the reader's job: what they do next with the view. The
+job picks the example and the context, never the topic.
 
-Foundations carry Alder's load-bearing decisions. Their role logic survives
-adaptation; the answered shape, palette, type, and temperature values stand
-until you replace them. `standard.model-defaults` is shared guidance: prune a
-Default only when explicit brand guidance replaces it, then adapt its paired
-check in the same change. Contexts — editorial, email, data-density, and
-conversation — name the situations where parts of the default contract bend;
-pull only those whose conditions match the task.
+Monochrome comes first. Status colors carry meaning, never atmosphere, and
+the expression hues rise in volume with the context and never touch a
+control.
 
-Monochrome comes first. Status color is functional language — danger, success,
-warning, information — never atmosphere. Atmosphere is catered: a five-hue
-expression palette whose volume rises with the context, from charts-only in
-product to two hues in editorial, and never on controls.
+Foundations hold everywhere. A context bends parts of them for one named
+situation: editorial pages, email, data-dense consoles, or conversation. Pull
+a context only when the task is in it.
 
-Name the reader's job before composing anything. The job picks the example and
-the context, never the topic. When no example fits, compose from the
-foundations; do not invent a new styling system. Before anything ships, run the
-deletion pass: every element names what breaks if it goes, and the view arrives
-settled.
+Before finishing, run the deletion pass: every element names what breaks if
+it goes.
 
 ## If no guidance applies
 
-Compose from the foundations. Ask before adding a styling system, token role,
-type family, or interaction pattern.
+Compose from the foundations. Ask before adding a styling system, a token
+role, a type family, or an interaction pattern.
