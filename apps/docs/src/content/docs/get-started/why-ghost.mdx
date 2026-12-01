@@ -1,0 +1,86 @@
+---
+title: why ghost
+for: Deciding whether ghost's design will keep your agents' work on-brand, compared with other approaches.
+order: 2
+covers: []
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+Every tool for on-brand agents promises on-brand output. This page shows how
+ghost is built to get there, so you can judge the claim yourself.
+
+## pieces are not enough
+
+Ask an agent for a billing page and give it only Alder's values and fonts.
+The colors, type, and radii come out right. The shape usually does not: the
+topic picks the layout, and you get what models build by default, a row of
+equal cards, a hero metric, buttons that lift on hover. On-brand parts, an
+off-brand whole.
+
+A jigsaw needs three things: the pieces, the picture on the box, and how the
+edges fit. A ghost package holds all three.
+
+| | In Alder | What it decides |
+| --- | --- | --- |
+| pieces | `materials/values.css`, the fonts, `materials/primitives.css` | the exact values and assets |
+| why | `foundation.job` | what the reader does next, before any structure exists |
+| how | `materials/examples/composition.form.html` | the order a form view is built in, and what to keep or change |
+
+This is the why:
+
+<Excerpt path="foundation.job.md" lines={[1, 12]} />
+
+With it, "let me update the card on file" reads as a job: fill something in.
+The agent opens the form example, starts from its decision order, and only
+then applies the values. The pieces were the same. The page is not.
+
+## the why is written down
+
+Each node states a decision, the plausible default it rejects, what replaces
+it, and how to recognize the switch. A pattern says which parts are fixed and
+which are left open. See [nodes](/docs/concepts/nodes/).
+
+Files say what. They cannot say why. An extractor can recover your colors
+from your website; it cannot recover why your settings page is a form and not
+a dashboard. So ghost does not build the brand by digesting your files. Your
+agent drafts from anything you bring, such as brand docs, a studio kit,
+extracted tokens, or screenshots, and a person confirms the why. See
+[author a package](/docs/guides/author-a-package/).
+
+## nothing is hidden
+
+Every step is text you can read:
+
+- the package: markdown and plain files in your repository, reviewed in Git
+- the menu: every node with its `for` line, never ranked or trimmed
+- the pull: the exact guidance the agent received
+- the tape: what each task was offered and what it pulled
+- the review packet: the change beside the guidance it should follow
+
+When a result is off, that lets you name the part that failed:
+
+| What you see | What failed | What to change |
+| --- | --- | --- |
+| a near-miss color or a redrawn logo | a piece was missing or never opened | add the file, or name it in the node that needs it |
+| right values, generic shape | the why or the how is missing | write the decision and its replacement, or a starting structure |
+| the node exists but was not pulled | selection | sharpen its `for` line; [stats](/docs/guides/tune-with-stats/) show it cold |
+| pulled, then ignored | the making | a check, and a [review](/docs/guides/review-a-change/) |
+
+A system that compiles your brand into a form you cannot read can only tell
+you to try again. ghost shows you where to look.
+
+## what it asks of you
+
+- **Decisions from people.** ghost does not extract a brand from a URL or a
+  deck. Someone has to say why.
+- **A person reads the result.** Review gives a reviewer the guidance and
+  the change. It never assigns a score.
+- **Some tuning.** The agent selects from the menu, so selection is only as
+  good as the `for` lines. Stats show where it misses.
+
+In return, the parts that make a result on-brand are visible, and they are
+yours to change.
+
+Start with the [quickstart](/docs/get-started/quickstart/), or read
+[alder](/docs/examples/alder/) to see a whole package.
