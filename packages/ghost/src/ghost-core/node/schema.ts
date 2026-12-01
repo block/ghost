@@ -19,14 +19,24 @@ const NodeRefSchema = z.string().min(1).regex(NODE_ID_PATTERN, {
   message: "node ref must be a path id like 'marketing/email'",
 });
 
+const FOR_REQUIRED =
+  "`for` is required: add one line naming the situation or activity this guidance is for";
+
 /**
  * Zod schema for a `ghost.node/v1` frontmatter block: a `for` line and
- * nothing else. Identity and kind come from the node's file path; files are
+ * nothing else. `for` is required; it is what `gather` shows the agent to
+ * select against. Identity and kind come from the node's file path; files are
  * named in the body by their package path.
  */
 export const GhostNodeFrontmatterSchema = z
   .object({
-    for: z.string().min(1).optional(),
+    for: z
+      .string({
+        error: (issue) =>
+          issue.input === undefined ? FOR_REQUIRED : "`for` must be a string",
+      })
+      .trim()
+      .min(1, { error: FOR_REQUIRED }),
   })
   .strict();
 

@@ -121,8 +121,7 @@ function formatPullMarkdown(result: GhostPullResult): string {
 }
 
 function formatNodeMarkdown(node: GhostPulledNode): string {
-  const lines = [`# \`${node.id}\``];
-  if (node.for) lines.push("", `Applies when: ${node.for}`);
+  const lines = [`# \`${node.id}\``, "", `Applies when: ${node.for}`];
   lines.push("", node.body.trim());
   return lines.join("\n");
 }
@@ -131,7 +130,7 @@ function formatPullJsonNode(node: GhostPulledNode): Record<string, unknown> {
   return {
     id: node.id,
     ...(node.kind !== undefined ? { kind: node.kind } : {}),
-    ...(node.for ? { for: node.for } : {}),
+    for: node.for,
     body: node.body,
   };
 }

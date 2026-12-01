@@ -34,7 +34,7 @@ export function assembleCatalog(input: AssembleCatalogInput): GhostCatalog {
       id: placed.id,
       ...(placed.kind !== undefined ? { kind: placed.kind } : {}),
       slug: placed.slug ?? placed.id.split("/").pop() ?? placed.id,
-      ...(fm.for !== undefined ? { for: fm.for } : {}),
+      for: fm.for,
       body: placed.doc.body,
     });
   }

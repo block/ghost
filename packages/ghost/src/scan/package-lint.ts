@@ -68,7 +68,6 @@ export async function lintGhostPackage(
       );
       lintCover(manifest.cover, catalog, issues);
       lintKindNearMisses(catalog, issues);
-      lintNodeForPayloads(catalog, issues);
       await lintNamedMaterials(paths.packageDir, catalog, issues);
       lintCheckReferences(catalog, checks, issues);
     } catch (err) {
@@ -155,26 +154,6 @@ function lintKindNearMisses(catalog: GhostCatalog, issues: LintIssue[]): void {
       severity: "warning",
       rule: "kind-near-miss",
       message: `Kind prefix \`${node.kind}\` is used by this node only and is close to \`${suggestion}\`. Rename the file if it is a typo.`,
-      path: `${node.id}.md`,
-    });
-  }
-}
-
-/**
- * `for` is a node's entire retrieval payload: `gather` lists it as the text
- * the agent selects against. A node without one renders as a bare id and
- * cannot show when it applies, so `validate` makes that loud.
- */
-function lintNodeForPayloads(catalog: GhostCatalog, issues: LintIssue[]): void {
-  for (const node of catalog.nodes.values()) {
-    if (node.for !== undefined && node.for.trim().length > 0) {
-      continue;
-    }
-    issues.push({
-      severity: "warning",
-      rule: "node-for-missing",
-      message:
-        "node has no `for`, so `gather` lists it as a bare id without applicability context; add one line naming the situation or activity this guidance is for",
       path: `${node.id}.md`,
     });
   }

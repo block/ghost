@@ -8,7 +8,7 @@ export interface BaselineProse {
   ref: string;
   nodeId: string;
   heading?: string;
-  for?: string;
+  for: string;
   body: string;
   warning?: string;
 }
@@ -25,7 +25,7 @@ export function resolveBaseline(
     return {
       ref: raw,
       nodeId: ref.nodeId,
-      ...(node.for !== undefined ? { for: node.for } : {}),
+      for: node.for,
       body: node.body,
     };
   }
@@ -34,7 +34,7 @@ export function resolveBaseline(
     ref: raw,
     nodeId: ref.nodeId,
     heading: ref.heading,
-    ...(node.for !== undefined ? { for: node.for } : {}),
+    for: node.for,
     body: section ?? node.body,
     ...(section === null
       ? {

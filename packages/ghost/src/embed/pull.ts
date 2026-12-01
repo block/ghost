@@ -73,7 +73,7 @@ function pulledNode(node: Readonly<GhostCatalogNode>): GhostPulledNode {
   return {
     id: node.id,
     ...(node.kind !== undefined ? { kind: node.kind } : {}),
-    ...(node.for ? { for: node.for } : {}),
+    for: node.for,
     body: node.body,
   };
 }

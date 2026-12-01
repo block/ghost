@@ -16,7 +16,7 @@ export type { BaselineProse };
 export interface PacketNode {
   id: string;
   kind?: string;
-  for?: string;
+  for: string;
   prose: string;
 }
 
@@ -59,7 +59,7 @@ export function buildReviewPacket(
     return {
       id: node.id,
       ...(node.kind !== undefined ? { kind: node.kind } : {}),
-      ...(node.for !== undefined ? { for: node.for } : {}),
+      for: node.for,
       prose: node.body,
     };
   });
@@ -116,7 +116,7 @@ export function formatReviewPacket(packet: ReviewPacket): string {
     );
     for (const node of packet.nodes) {
       out.push(`### \`${node.id}\``, "");
-      if (node.for) out.push(`Applies when: ${node.for}`, "");
+      out.push(`Applies when: ${node.for}`, "");
       out.push(node.prose, "");
       shownNodes.add(node.id);
     }
@@ -151,7 +151,7 @@ export function formatReviewPacket(packet: ReviewPacket): string {
             out.push("  - Baseline prose shown above.", "");
             continue;
           }
-          if (baseline.for) out.push(`  - Applies when: ${baseline.for}`);
+          out.push(`  - Applies when: ${baseline.for}`);
           out.push(
             "",
             ...baseline.body.split(/\r?\n/).map((line) => `> ${line}`),

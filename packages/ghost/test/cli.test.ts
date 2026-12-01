@@ -898,7 +898,7 @@ describe("ghost CLI", () => {
     expect(pull.stderr).not.toContain(".ghost/.events");
   });
 
-  it("gather lists nodes without a for line as bare ids and pull keeps the order asked", async () => {
+  it("gather skips a node without a for line and pull keeps the order asked", async () => {
     await writeBareTestPackage(dir);
     await writeFile(
       join(dir, ".ghost", "asset.tokens.md"),
@@ -916,9 +916,15 @@ describe("ghost CLI", () => {
     // The seeded cover (`index`) is excluded from the selectable menu.
     const gather = await runCli(["gather", "--format", "json"], dir);
     expect(gather.code).toBe(0);
-    expect(JSON.parse(gather.stdout).nodes).toEqual([
+    const menu = JSON.parse(gather.stdout);
+    expect(menu.diagnostics).toEqual([
+      {
+        file: "principle.mute.md",
+        message: expect.stringContaining("`for` is required"),
+      },
+    ]);
+    expect(menu.nodes).toEqual([
       { id: "asset.tokens", kind: "asset", for: "Tokens." },
-      { id: "principle.mute", kind: "principle" },
       { id: "principle.rule", kind: "principle", for: "Rule." },
       {
         id: "standard.model-defaults",
@@ -927,8 +933,8 @@ describe("ghost CLI", () => {
       },
     ]);
     const markdown = await runCli(["gather", "test"], dir);
-    expect(markdown.stdout).toContain("- `principle.mute`\n");
-    expect(markdown.stdout).not.toContain("Applies when: not stated.");
+    expect(markdown.stdout).toContain("principle.mute.md: `for` is required");
+    expect(markdown.stdout).not.toContain("- `principle.mute`");
     expect(markdown.stdout).toContain("Applies when: Tokens.");
 
     const asked = await runCli(["pull", "principle.rule", "asset.tokens"], dir);
@@ -1536,7 +1542,7 @@ describe("ghost CLI", () => {
     );
     await writeFile(
       join(dir, "n.md"),
-      "---\nrelates:\n  - to: nope/missing\n---\n\nBody.\n",
+      "---\nfor: Any view.\nrelates:\n  - to: nope/missing\n---\n\nBody.\n",
     );
 
     const validate = await runCli(["validate", "."], dir);
@@ -1915,7 +1921,7 @@ async function writeGatherPackage(dir: string): Promise<void> {
   );
   await writeFile(
     join(ghost, "checkout", "clarity.md"),
-    "---\n---\n\nCheckout copy is plain.\n",
+    "---\nfor: Checkout copy.\n---\n\nCheckout copy is plain.\n",
   );
 }
 

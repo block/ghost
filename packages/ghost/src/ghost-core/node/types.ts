@@ -15,9 +15,9 @@ export interface GhostNodeFrontmatter {
   /**
    * Retrieval payload shown by gather: the situation or activity this
    * guidance is for. Together with the node's id, it is how an agent decides
-   * applicability.
+   * applicability. Required.
    */
-  for?: string;
+  for: string;
 }
 
 export interface GhostNodeDocument {

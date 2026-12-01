@@ -13,10 +13,26 @@ function node(frontmatter: string, body = "Prose body."): string {
 }
 
 describe("ghost.node/v1 schema", () => {
-  it("parses and validates a minimal node (empty frontmatter)", () => {
-    const { node: doc, report } = parseNode(node(""));
+  it("parses and validates a minimal node (for only)", () => {
+    const { node: doc, report } = parseNode(node("for: Any view."));
     expect(report.errors).toBe(0);
     expect(doc?.body).toBe("Prose body.");
+  });
+
+  it("errors when for is missing, empty, or blank", () => {
+    for (const frontmatter of ["", "for: ''", "for: '   '"]) {
+      const report = lintGhostNode(node(frontmatter));
+      expect(report.errors, frontmatter).toBe(1);
+      expect(report.issues[0]?.path, frontmatter).toBe("for");
+      expect(report.issues[0]?.message, frontmatter).toContain(
+        "`for` is required",
+      );
+    }
+  });
+
+  it("trims for", () => {
+    const { node: doc } = parseNode(node("for: '  Any view.  '"));
+    expect(doc?.frontmatter.for).toBe("Any view.");
   });
 
   it("errors when frontmatter is missing", () => {
@@ -26,7 +42,9 @@ describe("ghost.node/v1 schema", () => {
   });
 
   it("rejects the removed `relates` key (edges are gone)", () => {
-    const report = lintGhostNode(node("relates:\n  - to: core"));
+    const report = lintGhostNode(
+      node("for: Any view.\nrelates:\n  - to: core"),
+    );
     expect(report.errors).toBeGreaterThan(0);
   });
 
@@ -35,7 +53,10 @@ describe("ghost.node/v1 schema", () => {
       "audience: enterprise",
       "materials:\n  - materials/a.css",
     ]) {
-      expect(lintGhostNode(node(key)).errors, key).toBeGreaterThan(0);
+      expect(
+        lintGhostNode(node(`for: Any view.\n${key}`)).errors,
+        key,
+      ).toBeGreaterThan(0);
     }
   });
 
@@ -46,7 +67,7 @@ describe("ghost.node/v1 schema", () => {
   it("rejects the context and description keys", () => {
     for (const key of ["context", "description"]) {
       expect(
-        lintGhostNode(node(`${key}: Lifecycle email.`)).errors,
+        lintGhostNode(node(`for: Any view.\n${key}: Lifecycle email.`)).errors,
       ).toBeGreaterThan(0);
     }
   });
@@ -75,20 +96,9 @@ describe("ghost.node/v1 schema", () => {
     );
   });
 
-  it("round-trips an empty-frontmatter node", () => {
-    const original: GhostNodeDocument = {
-      frontmatter: {},
-      body: "Just prose.",
-    };
-    const reparsed = parseNode(serializeNode(original));
-    expect(reparsed.report.errors).toBe(0);
-    expect(reparsed.node?.frontmatter).toEqual({});
-    expect(reparsed.node?.body).toBe("Just prose.");
-  });
-
   it("preserves the body verbatim, stripping only frontmatter", () => {
     const body = "# Heading\n\n- a list item\n\nA paragraph with `code`.";
-    const { node: doc } = parseNode(node("", body));
+    const { node: doc } = parseNode(node("for: Any view.", body));
     expect(doc?.body).toBe(body);
   });
 });

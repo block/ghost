@@ -55,7 +55,9 @@ Use the full lockup when recognition matters. Open `materials/logo-lockups.svg`
 before placing it; copy the file, do not redraw it.
 ```
 
-- `for` is the only frontmatter key. Any other key is a schema error.
+- `for` is required and is the only frontmatter key. A missing or blank `for`,
+  or any other key, is a schema error: `ghost validate` fails, and `ghost
+  gather` and `ghost pull` skip the node and report it.
 - `for` is the situation or activity the guidance is for, never an audience.
   `ghost gather` shows it in the menu.
 - Prose names files by package path, `materials/values.css`, or by folder,

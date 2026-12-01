@@ -51,7 +51,7 @@ export interface GhostGatherResult {
 export interface GhostPulledNode {
   id: string;
   kind?: string;
-  for?: string;
+  for: string;
   body: string;
 }
 

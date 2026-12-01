@@ -109,10 +109,7 @@ function formatMenuMarkdown(menu: GhostGatherResult): string {
   for (const group of groupMenuByKind(menu.nodes)) {
     lines.push(group.kind ? `### ${group.kind}` : "### Other guidance", "");
     for (const entry of group.entries) {
-      lines.push(`- \`${entry.id}\``);
-      if (entry.for?.trim()) {
-        lines.push(`  - Applies when: ${entry.for.trim()}`);
-      }
+      lines.push(`- \`${entry.id}\``, `  - Applies when: ${entry.for}`);
     }
     lines.push("");
   }

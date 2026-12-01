@@ -10,7 +10,7 @@ export interface CatalogMenuEntry {
   id: string;
   /** The node's kind (filename prefix), when it declares one. */
   kind?: string;
-  for?: string;
+  for: string;
 }
 
 /**
@@ -25,7 +25,7 @@ export function buildCatalogMenu(catalog: GhostCatalog): CatalogMenuEntry[] {
     entries.push({
       id: node.id,
       ...(node.kind !== undefined ? { kind: node.kind } : {}),
-      ...(node.for ? { for: node.for } : {}),
+      for: node.for,
     });
   }
 

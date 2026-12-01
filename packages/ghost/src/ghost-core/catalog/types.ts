@@ -11,7 +11,7 @@ export interface GhostCatalogNode {
   /** Filename slug: bare name, or the part after the first dot. */
   slug: string;
   /** Retrieval payload shown in gather: the situation or activity this guidance is for. */
-  for?: string;
+  for: string;
   body: string;
 }
 

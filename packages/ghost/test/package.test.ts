@@ -130,7 +130,7 @@ describe("ghost package", () => {
     );
   });
 
-  it("warns when a node has no for payload", async () => {
+  it("errors when a node has no for", async () => {
     await writeManifest(dir);
     await writeFile(
       join(dir, "principle.density.md"),
@@ -139,14 +139,13 @@ describe("ghost package", () => {
 
     const report = await lintGhostPackage(dir);
 
-    expect(report.errors).toBe(0);
-    // Undeclared cover + missing `for`.
-    expect(report.warnings).toBe(2);
+    expect(report.errors).toBe(1);
     expect(report.issues).toContainEqual(
       expect.objectContaining({
-        severity: "warning",
-        rule: "node-for-missing",
+        severity: "error",
+        rule: "node-invalid",
         path: "principle.density.md",
+        message: expect.stringContaining("`for` is required"),
       }),
     );
   });
@@ -166,21 +165,6 @@ describe("ghost package", () => {
         rule: "node-invalid",
         path: "principle.density.md",
       }),
-    );
-  });
-
-  it("does not warn about for payloads when every node has one", async () => {
-    await writeManifest(dir);
-    await writeFile(
-      join(dir, "principle.density.md"),
-      "---\nfor: Density stance.\n---\n\nUse density deliberately.\n",
-    );
-
-    const report = await lintGhostPackage(dir);
-
-    expect(report.errors).toBe(0);
-    expect(report.issues).not.toContainEqual(
-      expect.objectContaining({ rule: "node-for-missing" }),
     );
   });
 
