@@ -159,12 +159,6 @@ needs them, helping close the gap between model output and brand intent.
 | Guess whether drift began in selection or execution | Inspect the menu, selections, and local usage summary |
 | Review against memory | Add checks tied to the recorded guidance |
 
-To measure the effect on your own brand, use
-[context-control](https://github.com/block/ghost/tree/main/packages/context-control)
-to test selection and
-[steering-control](https://github.com/block/ghost/tree/main/packages/steering-control)
-to compare work made with and without a ghost package.
-
 ## Where ghost fits
 
 | Tool | Best used for |
@@ -220,8 +214,6 @@ for creating and updating guidance.
 | Path | Role |
 | --- | --- |
 | [`packages/ghost`](https://github.com/block/ghost/tree/main/packages/ghost) | The public CLI and agent skill bundle. Install this. |
-| [`packages/context-control`](https://github.com/block/ghost/tree/main/packages/context-control) | Tests whether agents select the right guidance. |
-| [`packages/steering-control`](https://github.com/block/ghost/tree/main/packages/steering-control) | Compares work made with and without a ghost package. |
 | [`vessels`](https://github.com/block/ghost/tree/main/vessels) | Starting workspaces for `ghost new`, one per platform. `vessels/html` is for plain HTML pages. |
 | [`examples/alder`](https://github.com/block/ghost/tree/main/examples/alder) | Alder, an example brand packaged for raw HTML and CSS work. |
 | [`apps/docs`](https://github.com/block/ghost/tree/main/apps/docs) | The project site and development log. |

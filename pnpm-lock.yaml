@@ -79,8 +79,6 @@ importers:
         specifier: ^5.7.0
         version: 5.9.3
 
-  packages/context-control: {}
-
   packages/ghost:
     dependencies:
       cac:
@@ -92,8 +90,6 @@ importers:
       zod:
         specifier: ^4.3.6
         version: 4.6.7
-
-  packages/steering-control: {}
 
   vessels:
     devDependencies:
