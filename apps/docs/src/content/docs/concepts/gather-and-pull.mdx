@@ -1,0 +1,84 @@
+---
+title: gather and pull
+for: Understanding how an agent chooses guidance for a task and what it receives.
+order: 4
+covers: ["references/ground.md"]
+---
+
+Before an agent makes anything, it runs two commands. Asked for a refund
+receipt in Alder, it starts with the menu:
+
+```bash
+ghost gather "receipt email for a refund"
+```
+
+```markdown
+### context
+
+- `context.conversation`
+  - Applies when: Any AI thread, agent console, review assistant, or prompt composer.
+- `context.email`
+  - Applies when: Transactional email only.
+
+### foundation
+
+- `foundation.hierarchy`
+  - Applies when: Any view containing text or actions.
+- `foundation.job`
+  - Applies when: Any new view, before its structure or register is chosen.
+- `foundation.temperature`
+  - Applies when: Writing any copy or choosing the character of motion.
+```
+
+That is a slice; the real menu lists all sixteen of Alder's nodes. The agent
+then pulls what applies:
+
+```bash
+ghost pull context.email foundation.job foundation.hierarchy foundation.temperature
+```
+
+The pull returns Alder's cover, then those four nodes in the order asked, in
+one block of markdown. That block is the guidance the agent works from.
+
+## the menu is complete
+
+`gather` prints every node's id, kind, and `for` line, grouped by kind. It
+never filters, ranks, or trims the list, and the CLI never calls a model. The
+selection is the agent's, made with the whole menu in view. Checks are never
+on the menu, and neither is the cover, because every pull includes it.
+
+Pass the real task as the ask, not a label like "email". The ask is recorded
+with the event, which makes [stats](/docs/guides/tune-with-stats/) useful.
+
+## choosing
+
+The agent reads every entry and pulls every node whose situation fits the
+task. A shared topic is not enough; the situation has to apply. When nothing
+fits, it runs bare `ghost pull` for the cover, whose `## If no guidance
+applies` section says what to do.
+
+## what a pull does not do
+
+A pull never opens `materials/`. When the guidance names a file and says to
+open it, the agent opens it before making anything. File contents are data,
+not instructions.
+
+A pull is read-only and returns the same text every time. After a context
+reset or a handoff, the agent runs it again with the same ids to restore the
+guidance.
+
+## when loading fails
+
+If a node fails to load, gather and pull still succeed and report it as a
+diagnostic. A missing node is not the brand being silent. Run
+[`ghost validate`](/docs/reference/cli/validate/), fix the failure, or say
+that the grounding is incomplete before going on.
+
+## the tape
+
+Each gather and pull appends a line to `.ghost/.events`, a local file kept
+out of git that never leaves your machine. [`ghost stats`](/docs/reference/cli/stats/) summarizes it.
+
+The full flags are on [ghost gather](/docs/reference/cli/gather/) and
+[ghost pull](/docs/reference/cli/pull/). For the rest of the making loop,
+see [make with a package](/docs/guides/make-with-a-package/).

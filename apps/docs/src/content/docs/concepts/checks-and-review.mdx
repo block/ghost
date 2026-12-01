@@ -1,0 +1,56 @@
+---
+title: checks and review
+for: Understanding how checks tie review instructions to guidance and what ghost review assembles.
+order: 5
+covers: []
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+Guidance steers the work before it exists. A check reviews it after. This is
+Alder's check for visible text:
+
+<Excerpt path="checks/copy.md" />
+
+`references` names the nodes the check judges against. The body tells a
+reviewing agent what to look for. ghost validates and carries checks; it never
+grades them.
+
+## never pulled
+
+Checks never appear in `gather` and never come back from `pull`. A list of
+rejected moves in front of an agent while it makes something makes those
+moves more likely. So bans live in checks, and pulled prose says what to do
+instead.
+
+## the review packet
+
+After the work exists, `ghost review` reads a diff and prints one packet:
+
+- the files the diff touches
+- every check, each with the prose of the nodes it references
+- any nodes named with `--node <id>`
+- the diff
+
+```bash
+ghost review --node foundation.temperature
+```
+
+The reviewing agent reads the packet and writes the findings. You decide what
+to change. Running linters is the vessel's job, not review's.
+
+In a workspace made by [`ghost new`](/docs/get-started/set-up-a-workspace/),
+the baseline commit means the diff holds only the agent's work.
+
+## add checks
+
+```bash
+ghost checks init
+```
+
+That scaffolds `.ghost/checks/` with one example. `ghost init --with checks`
+does the same during setup. Write a check when a rule can be seen in a diff;
+keep reasoning a reviewer has to weigh in the node.
+
+See [review a change](/docs/guides/review-a-change/) for the full loop and
+[ghost review](/docs/reference/cli/review/) for every flag.

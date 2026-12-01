@@ -1,0 +1,75 @@
+---
+title: nodes
+for: Understanding what a node holds, how its for line is read, and what belongs in its body.
+order: 2
+covers: ["references/nodes.md"]
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+A node is one brand decision with one situation it applies in. This is the
+start of Alder's node for conversation interfaces:
+
+<Excerpt path="context.conversation.md" lines={[1, 10]} />
+
+The `for` line names the situations. The body opens with the decision and
+the plausible alternative it rejects: not bubbles and avatars, but plain text
+on the page.
+
+## the for line
+
+The agent sees every node's `for` line on the menu and nothing else about it,
+so the line decides whether the node is ever pulled. Write the situation or
+activity, never an audience or a topic. Read it alone: a line that fits every
+brand or almost every task does not help the agent choose.
+
+- "Any AI thread, agent console, review assistant, or prompt composer."
+  selects a situation.
+- "Conversation design." names a topic, and fits too much.
+
+## the body
+
+Lead with the stance. Add only what the agent cannot get elsewhere: the
+condition the decision holds in, the files to use, and any open question.
+Most nodes need no headings.
+
+Route each claim by what enforces it:
+
+| Claim | Where it goes |
+| --- | --- |
+| Reasoning the agent carries into cases you did not foresee | the body |
+| A value: a color, a spacing step, a type size | a file under `materials/` that the body names |
+| A ban a reviewer can see in a diff | a check that references the node |
+
+A claim that fits none of these gets cut.
+
+## decisions, not adjectives
+
+A useful sentence rejects a plausible alternative. "We value clarity and
+trust" does not steer. "State what remains safe before asking the person to
+try again" does. Keep `never` and `always` for lines a person has confirmed.
+
+When the brand rejects a move, write the replacement in the same passage: not
+this, instead that, and how to recognize the switch. A ban alone makes the
+banned move more likely, because the agent holds it in mind without anything
+to do instead.
+
+## altitude
+
+Universal guidance is stated plainly. Narrower guidance names its condition:
+"in email, values are written out by hand." When a decision can flip, name
+what flips it. Scope never comes from a folder or a parent node.
+
+## gaps
+
+When the brand has not decided something, say so where the decision would go:
+
+```markdown
+Known gap: the radii. The open question is how round a control is, and how
+round a container is. Ask the brand owner; do not invent values. Until
+answered, use the provisional radii in `materials/values.css`.
+```
+
+The agent then knows what to use and that it is provisional.
+
+To write one, follow [write a node](/docs/guides/write-a-node/).

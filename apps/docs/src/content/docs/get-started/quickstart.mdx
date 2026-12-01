@@ -1,0 +1,103 @@
+---
+title: quickstart
+for: Installing ghost, creating a first package, and running one task against it.
+order: 2
+covers: ["SKILL.md"]
+---
+
+This page takes a repository from no package to one task made with brand
+guidance. It needs Node 20.19+ or 22.12+ and an agent that loads skills, such
+as Claude Code, Codex, Cursor, OpenCode, or Goose.
+
+## install
+
+Add ghost to the repository and install its skill for your agent.
+
+```bash
+npm install -D @design-intelligence/ghost
+npx ghost skill install
+```
+
+The skill teaches your agent how to set up and use ghost. If you use more
+than one agent, name the destination:
+
+```bash
+npx ghost skill install --agent claude
+```
+
+The other destinations are `cursor`, `codex`, `opencode`, and `goose`. See
+[ghost skill](/docs/reference/cli/skill/) for every flag.
+
+## create the package
+
+Ask your agent:
+
+```text
+Set up the ghost package for this repo.
+```
+
+It runs [`ghost init`](/docs/reference/cli/init/), which writes a starter
+package to `.ghost/`: a manifest, a `brand.md` cover, a few starter nodes, and
+a `materials/` folder with a values file and two example pages. The starter's
+answers are provisional. Share brand docs, examples you like, or corrections
+you keep making, and your agent drafts guidance from them for you to confirm.
+
+Check the result:
+
+```bash
+npx ghost validate
+```
+
+## record one decision
+
+Give your agent a decision and the situation it applies in:
+
+```text
+Record this decision as ghost guidance: a payment-failure message states
+the known fact and the recovery action. It never speculates about the cause.
+```
+
+The agent drafts a node such as `.ghost/payment-failure.md`:
+
+```markdown
+---
+for: Writing an email, error message, or support reply about a failed payment.
+---
+
+State what we know and what the customer can do next. "Your card was
+declined. Try another card or contact your bank." Do not guess at the
+reason, and do not imply fault.
+```
+
+The `for` line says when the decision applies. The body says what to do.
+Read the draft before you accept it.
+
+## run a task
+
+Now give your agent real work:
+
+```text
+Use the ghost guidance to write the email we send when a subscription
+renewal is declined.
+```
+
+Under that request, the agent runs two commands:
+
+```bash
+npx ghost gather "email for a declined subscription renewal"
+npx ghost pull payment-failure foundation.voice
+```
+
+`gather` prints every node with its `for` line. The agent picks every node
+that applies, and `pull` returns the cover and those nodes in full. When the
+guidance names a file, the agent opens it before writing. You judge the
+email.
+
+## next
+
+- [set up a workspace](/docs/get-started/set-up-a-workspace/) to give an
+  agent a fresh directory with a package and a lint.
+- [gather and pull](/docs/concepts/gather-and-pull/) for what the agent does
+  with the menu.
+- [author a package](/docs/guides/author-a-package/) to replace the starter
+  with your own decisions.

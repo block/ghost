@@ -1,0 +1,73 @@
+---
+title: materials
+for: Understanding which files belong under materials/ and how prose points the agent at them.
+order: 3
+covers: ["references/materials.md"]
+---
+
+Guidance says what to do. Some of what an agent needs is not prose: an exact
+color, a font file, a logo, the opening structure of a page. Those go under
+`materials/`, and a node names each one in the sentence that says when to
+open it.
+
+```markdown
+Use the full lockup when recognition matters. Open `materials/logo-lockups.svg`
+before placing a logo; copy the file, do not redraw it.
+```
+
+That sentence is the whole link. There is no list of files anywhere else.
+
+## what goes there
+
+| File | What it fixes | What it prevents |
+| --- | --- | --- |
+| values, such as `materials/values.css` | colors, sizes, durations, role names | plausible near-miss values |
+| a starting structure, such as `materials/example.html` | the opening layout | a generic structure winning the first lines |
+| fonts, images, logos | the assets themselves | substitutes and redrawn artwork |
+
+Components and styles that already live in your repository stay where they
+are. Name them by repository path. A Figma library, another repository, or an
+MCP server is named in prose the same way, with when to consult it.
+
+## the rules
+
+- Name a file by its package path, or a whole folder such as
+  `materials/fonts/`. The bare `materials/` root names nothing.
+- Name every file in some node. [`ghost validate`](/docs/reference/cli/validate/)
+  warns on a file no node names and errors on a named path that does not
+  exist.
+- State each fact once. A node names `materials/values.css` and never repeats
+  a value from it.
+- Keep guidance out of these files. They hold data; the prose says how to use
+  it.
+
+A pull never opens `materials/`. The agent opens a file only when the prose
+tells it to, so anything that must not be missed belongs in prose.
+
+## values for the web
+
+The conventional values file is `materials/values.css`: CSS custom properties
+only, grouped by role, with fonts and assets referenced by relative `url()`.
+A vessel links the file directly, so the file the agent reads is the file the
+page ships. ghost never generates, maps, or converts it.
+
+Write each file in the syntax the agent will emit. If the agent reads a nested
+JSON value but must write `var(--background)`, it rebuilds the mapping under
+pressure and near-miss names fill the gap.
+
+## starting structures
+
+A starting structure earns a file only when the opening layout itself must be
+copied. Write it in the target medium with real class or property names and
+`{placeholders}` for task facts, and commit only enough to fix the shape. The
+node that names it says which surface it opens, what to keep, and what
+changes with the task.
+
+A package can have none. If agents should compose fresh from values, say so in
+the prose.
+
+## copies drift
+
+A file repeats decisions the prose makes. When guidance changes, sweep
+`materials/` and the checks for names or literals the change stranded, and
+delete any file that costs more to maintain than it steers.

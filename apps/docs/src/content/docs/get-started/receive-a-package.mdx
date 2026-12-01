@@ -1,0 +1,57 @@
+---
+title: receive a package
+for: Using a ghost package someone else wrote, in a repository or workspace that did not create it.
+order: 4
+covers: ["SKILL.md"]
+---
+
+A package is a directory, so you receive it by copying it. Say a design team
+hands you `brand-pkg/`, a copy of their `.ghost/`.
+
+```bash
+npx ghost validate --package brand-pkg
+npx ghost skill install
+```
+
+Validation confirms the package loads whole: every node is well formed, every
+file the prose names exists, and every check points at a real node. The skill
+install teaches your agent the loop.
+
+## point ghost at it
+
+ghost looks for `.ghost/` in the working directory. To use another directory,
+pass `--package` or set `GHOST_PACKAGE_DIR`. The flag wins over the variable,
+and both win over `.ghost/`.
+
+```bash
+npx ghost gather "pricing page hero" --package brand-pkg
+npx ghost pull foundation.type context.marketing --package brand-pkg
+```
+
+If the copy is your repository's own package, put it in `.ghost/` and drop the
+flag.
+
+## keep the skill current
+
+After upgrading ghost, compare your installed skill with the one the new CLI
+ships:
+
+```bash
+npx ghost skill check --agent claude
+```
+
+Exit 0 means the files match. Exit 1 means a file is missing or differs.
+Review any local edits before you reinstall with `--force`. A match says
+nothing about which instructions a running agent session has already loaded;
+start a new session after reinstalling.
+
+## who decides what
+
+The package carries the brand's decisions. Your agent selects from them and
+does the work; you judge the result. When the package is silent on something
+the task needs, the agent should say so and follow the cover's own
+instructions for that case, not invent a brand decision. Send the gap back to
+the package's owners.
+
+To start a fresh directory with a received package and a lint, see
+[set up a workspace](/docs/get-started/set-up-a-workspace/).

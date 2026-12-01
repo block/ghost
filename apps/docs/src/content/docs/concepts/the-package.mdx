@@ -1,0 +1,90 @@
+---
+title: the package
+for: Understanding what lives in a .ghost/ directory and why it is flat.
+order: 1
+covers: ["SKILL.md"]
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+Here is Alder's package, trimmed:
+
+```text
+.ghost/
+├── manifest.yml
+├── index.md                    the cover
+├── foundation.job.md           a node of kind foundation
+├── foundation.type.md
+├── context.email.md            a node of kind context
+├── standard.model-defaults.md
+├── materials/
+│   ├── values.css
+│   ├── primitives.css
+│   ├── fonts/
+│   └── examples/
+└── checks/
+    └── copy.md
+```
+
+Every file at the top level except the manifest is guidance. `materials/`
+holds the plain files that guidance names. `checks/` holds review
+instructions that never reach the agent while it makes something.
+
+## the manifest
+
+<Excerpt path="manifest.yml" />
+
+`schema` is the format version. `id` names the package in workspace records
+and events. `cover` names the cover node, `brand` by convention. Alder uses
+`index`.
+
+## the cover
+
+The cover is the one node every pull includes, before any selected guidance.
+It holds what applies to every task: the brand's essence, which kind of node
+wins when two conflict, and what to do when nothing else applies. It is not on
+the menu, because it is never a choice.
+
+Something belongs on the cover only when a violation shows across the whole
+body of work. A violation you can see in one element belongs in that
+element's node. One you can see in one view belongs in a node about
+composition.
+
+## nodes and kinds
+
+Every other markdown file is a node: a `for` line in frontmatter and a prose
+body. A node's id is its filename without `.md`. The text before the first dot
+is its kind, so `foundation.job.md` has id `foundation.job` and kind
+`foundation`. A bare name such as `voice.md` has no kind.
+
+Kinds are a naming convention. Nothing declares them, and ghost attaches no
+behavior to them. Alder uses `foundation` for what holds in every view and
+`context` for what bends in one situation; another brand might use
+`principle`, `pattern`, or `asset`. See [nodes](/docs/concepts/nodes/).
+
+## flat on purpose
+
+The package has no hierarchy, no inheritance, and no links between nodes.
+Folders are allowed for browsing, but the agent reads one flat menu. A node's
+scope lives in its own `for` line and prose, so a node means the same thing
+wherever it sits and whatever else is in the package.
+
+## materials and checks
+
+Prose names files under `materials/` by path, such as `materials/values.css`,
+in the sentence that says when to open them. There is no list of files
+anywhere else. See [materials](/docs/concepts/materials/).
+
+Checks under `checks/` reference nodes by id and tell a reviewing agent what
+to look for in a diff. See [checks and review](/docs/concepts/checks-and-review/).
+
+## the rules that hold it together
+
+- Each fact is stated once. Prose names a values file and never restates its
+  values.
+- Bans live in checks, never in pulled prose.
+- Frontmatter on a node is `for` and nothing else.
+
+[`ghost validate`](/docs/reference/cli/validate/) enforces the shape. The
+full format is in the [package format](/docs/reference/package-format/)
+reference.
