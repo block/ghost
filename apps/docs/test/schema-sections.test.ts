@@ -30,9 +30,20 @@ describe("splitSchema on the real schema.md", () => {
 
   it("attributes every command bullet to its command", () => {
     expect(Object.keys(sections.commandBehavior).sort()).toEqual(
-      ["gather", "new", "pull", "review", "skill", "stats"].sort(),
+      [
+        "gather",
+        "init",
+        "new",
+        "pull",
+        "review",
+        "skill",
+        "stats",
+        "validate",
+      ].sort(),
     );
     expect(sections.commandBehavior.new).toContain("prepares a workspace");
+    expect(sections.commandBehavior.init).toContain("starter package");
+    expect(sections.commandBehavior.validate).toContain("exits 1");
     expect(sections.commandBehavior.skill).toContain("ghost skill check");
   });
 

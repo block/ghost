@@ -108,6 +108,22 @@ it does not grade them.
 
 ## Command behavior
 
+- `ghost init` writes the starter package to `.ghost/`, or to the exact
+  directory `--package` names: the manifest, a `.gitignore` for `.events`, a
+  `brand.md` cover, `standard.model-defaults`, foundation nodes, a
+  conversation context node, and `materials/` with `values.css` and two
+  example pages. Every answer in it is provisional. If any starter file
+  already exists it writes nothing and exits 2; `--force` overwrites. It takes
+  no positional arguments. `--with checks` then adds `checks/` as `ghost
+  checks init` does, skipping files that already exist.
+- `ghost validate [file]` checks the package against the format rules for the
+  manifest and cover, node frontmatter, named `materials/` paths, check shape
+  and references, and kind-prefix near misses. A check
+  reference to a node that does not exist is a warning. It prints one line
+  per issue with its severity and rule id, then the counts; `--format json`
+  emits the report. It exits 1 when there is any error and 0 otherwise, so
+  warnings never fail it. Given a file instead of a directory, it checks that
+  one file by kind: a manifest, a check, or a node.
 - `ghost new <dir> --vessel <src> [--packet <src>]` prepares a workspace. A
   vessel is the environment the work happens in, such as an HTML page with
   its lint, and says nothing about the brand.

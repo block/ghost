@@ -1,5 +1,5 @@
 ---
-import { getEntry, render } from "astro:content";
+import { getCollection, render } from "astro:content";
 import DocsLayout from "@/layouts/DocsLayout.astro";
 import { allDocsPages } from "@/lib/all-docs-pages";
 import { cliHref, cliPages, loadCliCommands, optionDefault } from "@/lib/cli-reference";
@@ -17,7 +17,11 @@ export async function getStaticPaths() {
 }
 
 const { command, page, tree } = Astro.props;
-const behavior = await getEntry("reference", `behavior/${command.name}`);
+// Not every command has a schema.md bullet; look it up without getEntry,
+// which logs a warning for each missing id.
+const behavior = (await getCollection("reference")).find(
+  (entry) => entry.id === `behavior/${command.name}`,
+);
 const Behavior = behavior ? (await render(behavior)).Content : null;
 ---
 
