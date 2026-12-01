@@ -6,6 +6,7 @@ import { join } from "node:path";
 // 2. Every class defined in primitives.css renders in at least one example.
 // 3. Example <style> blocks bind tokens, never raw colors, shadows, or timing.
 // 4. email.html's hex-transcription map stays in sync with values.css.
+// 5. Every dotted id in a materials comment names a node in the package.
 
 const MATERIALS_DIR = "examples/alder/.ghost/materials";
 const EXAMPLE_DIR = join(MATERIALS_DIR, "examples");
@@ -84,6 +85,40 @@ for (const cls of primitiveClasses) {
     failures.push(
       `undemonstrated class: .${cls} is defined in primitives.css but used in no example`,
     );
+  }
+}
+
+// 5. Node references: every dotted id in a materials comment names a node file.
+const PACKAGE_DIR = join(MATERIALS_DIR, "..");
+const nodeIds = new Set(
+  readdirSync(PACKAGE_DIR)
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => name.slice(0, -3)),
+);
+const FILE_EXTENSIONS = new Set(["css", "html", "md", "js", "json", "yml"]);
+const commentSources = [
+  { name: "values.css", content: tokensCss, comment: /\/\*([\s\S]*?)\*\//g },
+  {
+    name: "primitives.css",
+    content: primitivesCss,
+    comment: /\/\*([\s\S]*?)\*\//g,
+  },
+  ...exampleFiles.map(({ name, content }) => ({
+    name,
+    content,
+    comment: /<!--([\s\S]*?)-->/g,
+  })),
+];
+for (const { name, content, comment } of commentSources) {
+  for (const [, text] of content.matchAll(comment)) {
+    for (const [id, , suffix] of text.matchAll(
+      /\b([a-z]+)\.([a-z][a-z0-9-]*[a-z0-9])\b(?!\.[a-z])/g,
+    )) {
+      if (FILE_EXTENSIONS.has(suffix) || nodeIds.has(id)) continue;
+      failures.push(
+        `unknown node: ${name} names ${id}, which is not a node in the package`,
+      );
+    }
   }
 }
 
