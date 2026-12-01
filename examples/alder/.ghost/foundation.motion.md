@@ -10,7 +10,7 @@ The vocabulary is three durations and one ease, in `materials/values.css`.
 Fast confirms hover and press. Normal carries reveals, fades and small state
 changes. Slow is for spatial transitions the person needs to follow. Prefer
 opacity and small transforms, and confirm a hover with a change of color or
-background, never with lift.
+background while the element stays in place.
 
 Only loading loops, and only while work continues.
 
