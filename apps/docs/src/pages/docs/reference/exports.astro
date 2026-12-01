@@ -1,0 +1,54 @@
+---
+import { getEntry, render } from "astro:content";
+import DocsLayout from "@/layouts/DocsLayout.astro";
+import { allDocsPages, referencePage } from "@/lib/all-docs-pages";
+import { buildDocsTree } from "@/lib/docs-tree";
+import { sitePath } from "@/utils/paths";
+
+const tree = buildDocsTree(await allDocsPages());
+const page = referencePage("/docs/reference/exports/");
+const entry = await getEntry("reference", "embed-api");
+if (!entry) throw new Error("reference collection has no embed-api entry");
+const { Content } = await render(entry);
+
+const exportsList = [
+  ["@design-intelligence/ghost", "the common package and embedded-host operations"],
+  ["@design-intelligence/ghost/package", "package initialization, loading, validation, and resolution"],
+  ["@design-intelligence/ghost/embed", "model-free host integration"],
+  ["@design-intelligence/ghost/core", "lower-level schemas, parsers, and types"],
+  ["@design-intelligence/ghost/cli", "buildCli() and command discovery"],
+] as const;
+---
+
+<DocsLayout page={page} tree={tree}>
+  <p>
+    ghost ships one npm package with one bin, <code>ghost</code>. Hosts that
+    embed ghost import from its entry points instead of running the CLI.
+  </p>
+
+  <h2>entry points</h2>
+  <figure class="doc-figure rounded-squircle" aria-label="package entry points">
+    {exportsList.map(([path, role]) => (
+      <div class="doc-figure-row">
+        <code class="font-bold">{path}</code>
+        <div>{role}</div>
+      </div>
+    ))}
+  </figure>
+
+  <h2>embed api</h2>
+  <Content />
+  <p>
+    See <a href={sitePath("/docs/guides/embed-ghost/")}>embed ghost</a> for how
+    a host uses them.
+  </p>
+
+  <h2>environment</h2>
+  <p>
+    ghost reads the package in <code>.ghost/</code> by default.
+    <code>GHOST_PACKAGE_DIR</code> selects another directory, and
+    <code>--package &lt;dir&gt;</code> takes precedence over both. No API key is
+    required. Each run loads <code>.env</code> and <code>.env.local</code> from
+    the working directory.
+  </p>
+</DocsLayout>

@@ -1,0 +1,54 @@
+---
+import { getEntry, render } from "astro:content";
+import DocsLayout from "@/layouts/DocsLayout.astro";
+import { allDocsPages } from "@/lib/all-docs-pages";
+import { cliHref, cliPages, loadCliCommands } from "@/lib/cli-reference";
+import { buildDocsTree } from "@/lib/docs-tree";
+
+export async function getStaticPaths() {
+  const commands = loadCliCommands();
+  const pages = cliPages(commands);
+  const tree = buildDocsTree(await allDocsPages());
+  return commands.map((command) => {
+    const page = pages.find((candidate) => candidate.href === cliHref(command.name));
+    if (!page) throw new Error(`no docs page for ghost ${command.name}`);
+    return { params: { command: command.name }, props: { command, page, tree } };
+  });
+}
+
+const { command, page, tree } = Astro.props;
+const behavior = await getEntry("reference", `behavior/${command.name}`);
+const Behavior = behavior ? (await render(behavior)).Content : null;
+const formatDefault = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : String(value);
+---
+
+<DocsLayout page={page} tree={tree}>
+  <pre><code>ghost {command.rawName}</code></pre>
+
+  {command.options.length > 0 && (
+    <>
+      <h2>flags</h2>
+      <figure class="doc-figure rounded-squircle" aria-label={`flags for ghost ${command.name}`}>
+        {command.options.map((option) => (
+          <div class="doc-figure-row">
+            <code class="font-bold">{option.rawName}</code>
+            <div>
+              <p>{option.description}</p>
+              {formatDefault(option.default) && (
+                <p class="doc-annotation">default: <code>{formatDefault(option.default)}</code></p>
+              )}
+            </div>
+          </div>
+        ))}
+      </figure>
+    </>
+  )}
+
+  {Behavior && (
+    <>
+      <h2>behavior</h2>
+      <Behavior />
+    </>
+  )}
+</DocsLayout>

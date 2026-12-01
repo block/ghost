@@ -1,7 +1,8 @@
 name: Deploy to GitHub Pages
 
 # Builds apps/docs with DEPLOY_BASE=/ghost/ and uploads the static thesis,
-# development log, and RSS feed as the Pages artifact.
+# docs, development log, and RSS feed as the Pages artifact. The docs
+# reference reads the built CLI, so ghost builds first.
 
 on:
   push:
@@ -29,6 +30,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      - name: Build the ghost CLI
+        run: pnpm --filter @design-intelligence/ghost build
 
       - name: Build docs site (base=/ghost/)
         env:

@@ -31,6 +31,7 @@
     top: var(--doc-page-top);
     align-self: start;
     max-height: calc(100vh - var(--doc-page-top) - 4rem);
+    overflow-x: hidden;
     overflow-y: auto;
   }
 

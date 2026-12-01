@@ -1,0 +1,22 @@
+---
+import { getEntry, render } from "astro:content";
+import DocsLayout from "@/layouts/DocsLayout.astro";
+import { allDocsPages, referencePage } from "@/lib/all-docs-pages";
+import { buildDocsTree } from "@/lib/docs-tree";
+import { sitePath } from "@/utils/paths";
+
+const tree = buildDocsTree(await allDocsPages());
+const page = referencePage("/docs/reference/package-format/");
+const entry = await getEntry("reference", "package-format");
+if (!entry) throw new Error("reference collection has no package-format entry");
+const { Content } = await render(entry);
+---
+
+<DocsLayout page={page} tree={tree}>
+  <p>
+    This page is rendered from the skill bundle's <code>schema.md</code>, the same
+    reference your agent reads. Command behavior lives on each command's page,
+    such as <a href={sitePath("/docs/reference/cli/pull/")}>ghost pull</a>.
+  </p>
+  <Content />
+</DocsLayout>
