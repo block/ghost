@@ -221,6 +221,7 @@ describe("ghost.node/v1 schema", () => {
     expect(reparsed.report.errors).toBe(0);
     expect(reparsed.node?.frontmatter.materials).toEqual([
       "apps/docs/src/styles/marked-doc.css",
+      "apps/docs/src/styles/base.css",
       "apps/docs/src/styles/docs.css",
       "apps/docs/src/components/DocSection.astro",
       "apps/docs/src/components/docs/gather-demo.tsx",
