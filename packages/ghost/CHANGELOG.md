@@ -1,5 +1,21 @@
 # @design-intelligence/ghost
 
+## 0.36.0
+
+### Minor Changes
+
+- [#319](https://github.com/block/ghost/pull/319) [`c431513`](https://github.com/block/ghost/commit/c431513a76bb977c169cb3229e36fa2cb5659553) Thanks [@opdich](https://github.com/opdich)! - Load universal guidance with fingerprints, resolve material paths against their owning package, and include prerequisites and rule authority in pulls and reviews.
+
+### Patch Changes
+
+- [#319](https://github.com/block/ghost/pull/319) [`c431513`](https://github.com/block/ghost/commit/c431513a76bb977c169cb3229e36fa2cb5659553) Thanks [@opdich](https://github.com/opdich)! - Keep headings inside fenced Markdown examples from acting as guidance, check anchors, or glossary sections.
+
+- [#319](https://github.com/block/ghost/pull/319) [`c431513`](https://github.com/block/ghost/commit/c431513a76bb977c169cb3229e36fa2cb5659553) Thanks [@opdich](https://github.com/opdich)! - Open materials from standalone packages across repositories and use the installed skill to set up paired packages.
+
+- [#319](https://github.com/block/ghost/pull/319) [`c431513`](https://github.com/block/ghost/commit/c431513a76bb977c169cb3229e36fa2cb5659553) Thanks [@opdich](https://github.com/opdich)! - Validate both glossaries in a paired package and include each package's kind descriptions in gather.
+
+- [#319](https://github.com/block/ghost/pull/319) [`c431513`](https://github.com/block/ghost/commit/c431513a76bb977c169cb3229e36fa2cb5659553) Thanks [@opdich](https://github.com/opdich)! - Show guidance cited by offered review checks and its prerequisites together, with a check role in JSON.
+
 ## 0.35.2
 
 ### Patch Changes
