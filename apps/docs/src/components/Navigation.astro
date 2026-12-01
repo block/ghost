@@ -4,6 +4,7 @@ import { sitePath } from "@/utils/paths";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const pathname = Astro.url.pathname.replace(base, "") || "/";
 const rootActive = pathname === "/";
+const docsActive = pathname.startsWith("/docs");
 const logActive = pathname.startsWith("/log");
 ---
 
@@ -23,6 +24,18 @@ const logActive = pathname.startsWith("/log");
       ]}
     >
       root
+    </a>
+    <a
+      href={sitePath("/docs/")}
+      aria-current={docsActive ? "page" : undefined}
+      class:list={[
+        "flex min-h-9 items-center border-r border-[var(--doc-line)] px-[1.5ch] text-xs lowercase no-underline",
+        docsActive
+          ? "bg-[var(--doc-mark)] text-[var(--doc-on-mark)]"
+          : "text-[var(--doc-middle)] hover:bg-[var(--doc-mark-soft)] hover:text-foreground",
+      ]}
+    >
+      docs
     </a>
     <a
       href={sitePath("/log/")}

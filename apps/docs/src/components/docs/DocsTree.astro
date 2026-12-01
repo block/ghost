@@ -1,0 +1,36 @@
+---
+import type { DocsTree } from "@/lib/docs-tree";
+import { sitePath } from "@/utils/paths";
+
+interface Props {
+  tree: DocsTree;
+  current: string;
+}
+
+const { tree, current } = Astro.props;
+---
+
+<nav class="docs-tree" aria-label="docs">
+  {tree.map(({ group, pages }) => (
+    <div class="docs-tree-group">
+      <p class="docs-tree-label">{group.label}</p>
+      <ul>
+        {pages.map((page, index) => (
+          <>
+            {page.sublabel && page.sublabel !== pages[index - 1]?.sublabel && (
+              <li class="docs-tree-sublabel">{page.sublabel}</li>
+            )}
+            <li>
+              <a
+                href={sitePath(page.href)}
+                aria-current={page.href === current ? "page" : undefined}
+              >
+                {page.title}
+              </a>
+            </li>
+          </>
+        ))}
+      </ul>
+    </div>
+  ))}
+</nav>

@@ -30,3 +30,6 @@ notes/
 # Local Ghost selection event tapes
 **/.ghost/.events
 **/fingerprint/.events
+
+# brainstorming mockups
+.superpowers/

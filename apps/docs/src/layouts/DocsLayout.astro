@@ -1,0 +1,55 @@
+---
+import DocsTree from "@/components/docs/DocsTree.astro";
+import Base from "@/layouts/Base.astro";
+import { type DocsPage, type DocsTree as Tree, neighbors } from "@/lib/docs-tree";
+import "@/styles/docs-pages.css";
+import { sitePath } from "@/utils/paths";
+
+interface Props {
+  page: DocsPage;
+  tree: Tree;
+}
+
+const { page, tree } = Astro.props;
+const { prev, next } = neighbors(tree, page.href);
+---
+
+<Base title={`${page.title} · ghost docs`} description={page.for}>
+  <div class="docs-frame">
+    <aside class="docs-margin">
+      <div class="docs-margin-wide">
+        <DocsTree tree={tree} current={page.href} />
+      </div>
+      <details class="docs-margin-compact">
+        <summary>contents</summary>
+        <DocsTree tree={tree} current={page.href} />
+      </details>
+    </aside>
+
+    <article class="docs-column">
+      <h1 class="docs-title">{page.title}</h1>
+      <p class="docs-for">for: {page.for}</p>
+      <div class="docs-prose">
+        <slot />
+      </div>
+
+      {(prev || next) && (
+        <nav class="docs-pager rounded-squircle" aria-label="previous and next">
+          {prev ? (
+            <a href={sitePath(prev.href)} rel="prev">
+              <span class="doc-annotation">prev</span>
+              <span>{prev.title}</span>
+            </a>
+          ) : <span />}
+          {next ? (
+            <a href={sitePath(next.href)} rel="next" class="docs-pager-next">
+              <span class="doc-annotation">next</span>
+              <span>{next.title}</span>
+            </a>
+          ) : <span />}
+        </nav>
+      )}
+    </article>
+  </div>
+  <div class="h-24" aria-hidden="true"></div>
+</Base>

@@ -1,0 +1,23 @@
+---
+import { getCollection, render } from "astro:content";
+import DocsLayout from "@/layouts/DocsLayout.astro";
+import { allDocsPages } from "@/lib/all-docs-pages";
+import { buildDocsTree, entryToPage } from "@/lib/docs-tree";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs");
+  const tree = buildDocsTree(await allDocsPages());
+  return entries.map((entry) => {
+    const page = entryToPage(entry);
+    const slug = page.href === "/docs/" ? undefined : entry.id;
+    return { params: { slug }, props: { entry, page, tree } };
+  });
+}
+
+const { entry, page, tree } = Astro.props;
+const { Content } = await render(entry);
+---
+
+<DocsLayout page={page} tree={tree}>
+  <Content />
+</DocsLayout>

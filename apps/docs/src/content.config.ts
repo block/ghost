@@ -10,4 +10,14 @@ const log = defineCollection({
   }),
 });
 
-export const collections = { log };
+const docs = defineCollection({
+  loader: glob({ pattern: "**/*.mdx", base: "./src/content/docs" }),
+  schema: z.object({
+    title: z.string().min(1),
+    for: z.string().min(1),
+    order: z.number().int(),
+    covers: z.array(z.string()).default([]),
+  }),
+});
+
+export const collections = { log, docs };

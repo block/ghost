@@ -1,0 +1,84 @@
+---
+title: overview
+for: Deciding whether ghost fits your work and where to start reading.
+order: 1
+covers: ["SKILL.md"]
+---
+
+ghost keeps your brand's decisions in a folder of markdown files beside your
+code and assets. Before an agent makes something, it reads the decisions that
+apply to the task and opens the files they name. The agent does the making.
+ghost makes sure it starts from your brand instead of the average.
+
+A model generates the likeliest thing. ghost helps make your brand the
+likeliest thing.
+
+## what you write
+
+A ghost package is a `.ghost/` directory. Each brand decision is one markdown
+file with a `for` line, the situation it applies in, and a short body that says
+what to do.
+
+```markdown
+---
+for: Writing an email, error message, or support reply about a failed payment.
+---
+
+State what we know and what the customer can do next. "Your card was
+declined. Try another card or contact your bank." Do not guess at the
+reason, and do not imply fault.
+```
+
+The package also holds a cover, `brand.md`, with guidance every task
+receives, and a `materials/` folder for the values, examples, fonts, and images
+the prose names.
+
+```text
+.ghost/
+├── manifest.yml          package identity and cover
+├── brand.md              guidance every task receives
+├── foundation.voice.md   a broad brand decision
+├── payment-failure.md    guidance for one situation
+├── materials/            files the prose names
+└── checks/               optional review instructions
+```
+
+## what the agent does
+
+For each task, the agent asks ghost for the complete menu of decisions, picks
+every one whose situation applies, and pulls their full text.
+
+```text
+your task
+   │
+ghost gather    shows every decision with its for line
+   │
+your agent      selects every decision that applies
+   │
+ghost pull      delivers the cover and the selected decisions
+   │
+your agent      makes the work; you review the result
+```
+
+ghost never ranks the menu or chooses for the agent, and the CLI never calls a
+model. It works with the agent you already use: Claude Code, Codex, Cursor,
+OpenCode, or Goose.
+
+## what ghost does not do
+
+ghost does not learn your brand on its own. You supply and confirm the
+decisions; your agent can draft them from what you already have. ghost does
+not grade the result either. Optional checks give a reviewing agent
+instructions tied to specific decisions, and you still judge the work.
+
+## where to go next
+
+- [quickstart](/docs/get-started/quickstart/): install ghost, create a
+  package, and run a first task.
+- [the package](/docs/concepts/the-package/): what lives in `.ghost/` and why
+  it is flat.
+- [author a package](/docs/guides/author-a-package/): turn the brand material
+  you have into decisions an agent can use.
+- [alder](/docs/examples/alder/): a complete example package, file by file.
+
+For the argument behind ghost, read the [thesis](/).
