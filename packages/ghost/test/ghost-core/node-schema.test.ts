@@ -210,7 +210,7 @@ describe("ghost.node/v1 schema", () => {
 
   it("retains materials when serializing a parsed real fixture", () => {
     const raw = readFileSync(
-      resolve(REPO_ROOT, "packages/vessel-light/.ghost/foundation.shape.md"),
+      resolve(REPO_ROOT, "apps/docs/.ghost/visual-system.md"),
       "utf8",
     );
     const { node: doc, report } = parseNode(raw);
@@ -220,8 +220,10 @@ describe("ghost.node/v1 schema", () => {
     const reparsed = parseNode(serializeNode(doc as GhostNodeDocument));
     expect(reparsed.report.errors).toBe(0);
     expect(reparsed.node?.frontmatter.materials).toEqual([
-      "materials/tokens.css",
-      "materials/primitives.css",
+      "apps/docs/src/styles/marked-doc.css",
+      "apps/docs/src/styles/docs.css",
+      "apps/docs/src/components/DocSection.astro",
+      "apps/docs/src/components/docs/gather-demo.tsx",
     ]);
   });
 });
