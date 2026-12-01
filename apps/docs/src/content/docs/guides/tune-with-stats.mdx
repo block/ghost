@@ -1,0 +1,67 @@
+---
+title: tune with stats
+for: Finding nodes that are never pulled or pulled for the wrong tasks, and fixing their for lines.
+order: 5
+covers: ["references/steering-audit.md"]
+---
+
+Every gather and pull leaves a line in `.ghost/.events`, a local file kept
+out of git. `ghost stats` reads it and shows which guidance reaches the agent.
+
+## 1. use the package for real
+
+Run a handful of real tasks through your agent. Stats only mean something
+after the agent has gathered and pulled for actual work.
+
+## 2. read the summary
+
+```bash
+npx ghost stats
+```
+
+After three Alder tasks, a refund receipt, a pricing hero, and a settings
+page, the top of the report reads:
+
+```markdown
+- Events: 5
+- Gathers: 3
+- Pulls: 2
+- Pulls per gather: 0.67
+- Abandoned gathers: 1
+
+## Node hit rates
+
+| Node | Seen on menus | Pulled | Hit rate |
+|---|---:|---:|---:|
+| `context.editorial` | 3 | 1 | 33% |
+| `context.email` | 3 | 1 | 33% |
+| `foundation.job` | 3 | 1 | 33% |
+| `foundation.hierarchy` | 3 | 0 | 0% |
+```
+
+The report goes on with hit rates by kind, cold nodes, misses, and sequence
+observations.
+
+## 3. act on what it shows
+
+- **An abandoned gather** is a menu with no pull after it. The agent saw the
+  guidance and used none of it, not even the cover. Ask it why.
+- **A cold node** was offered and never pulled. Either no task needed it, or
+  its `for` line does not say when it applies. Above, `foundation.hierarchy`
+  applies to "any view containing text or actions" and still was not pulled
+  for any of three views. That is a selection failure worth a look.
+- **A miss** is a pulled id that does not exist, with the nearest real id
+  suggested. Repeated misses mean an id is hard to remember.
+- **A node pulled for the wrong tasks** has a `for` line that names a topic
+  instead of a situation. Narrow it.
+
+## 4. audit the whole package
+
+For a fuller pass, ask your agent for a steering audit. It reads
+`ghost validate`, `ghost gather --format json`, and `ghost stats --format json`,
+and reports, row by row, whether retrieval, replacements, values, patterns,
+checks, and the cover's silence posture are strong or missing, with the next
+move for each. It is a reading of the package, not a pass or fail.
+
+Stats are local and observational. Nothing blocks on them, and nothing leaves
+your machine.

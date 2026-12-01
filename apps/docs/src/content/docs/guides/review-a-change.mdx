@@ -1,0 +1,67 @@
+---
+title: review a change
+for: Setting up checks and reviewing a diff against the guidance it should follow.
+order: 4
+covers: []
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+This guide adds checks to a package and reviews one change with them.
+
+## 1. add the checks directory
+
+```bash
+npx ghost checks init
+```
+
+That writes `.ghost/checks/` with two starter checks and
+`example.md.example` to copy from.
+
+## 2. write a check for a rule you can see in a diff
+
+A check names the nodes it judges against and tells the reviewer what to look
+for. Alder's copy check reviews visible text against `foundation.temperature`:
+
+<Excerpt path="checks/copy.md" />
+
+Keep the reasoning in the node and the visible symptoms in the check. A check
+that restates its node adds nothing; one that names what a violation looks
+like in a diff gives the reviewer something to find.
+
+```bash
+npx ghost validate
+```
+
+Validation fails if a check references a node that does not exist.
+
+## 3. make the change
+
+Have your agent make the work. In a workspace made with `ghost new`, the
+baseline commit already separates the agent's work from the starting files.
+Elsewhere, commit or stage what came before so the diff holds only the
+change.
+
+## 4. assemble the packet
+
+```bash
+npx ghost review --node foundation.temperature
+```
+
+By default the diff is against `HEAD`. Use `--base <ref>` for another ref,
+or `--diff <path>` to read a diff from a file or stdin. The packet holds the
+touched files, every check with the prose of the nodes it references, the
+nodes you named, and the diff. The cover is not added unless you name it.
+
+## 5. judge
+
+The reviewing agent reads the packet and writes findings. ghost assigns no
+grade; you decide what to change. Run your linters separately; that is the
+vessel's job.
+
+If a finding keeps recurring, fix the guidance, not only the output: the
+node may need a sharper rejection or a condition. See
+[write a node](/docs/guides/write-a-node/).
+
+Every flag is on [ghost review](/docs/reference/cli/review/) and
+[ghost checks](/docs/reference/cli/checks/).

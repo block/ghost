@@ -1,0 +1,88 @@
+---
+title: embed ghost
+for: Loading a package, building the menu, and pulling guidance from inside another program instead of the CLI.
+order: 6
+covers: ["references/schema.md"]
+---
+
+A host that runs its own agent loop, such as an app builder or an MCP server,
+can do what `gather` and `pull` do without running the CLI.
+`@design-intelligence/ghost/embed` exposes the same operations as functions.
+It never calls a model.
+
+## 1. install
+
+```bash
+npm install @design-intelligence/ghost
+```
+
+## 2. load a snapshot
+
+```ts
+import { resolveGhostPackage } from "@design-intelligence/ghost/package";
+import { loadGhostSnapshot } from "@design-intelligence/ghost/embed";
+
+const paths = resolveGhostPackage(".ghost", process.cwd());
+const snapshot = await loadGhostSnapshot(paths);
+```
+
+The snapshot is frozen: the manifest, every node, every check, the cover's
+state, and the files that failed to load. Load it once and reuse it for many
+tasks.
+
+## 3. build the menu
+
+```ts
+import { gatherGhostPackage } from "@design-intelligence/ghost/embed";
+
+const menu = gatherGhostPackage(snapshot, { ask: "receipt email for a refund" });
+// menu.nodes: [{ id, kind?, for? }], the cover excluded
+// menu.instruction: how the model should select
+// menu.diagnostics: files that failed to load
+```
+
+Hand `menu.nodes` and `menu.instruction` to your model as they are. Do not
+filter or rank the list; the selection is the model's.
+
+## 4. pull the selection
+
+```ts
+import { pullGhostNodes } from "@design-intelligence/ghost/embed";
+
+const pulled = pullGhostNodes(snapshot, {
+  ids: ["context.email", "foundation.job"],
+});
+// pulled.cover: the cover's state and body
+// pulled.nodes: [{ id, kind?, for?, body }] in the order asked
+// pulled.missed: unknown ids, each with suggested near matches
+```
+
+Give the model the cover first, then the nodes. Like the CLI, a pull never
+reads `materials/`; your host opens a named file when the guidance says to.
+A manifest cover that matches no node throws.
+
+## 5. record events, if you want stats
+
+The embed functions write nothing. To feed `ghost stats`, stamp each event
+and append it as one JSON line to the package's `.events` file:
+
+```ts
+import { appendFile } from "node:fs/promises";
+import { join } from "node:path";
+import { stampGhostEvent } from "@design-intelligence/ghost/embed";
+
+const event = stampGhostEvent({
+  event: "pull",
+  ids: [...pulled.ids],
+  missed: [...pulled.missed],
+});
+await appendFile(join(paths.packageDir, ".events"), `${JSON.stringify(event)}\n`);
+```
+
+## 6. check for loading failures
+
+A non-empty `diagnostics` list means guidance is missing from the menu, not
+that the brand is silent. Surface it, or run `ghost validate` on the package
+before claiming the work is grounded.
+
+Every entry point and type is listed on [exports](/docs/reference/exports/).

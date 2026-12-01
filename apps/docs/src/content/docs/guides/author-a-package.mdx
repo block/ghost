@@ -1,0 +1,108 @@
+---
+title: author a package
+for: Turning brand material and repeated feedback into a package of confirmed decisions, or adapting a starter.
+order: 1
+covers: ["references/authoring.md"]
+---
+
+A package grows one confirmed decision at a time. Your agent drafts; you
+decide what becomes guidance. This guide walks the loop your agent follows
+with the installed skill, so you know what it will ask and what to answer.
+
+## start from where you are
+
+| You have | First move |
+| --- | --- |
+| no package | run `ghost init`, then capture one repeated decision |
+| a starter package | treat every inherited answer as provisional; see [adapt a starter](#adapt-a-starter) |
+| an existing package | run `ghost validate`, then gather and pull the nodes a change could affect before proposing edits |
+
+Don't try to write the whole brand in one pass. One grounded node beats an
+empty catalog.
+
+## the loop
+
+1. **Name the decision that keeps coming back.** The checkout that is always
+   flagged for trust, the voice that is always re-toned, the empty state that
+   is always rewritten. Start there.
+
+2. **Bring evidence.** Words, screenshots, links, shipped work you are proud
+   of, brand documents, rejected work. Your agent opens each one before using
+   it and says when it cannot. Code shows where things are and how they
+   behave; it does not show intent, and what a repository repeats may be
+   legacy.
+
+3. **Separate what was seen from what was decided.** The agent keeps
+   observations and its own inferences in the conversation, outside
+   `.ghost/`. Only a decision you confirm, with its condition and scope, goes
+   into a node.
+
+4. **Reconcile with what exists.** For each proposed decision, the agent
+   compares it with the guidance already there:
+
+   | Verdict | Change |
+   | --- | --- |
+   | confirms | usually none |
+   | sharpens or extends | edit the existing node |
+   | introduces a distinct purpose | one new node |
+   | contradicts | show both and ask whether to keep, condition, replace, or remove |
+   | obsoletes | remove or replace, once you confirm |
+   | implementation only | a file under `materials/`, if prose already explains it |
+
+   The order of preference is no change, then a file, then an edit, then a
+   new node. Contradictions are never resolved silently.
+
+5. **Review a small proposal.** Before editing, the agent shows the evidence,
+   the node affected, the verdict, and the change. Accept, correct, narrow,
+   reject, mark it legacy, or defer it. Only what you accept is written.
+
+6. **Validate and review the diff.**
+
+   ```bash
+   npx ghost validate
+   git diff .ghost/
+   ```
+
+   Fix errors. Treat each warning as a decision to make. Uncommitted edits are
+   drafts; your ordinary Git review is the approval.
+
+## questions worth answering
+
+The agent asks only what changes guidance:
+
+- What should this brand never become, and what replaces that default?
+- Who is acting, and what are they trying to finish?
+- Which shipped moments show the brand at its best?
+- Which decision is universal, and which reverses in a named situation?
+- What would make this guidance wrong six months from now?
+
+## adapt a starter
+
+`ghost init` writes answers that are deliberately provisional. Adapt them in
+this order, in one sitting if you can, because a half-adapted package can
+contradict itself:
+
+1. Change the `id` in `manifest.yml` when you take ownership. Do this
+   yourself; ownership is not the agent's call.
+2. Replace the cover's scaffolding with your shared stance and the refusals
+   only your brand makes.
+3. Answer each foundation's `Known gap` with a decision you approve, then
+   delete the gap.
+4. Replace the provisional values in `materials/values.css`, or point the
+   foundations at your repository's own values file.
+5. Replace `materials/example.html` with work you kept, and say in its header
+   what it shows and what is incidental.
+6. Retune the context nodes once the foundations are real.
+7. In `standard.model-defaults`, delete each heading your brand legitimately
+   does, with the `median-tells` check flag that names it.
+8. Rewrite checks so every flag matches a decision in the guidance.
+9. Run `ghost validate`.
+
+## what to refuse
+
+- Guidance derived from code, frequency, or a brand deck alone.
+- Scratch notes or unconfirmed observations inside `.ghost/`.
+- Regenerating an existing package because new evidence arrived.
+- A new node when a focused edit keeps the existing purpose.
+
+For the craft of one node, see [write a node](/docs/guides/write-a-node/).

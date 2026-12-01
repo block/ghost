@@ -1,0 +1,93 @@
+---
+title: write a node
+for: Drafting or revising one node so it is selected for the right tasks and forces a real decision.
+order: 2
+covers: ["references/nodes.md"]
+---
+
+This guide drafts one node from a repeated correction. Say reviewers keep
+sending back performance dashboards that look like every other SaaS product:
+rounded cards, gradients, a wall of equal metrics.
+
+## 1. write the situation
+
+Start with the `for` line, because it alone decides whether the node is
+pulled. Name the situation, not a topic or an audience.
+
+```markdown
+---
+for: Building or reviewing a performance dashboard.
+---
+```
+
+Read it alone. If it would fit every brand or almost every task, narrow it.
+
+## 2. lead with the decision and what it rejects
+
+Write what to do, the plausible default it replaces, and how to tell the
+switch happened, in one passage:
+
+```markdown
+Not rounded cards, celebratory gradients, and a wall of equal metrics.
+Instead use one accountable fact, its evidence, and one priced next action on a
+flat surface. Recognize the switch: removing the logo should not leave a generic
+SaaS dashboard behind.
+```
+
+A rejection with no replacement makes the rejected move more likely. Always
+name the replacement.
+
+## 3. route each remaining claim
+
+Ask three questions of the draft: why (the stance), with what (the files the
+agent can open), and how it is assembled (the structure that must hold).
+Then send each claim where it is enforced:
+
+- reasoning the agent must carry into new cases stays in the body
+- values go in a file under `materials/`, which the body names and never
+  restates
+- bans a reviewer can see in a diff go in a check that references this node
+
+If a claim fits none of these, cut it.
+
+## 4. bind and open
+
+If the node describes a reusable structure, say what is fixed and what is
+free. Bound: what appears first, exactly once, or never competes for
+attention. Open: where the agent may choose, such as the form of the
+evidence or the secondary content. Everything bound is a template; nothing
+bound is a mood. Add a starting structure under `materials/` only when the
+opening layout itself must be copied.
+
+## 5. state gaps instead of guessing
+
+If the brand has not decided something the node needs, write the gap where
+the decision goes: name it, say to ask the brand owner, and name the
+provisional value to use until then.
+
+## 6. test the draft
+
+| Question | A weak answer means |
+| --- | --- |
+| Can you name the human words or evidence behind it? | go back to the person |
+| Does the `for` line select a real situation? | sharpen it |
+| Does the body reject a plausible alternative? | it does not steer yet |
+| Is it universal on purpose, or conditioned? | add the condition |
+| Is it free of starter prose and filler? | cut the residue |
+
+Cut words like "elevate", "delight", "seamless", "generally", and "where
+possible". Keep `never` and `always` only for lines a person confirmed.
+
+## when the agent keeps getting it wrong
+
+| If the agent keeps... | Write... |
+| --- | --- |
+| missing the guidance | a sharper `for` line, or move universal guidance to the cover |
+| inventing values | a values file the node names, or a stated gap |
+| producing generic output | a rejection with its replacement, plus an explained example |
+| choosing the wrong structure | a bound and open pattern, and maybe a starting structure |
+| crossing a hard line | the line in prose, plus a check |
+| applying guidance too broadly | a condition, or what reverses it |
+
+Then run `npx ghost validate` and review the diff. To see whether the node
+is pulled when it should be, see [tune with stats](/docs/guides/tune-with-stats/).

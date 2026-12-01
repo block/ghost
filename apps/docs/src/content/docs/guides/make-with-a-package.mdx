@@ -1,0 +1,72 @@
+---
+title: make with a package
+for: Making a page, screen, email, or other rendered work from a package and checking it before review.
+order: 3
+covers: ["references/making.md", "references/ground.md"]
+---
+
+The installed skill gives your agent one loop for anything with a rendered
+form: ground, make, verify. This guide follows it for an Alder receipt email,
+so you know what to expect and what to ask for.
+
+## 1. ground
+
+The agent gathers with the real task and pulls everything that applies:
+
+```bash
+npx ghost gather "receipt email for a refund"
+npx ghost pull context.email foundation.job foundation.hierarchy foundation.temperature
+```
+
+Then it opens the files the guidance names: the values it will emit against,
+the matching example, the component it will reuse. It cites the rest by path
+and says which files it could not open. For a logo or other asset, it copies
+the file rather than redrawing it.
+
+See [gather and pull](/docs/concepts/gather-and-pull/) for how selection
+works.
+
+## 2. make
+
+When the guidance names a starting structure for the surface, the agent
+starts from it and fills it with the task. Otherwise it builds from the
+pulled guidance directly.
+
+Where a named file governs a choice, the agent uses it. It does not pick a
+plausible color, font, or component instead. It keeps what an example's node
+says to keep, changes what belongs to the task, and uses the example only in
+the situation it covers.
+
+## 3. verify in two tracks
+
+The agent renders the work with whatever the environment has: a browser, a
+preview, screenshots, Storybook.
+
+- **Measure** what software can measure: overflow, overlap, contrast, touch
+  targets, focus order, required content.
+- **Look** at the render for visual priority, density, balance, and generic
+  tells, against the pulled guidance.
+
+A passing test is not proof that the surface feels right, and a good look is
+not proof that nothing overflows. It checks the states the guidance cares
+about: long headlines, missing images, sparse and dense data, errors,
+loading.
+
+## 4. repair, within a budget
+
+Two repair passes after the first render, a third only for one clear,
+bounded fix. If that fails, the agent stops patching, re-reads the guidance,
+or asks you.
+
+## 5. review and report
+
+With checks installed, the agent runs `ghost review` with the nodes that
+governed the change. See [review a change](/docs/guides/review-a-change/).
+Then it reports what it made, which node ids governed it, what it verified
+and how, what stayed provisional, and what it did not open.
+
+## when it cannot render
+
+If the agent has no way to render, it should say that visual verification
+did not happen, not infer success from source. A narrow claim it can back is
+worth more than broad confidence it cannot.
