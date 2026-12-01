@@ -12,6 +12,7 @@ export default defineConfig({
   base,
   integrations: [mdx(), react()],
   markdown: {
+    syntaxHighlight: false,
     rehypePlugins: [[rehypeBaseLinks, { base }]],
   },
   vite: {

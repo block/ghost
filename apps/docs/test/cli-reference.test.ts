@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cliPages, loadCliCommands } from "../src/lib/cli-reference";
+import {
+  cliPages,
+  loadCliCommands,
+  optionDefault,
+} from "../src/lib/cli-reference";
 
 describe("cli reference pages", () => {
   const commands = loadCliCommands();
@@ -27,5 +31,20 @@ describe("cli reference pages", () => {
     expect(manifest?.sublabel).toBe("advanced");
     const orders = pages.map((p) => p.order);
     expect(manifest?.order).toBe(Math.max(...orders));
+  });
+
+  it("shows no default for a negated flag", () => {
+    const pull = commands.find((command) => command.name === "pull");
+    const noEvents = pull?.options.find((o) => o.rawName === "--no-events");
+    expect(noEvents).toBeDefined();
+    expect(optionDefault(noEvents as NonNullable<typeof noEvents>)).toBeNull();
+  });
+
+  it("shows a value flag's default", () => {
+    const pull = commands.find((command) => command.name === "pull");
+    const format = pull?.options.find((o) => o.rawName.startsWith("--format"));
+    expect(optionDefault(format as NonNullable<typeof format>)).toBe(
+      "markdown",
+    );
   });
 });

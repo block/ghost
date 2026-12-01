@@ -187,8 +187,8 @@
   overflow-x: auto;
   border: 1px solid var(--doc-line);
   border-radius: 12px;
-  background: transparent !important;
-  color: var(--doc-text) !important;
+  background: transparent;
+  color: var(--doc-text);
 }
 
 .docs-prose blockquote {

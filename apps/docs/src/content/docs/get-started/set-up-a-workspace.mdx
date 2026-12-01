@@ -9,7 +9,7 @@ A workspace is a directory an agent works in, holding two things copied from
 elsewhere: a vessel and a packet.
 
 ```bash
-ghost new my-page \
+npx ghost new my-page \
   --vessel "https://github.com/block/ghost#main:vessels/html" \
   --packet "https://github.com/block/ghost#main:examples/alder"
 ```
@@ -43,12 +43,14 @@ A source is a local directory or a git URL. A git URL can end in `#ref`,
 path is a directory in the repository.
 
 ```bash
-ghost new my-page --vessel vessels/html
-ghost new my-page --vessel "https://github.com/block/ghost#main:vessels/html"
+npx ghost new my-page --vessel vessels/html --packet examples/alder
+npx ghost new my-page --vessel "https://github.com/block/ghost#main:vessels/html"
 ```
 
-The first copies a local directory, such as a clone of the ghost repository.
-The second copies the same directory from the `main` branch.
+The first copies two local directories, such as those in a clone of the ghost
+repository. The second copies the vessel from the `main` branch and, with no
+`--packet`, uses the package in the current directory's `.ghost/`; ghost stops
+with an error if there is none.
 
 From a git work tree, ghost copies what git keeps: tracked files and untracked
 files that are not ignored.

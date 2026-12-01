@@ -33,7 +33,9 @@ like in a diff gives the reviewer something to find.
 npx ghost validate
 ```
 
-Validation fails if a check references a node that does not exist.
+Validation warns, and still exits 0, when a check references a node that
+does not exist. Treat the warning as a decision: fix the reference, or delete
+the flag if you removed the rule from the node.
 
 ## 3. make the change
 

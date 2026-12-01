@@ -2,7 +2,7 @@
 import { getEntry, render } from "astro:content";
 import DocsLayout from "@/layouts/DocsLayout.astro";
 import { allDocsPages } from "@/lib/all-docs-pages";
-import { cliHref, cliPages, loadCliCommands } from "@/lib/cli-reference";
+import { cliHref, cliPages, loadCliCommands, optionDefault } from "@/lib/cli-reference";
 import { buildDocsTree } from "@/lib/docs-tree";
 
 export async function getStaticPaths() {
@@ -19,8 +19,6 @@ export async function getStaticPaths() {
 const { command, page, tree } = Astro.props;
 const behavior = await getEntry("reference", `behavior/${command.name}`);
 const Behavior = behavior ? (await render(behavior)).Content : null;
-const formatDefault = (value: unknown) =>
-  value === null || value === undefined || value === "" ? null : String(value);
 ---
 
 <DocsLayout page={page} tree={tree}>
@@ -35,8 +33,8 @@ const formatDefault = (value: unknown) =>
             <code class="font-bold">{option.rawName}</code>
             <div>
               <p>{option.description}</p>
-              {formatDefault(option.default) && (
-                <p class="doc-annotation">default: <code>{formatDefault(option.default)}</code></p>
+              {optionDefault(option) && (
+                <p class="doc-annotation">default: <code>{optionDefault(option)}</code></p>
               )}
             </div>
           </div>

@@ -8,6 +8,7 @@ export type CliOption = {
   rawName: string;
   description: string;
   default: unknown;
+  negated?: boolean;
 };
 
 export type CliCommand = {
@@ -43,4 +44,15 @@ export function cliPages(commands: CliCommand[]): DocsPage[] {
     order: 10 + index,
     ...(command.group === "advanced" ? { sublabel: "advanced" } : {}),
   }));
+}
+
+// The default to print beside a flag, or null for none. A negated flag such
+// as --no-events stores the default of the positive option, so it has none
+// of its own to show.
+export function optionDefault(option: CliOption): string | null {
+  if (option.negated) return null;
+  const value = option.default;
+  return value === null || value === undefined || value === ""
+    ? null
+    : String(value);
 }

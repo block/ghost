@@ -13,9 +13,10 @@ npx ghost validate --package brand-pkg
 npx ghost skill install
 ```
 
-Validation confirms the package loads whole: every node is well formed, every
-file the prose names exists, and every check points at a real node. The skill
-install teaches your agent the loop.
+Validation fails when a node is malformed or a file the prose names is
+missing. It warns, and still exits 0, when a check references a node that does
+not exist or a file under `materials/` is named by no node, so read the
+warnings too. The skill install teaches your agent the loop.
 
 ## point ghost at it
 

@@ -63,20 +63,26 @@ A manifest cover that matches no node throws.
 
 ## 5. record events, if you want stats
 
-The embed functions write nothing. To feed `ghost stats`, stamp each event
-and append it as one JSON line to the package's `.events` file:
+The embed functions write nothing. To feed `ghost stats`, stamp a `gather`
+event for each menu and a `pull` event for each pull, and append each as one
+JSON line to the package's `.events` file. Stats count what was offered from
+the gather events, so pull events alone report every node as never seen.
 
 ```ts
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stampGhostEvent } from "@design-intelligence/ghost/embed";
 
-const event = stampGhostEvent({
-  event: "pull",
-  ids: [...pulled.ids],
-  missed: [...pulled.missed],
+const tape = join(paths.packageDir, ".events");
+const record = (event: Parameters<typeof stampGhostEvent>[0]) =>
+  appendFile(tape, `${JSON.stringify(stampGhostEvent(event))}\n`);
+
+await record({
+  event: "gather",
+  ask: menu.ask,
+  menu: menu.nodes.map((node) => node.id),
 });
-await appendFile(join(paths.packageDir, ".events"), `${JSON.stringify(event)}\n`);
+await record({ event: "pull", ids: [...pulled.ids], missed: [...pulled.missed] });
 ```
 
 ## 6. check for loading failures
