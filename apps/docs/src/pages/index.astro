@@ -5,6 +5,7 @@ import Hero from "@/components/Hero.astro";
 import SectionWrapper from "@/components/SectionWrapper.astro";
 import { guidanceExamples } from "@/data/guidance-examples";
 import Base from "@/layouts/Base.astro";
+import { sitePath } from "@/utils/paths";
 const fragments = [
   ["product", "components, tokens, interaction patterns, UI copy"],
   ["marketing", "campaign systems, messaging frameworks, asset libraries"],
@@ -331,6 +332,11 @@ const steeringDiagnoses = [
                 </p>
               </div>
             </DocSection>
+
+            <p class="mt-16 max-w-[54ch] border-t border-[var(--doc-line)] pt-8">
+              To install ghost and write a package, read the
+              <a class="underline underline-offset-2" href={sitePath("/docs/")}>docs</a>.
+            </p>
 
             <div class="h-24" aria-hidden="true"></div>
           </SectionWrapper>

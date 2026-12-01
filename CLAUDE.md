@@ -98,7 +98,7 @@ edits and checks.
 | `packages/ghost` | yes: `@design-intelligence/ghost` | The public package. Ships the `ghost` CLI, node authoring, corpus validation, gather/pull/stats, review packet assembly, and the unified skill bundle. Shared runtime lives in `packages/ghost/src/ghost-core`. |
 | `vessels/html` | no | The HTML vessel for `ghost new`: an empty page linking `.ghost/materials/values.css`, `AGENTS.md` (imported by a one-line `CLAUDE.md`), and a lint that checks linked `.ghost/` paths and runs stylelint. `vessels/` holds one directory per vessel; its README and `package.json` are not copied. |
 | `examples/alder` | no | Alder, an example brand: a portable `.ghost/` package for agents writing raw HTML/CSS. No build, no dependencies. |
-| `apps/docs` | no | Public thesis site and development log. |
+| `apps/docs` | no | Public thesis site, product docs, and development log. |
 
 ## CLI Commands
 
