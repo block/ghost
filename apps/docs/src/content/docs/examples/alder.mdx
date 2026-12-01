@@ -1,0 +1,81 @@
+---
+title: alder
+for: Seeing what a complete ghost package looks like, file by file.
+order: 1
+covers: []
+---
+
+import Excerpt from "@/components/docs/Excerpt.astro";
+
+Alder is an example brand that ships in the ghost repository: a quiet product
+language for agents writing raw HTML and CSS. It has no build and no
+dependencies. Every excerpt below is read from
+[`examples/alder/.ghost/`](https://github.com/block/ghost/tree/main/examples/alder/.ghost)
+when this site is built, so what you see is what an agent pulls.
+
+## the manifest
+
+The manifest names the package and its cover. Alder's cover is `index.md`
+rather than the conventional `brand.md`.
+
+<Excerpt path="manifest.yml" />
+
+## the cover
+
+Every pull starts with the cover. Alder's does four things: it names the two
+files every view is built from, makes the reader's job the first decision,
+says how foundations and contexts relate, and ends with what to do when
+nothing else applies.
+
+<Excerpt path="index.md" />
+
+## a foundation
+
+Foundations hold in every Alder view. `foundation.job` is the first decision
+the cover asks for. Its `for` line applies to any new view, so an agent pulls
+it for almost every task. The body routes each job to a worked example in
+`materials/examples/` and names the moves that keep a view honest about its
+job.
+
+<Excerpt path="foundation.job.md" />
+
+## a context
+
+A context bends the foundations for one situation. `context.email` reverses
+Alder's main rule: outside email, values come from custom properties; inside
+email, they are transcribed by hand, because email clients ignore custom
+properties. The `for` line is narrow on purpose, so the menu only offers it
+when the task is an email.
+
+<Excerpt path="context.email.md" />
+
+## the values
+
+The prose names `materials/values.css` and never restates a value. The file
+is the single place a color, radius, gap, or type size is decided.
+
+<Excerpt path="materials/values.css" lines={[59, 96]} />
+
+## a check
+
+Checks never reach the agent while it makes something. After the work
+exists, `ghost review` hands a reviewing agent each check with the guidance
+it references. `checks/copy.md` reviews visible text against the voice in
+`foundation.temperature`.
+
+<Excerpt path="checks/copy.md" />
+
+## try it
+
+Prepare a workspace with the HTML vessel and Alder as its packet:
+
+```bash
+ghost new my-page \
+  --vessel "https://github.com/block/ghost#main:vessels/html" \
+  --packet "https://github.com/block/ghost#main:examples/alder"
+```
+
+Then ask your agent for a page. It runs `ghost gather`, pulls the nodes that
+apply, and builds from Alder's values and primitives. See
+[set up a workspace](/docs/get-started/set-up-a-workspace/) for what
+`ghost new` writes.

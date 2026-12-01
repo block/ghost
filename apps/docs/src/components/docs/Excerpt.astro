@@ -1,0 +1,19 @@
+---
+import { readAlderExcerpt } from "@/lib/package-excerpt";
+
+interface Props {
+  path: string;
+  lines?: [number, number];
+}
+
+const { path, lines } = Astro.props;
+const text = readAlderExcerpt(path, { lines });
+const range = lines ? ` · lines ${lines[0]} to ${lines[1]}` : "";
+---
+
+<figure class="doc-figure rounded-squircle docs-excerpt">
+  <figcaption class="doc-figure-caption">
+    <code>.ghost/{path}</code>{range}
+  </figcaption>
+  <pre><code>{text}</code></pre>
+</figure>

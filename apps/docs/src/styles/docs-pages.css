@@ -258,3 +258,13 @@
 .docs-pager-next {
   text-align: right;
 }
+
+/* excerpt: a real package file inside one specimen frame */
+
+.docs-prose .docs-excerpt pre {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  white-space: pre-wrap;
+}
