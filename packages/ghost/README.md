@@ -73,29 +73,30 @@ that exchange portable, inspectable, and repeatable across agents and models.
 Requires Node 20.19+ or 22.12+.
 
 ```bash
-npm install -D @design-intelligence/ghost
-npx ghost skill install
+npm install -g @design-intelligence/ghost
+ghost skill install
 ```
 
 The skill teaches your agent how to set up and use ghost. If you use several
 agents, choose a destination explicitly:
 
 ```bash
-npx ghost skill install --agent claude
-npx ghost skill install --agent cursor
-npx ghost skill install --agent codex
-npx ghost skill install --agent opencode
-npx ghost skill install --agent goose
+ghost skill install --agent claude
+ghost skill install --agent cursor
+ghost skill install --agent codex
+ghost skill install --agent opencode
+ghost skill install --agent goose
 ```
 
-Then ask your agent to create the package:
+Then ask your agent to start a brand:
 
 ```text
-Set up the ghost package for this repo.
+Start a new brand with ghost in a folder called acme.
 ```
 
-Your agent runs `ghost init` and creates starter guidance in `.ghost/`. Treat
-those starting answers as provisional until you accept or replace them. Share
+Your agent runs `ghost new acme --vessel "https://github.com/block/ghost#main:vessels/html"`,
+which makes `acme/` with an HTML page, a lint, and the starter package in
+`.ghost/`. Open your agent in `acme/`. Treat those starting answers as provisional until you accept or replace them. Share
 existing brand docs, examples you like, or corrections you keep making. Your
 agent can turn them into guidance for you to confirm.
 
@@ -194,17 +195,16 @@ agent to assess. Checks never enter the generation menu.
 ## CLI
 
 ```bash
-npx ghost init              # create a starter package
-npx ghost new <dir> --vessel <src>  # prepare a workspace with the package
-npx ghost validate          # check guidance and review checks
-npx ghost gather "<task>"   # show the complete guidance menu
-npx ghost pull <id>         # read selected guidance and the cover
-npx ghost review            # assemble a review packet for a diff
-npx ghost stats             # summarize local usage
-npx ghost skill install     # install the agent skill
+ghost new <dir> --vessel <src>  # a workspace: a vessel and a package, the starter by default
+ghost validate                  # check guidance and review checks
+ghost gather "<task>"           # show the complete guidance menu
+ghost pull <id>                 # read selected guidance and the cover
+ghost review                    # assemble a review packet for a diff
+ghost stats                     # summarize local usage
+ghost skill install             # install the agent skill
 ```
 
-Run `npx ghost --help` or `npx ghost <command> --help` for current commands and
+Run `ghost --help` or `ghost <command> --help` for current commands and
 flags. See the [package format](https://github.com/block/ghost/blob/main/packages/ghost/src/skill-bundle/references/schema.md)
 for the on-disk contract, or the [authoring guide](https://github.com/block/ghost/blob/main/packages/ghost/src/skill-bundle/references/authoring.md)
 for creating and updating guidance.

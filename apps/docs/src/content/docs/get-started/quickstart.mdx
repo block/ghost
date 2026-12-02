@@ -1,51 +1,57 @@
 ---
 title: quickstart
-for: Installing ghost, creating a first package, and running one task against it.
+for: Installing ghost, starting a first brand, and running one task against it.
 order: 3
 covers: ["SKILL.md"]
 ---
 
-This page takes a repository from no package to one task made with brand
-guidance. It needs Node 20.19+ or 22.12+ and an agent that loads skills, such
+This page takes you from no package to one task made with brand guidance. It needs Node 20.19+ or 22.12+ and an agent that loads skills, such
 as Claude Code, Codex, Cursor, OpenCode, or Goose.
 
 ## install
 
-Add ghost to the repository and install its skill for your agent.
+Install ghost and its skill for your agent.
 
 ```bash
-npm install -D @design-intelligence/ghost
-npx ghost skill install
+npm install -g @design-intelligence/ghost
+ghost skill install
 ```
 
 The skill teaches your agent how to set up and use ghost. If you use more
 than one agent, name the destination:
 
 ```bash
-npx ghost skill install --agent claude
+ghost skill install --agent claude
 ```
 
 The other destinations are `cursor`, `codex`, `opencode`, and `goose`. See
 [ghost skill](/docs/reference/cli/skill/) for every flag.
 
-## create the package
+## start a brand
 
 Ask your agent:
 
 ```text
-Set up the ghost package for this repo.
+Start a new brand with ghost in a folder called acme.
 ```
 
-It runs [`ghost init`](/docs/reference/cli/init/), which writes a starter
-package to `.ghost/`: a manifest, a `brand.md` cover, a few starter nodes, and
-a `materials/` folder with a values file and two example pages. The starter's
-answers are provisional. Share brand docs, examples you like, or corrections
+It runs [`ghost new`](/docs/reference/cli/new/):
+
+```bash
+ghost new acme --vessel "https://github.com/block/ghost#main:vessels/html"
+```
+
+That makes `acme/` with an HTML vessel, a page, a lint, and agent
+instructions, and the starter package in `.ghost/`: a manifest, a `brand.md`
+cover, a few starter nodes, and a `materials/` folder with a values file and
+two example pages. Open your agent in `acme/` for the rest of this page. The
+starter's answers are provisional. Share brand docs, examples you like, or corrections
 you keep making, and your agent drafts guidance from them for you to confirm.
 
 Check the result:
 
 ```bash
-npx ghost validate
+ghost validate
 ```
 
 ## record one decision
@@ -84,8 +90,8 @@ renewal is declined.
 Under that request, the agent runs two commands:
 
 ```bash
-npx ghost gather "email for a declined subscription renewal"
-npx ghost pull payment-failure foundation.voice
+ghost gather "email for a declined subscription renewal"
+ghost pull payment-failure foundation.voice
 ```
 
 `gather` prints every node with its `for` line. The agent picks every node
@@ -95,8 +101,8 @@ email.
 
 ## next
 
-- [set up a workspace](/docs/get-started/set-up-a-workspace/) to give an
-  agent a fresh directory with a package and a lint.
+- [set up a workspace](/docs/get-started/set-up-a-workspace/) for vessels,
+  package sources, and what `ghost new` writes.
 - [gather and pull](/docs/concepts/gather-and-pull/) for what the agent does
   with the menu.
 - [author a package](/docs/guides/author-a-package/) to replace the starter

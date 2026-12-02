@@ -27,13 +27,6 @@ export async function loadPackedPayload(name: string): Promise<TemplateFile[]> {
   );
 }
 
-export async function loadPayloadFile(
-  payload: string,
-  relativePath: string,
-): Promise<string> {
-  return readFile(join(resolvePayloadDir(payload), relativePath), "utf-8");
-}
-
 function resolvePayloadDir(name: string): string {
   return (
     INIT_PAYLOAD_ROOTS.map((root) => join(root, name)).find((dir) =>

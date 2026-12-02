@@ -13,7 +13,7 @@ with the installed skill, so you know what it will ask and what to answer.
 
 | You have | First move |
 | --- | --- |
-| no package | run `ghost init`, then capture one repeated decision |
+| no package | run `ghost new <dir> --vessel <src>` to start from the starter, then capture one repeated decision |
 | a starter package | treat every inherited answer as provisional; see [adapt a starter](#adapt-a-starter) |
 | an existing package | run `ghost validate`, then gather and pull the nodes a change could affect before proposing edits |
 
@@ -78,7 +78,8 @@ The agent asks only what changes guidance:
 
 ## adapt a starter
 
-`ghost init` writes answers that are deliberately provisional. Adapt them in
+The starter package that `ghost new` writes holds answers that are
+deliberately provisional. Adapt them in
 this order, in one sitting if you can, because a half-adapted package can
 contradict itself:
 

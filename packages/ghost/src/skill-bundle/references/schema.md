@@ -108,13 +108,6 @@ it does not grade them.
 
 ## Command behavior
 
-- `ghost init` writes the starter package to `.ghost/`, or to the exact
-  directory `--package` names: the manifest, a `.gitignore` for `.events`, a
-  `brand.md` cover, `standard.model-defaults`, foundation nodes, a
-  conversation context node, and `materials/` with `values.css` and two
-  example pages. Every answer in it is provisional. If any starter file
-  already exists it writes nothing and exits 2; `--force` overwrites. It takes
-  no positional arguments. Add checks afterward with `ghost checks init`.
 - `ghost validate` checks the package against the format rules for the
   manifest and cover, node frontmatter, named `materials/` paths, check shape
   and references, and kind-prefix near misses. A check
@@ -122,32 +115,30 @@ it does not grade them.
   per issue with its severity and rule id, then the counts; `--format json`
   emits the report. It exits 1 when there is any error and 0 otherwise, so
   warnings never fail it.
-- `ghost new <dir> --vessel <src> [--packet <src>]` prepares a workspace. A
+- `ghost new <dir> --vessel <src> [--package <src>]` prepares a workspace. A
   vessel is the environment the work happens in, such as an HTML page with
   its lint, and says nothing about the brand.
   A source is a local directory or a git URL with an optional `#ref`,
   `#ref:path`, or `#:path`; the ref is a branch, a tag, or a commit id, and
-  the path is a directory in the repository. A packet source may hold its
+  the path is a directory in the repository. A package source may hold its
   package at the root or in `.ghost/`. A vessel that holds a package in
-  `.ghost/` is inhabited: a brand's environment and packet kept together.
-  With no `--packet`, an inhabited vessel's own packet is used; otherwise the
-  packet defaults to the package resolved from the current directory. A
-  given `--packet` replaces a vessel's packet, so a workspace always holds
-  one.
+  `.ghost/` is inhabited: a brand's environment and package kept together.
+  With no `--package`, an inhabited vessel's own package is used; otherwise
+  the starter package: the manifest, a `.gitignore` for `.events`, a
+  `brand.md` cover, `standard.model-defaults`, foundation nodes, a
+  conversation context node, `materials/` with `values.css` and two example
+  pages, and `checks/` with `median-tells` and `starter-holds`, which
+  reference those nodes. Every answer in the starter is provisional. ghost
+  never takes a package from the directory it runs in. A given `--package`
+  replaces a vessel's package, so a workspace always holds one.
   It refuses a non-empty `<dir>`, a `<dir>` inside a local source, and a
-  source holding a symlink, and validates the packet before writing
-  anything. A vessel copies its whole directory except `.ghost/` and
-  `ghost.json`, so a vessel keeps its own documentation outside that
-  directory. From a git work tree a source copies what git keeps: tracked
+  source holding a symlink, and validates the package before writing
+  anything. A vessel copies its whole directory except `.ghost/`, so a
+  vessel keeps its own documentation outside that directory. From a git work tree a source copies what git keeps: tracked
   files and untracked files that are not ignored. Outside git it copies
-  every file except `.git/`, `node_modules/` and `.DS_Store`. The packet goes
+  every file except `.git/`, `node_modules/` and `.DS_Store`. The package goes
   into `.ghost/` without `.events`.
-  `ghost.json` records `vessel` and `packet`, each with `source` (a git
-  URL without credentials, or a local directory relative to the workspace),
-  optional `ref` and `path`, and a `commit` when the copied files match
-  that commit, otherwise a `sha256:` `digest` of them. The packet also
-  records its `id`, and an inhabited vessel's packet records the vessel's source with
-  `path` ending in `.ghost`. `AGENTS.md` ends with one block between
+  `AGENTS.md` ends with one block between
   `<!-- ghost -->` and `<!-- /ghost -->`, replacing a block an earlier
   `ghost new` wrote; `.gitignore` lists `.ghost/.events`. The result is
   committed as a baseline so `ghost review` sees only the agent's work. It
@@ -164,9 +155,7 @@ it does not grade them.
   order asked, in one block. It returns the same text for the same ids, never
   reads `materials/`, and changes nothing in the package except appending the
   selection to `.ghost/.events`; `--no-events` skips that. Gather appends its
-  menu there too. In a workspace
-  with `ghost.json`, gather and pull events also carry the packet's `id` and
-  its `commit` or `digest`. When nothing applies, the cover's own `## If no
+  menu there too. When nothing applies, the cover's own `## If no
   guidance applies` section says what to do; ghost adds no text of its own.
 - `ghost review` reads a diff and emits an advisory packet: touched files,
   every check with its referenced node prose as baseline, any nodes the host
@@ -174,8 +163,9 @@ it does not grade them.
   already included in the packet. Repeat `--node` to add several IDs, including
   the cover. The cover is not added automatically. Unknown IDs stop review with
   exit 2; duplicates are ignored in first-request order. The flag accepts node
-  IDs rather than paths to node files, globs, or heading references. Running
-  linters is the vessel's job.
+  IDs rather than paths to node files, globs, or heading references. With no
+  check files and no `--node` it has nothing to review against and exits 2.
+  Running linters is the vessel's job.
 - `ghost stats` summarizes local gather and pull events.
 - `ghost skill check` compares an installed `SKILL.md` and `references/` with
   this CLI's bundle. It uses install's `--agent` and `--dest` resolution,

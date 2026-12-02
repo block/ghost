@@ -28,8 +28,6 @@ export interface LoadedGhostPackage {
   manifestRaw: string;
   /** The in-memory flat node catalog: the ghost package model. */
   catalog: GhostCatalog;
-  /** Whether `.ghost/checks/` exists; `ghost review` requires it. */
-  hasChecksDir: boolean;
   /** Checks from `.ghost/checks/`; never part of gather/pull. */
   checks: Map<string, LoadedCheck>;
   /**

@@ -70,7 +70,7 @@ Two rules keep the reservation honest:
 
 | Consumer | CLI surface | Projection it needs | Reads | Changes the model? |
 | --- | --- | --- | --- | --- |
-| **Authoring** | `ghost init`, `ghost validate`, `ghost checks init` | The raw nodes, files, and checks for a human or agent writing the guidance. | the package | **No**, this is the model. |
+| **Authoring** | `ghost new`, `ghost validate` | The raw nodes, files, and checks for a human or agent writing the guidance. | the package | **No**, this is the model. |
 | **Generation** | `ghost gather [ask…]`, `ghost pull [ids…]` | The flat selectable menu, then the cover plus selected node bodies. A pull never reads `materials/`. | nodes only | **No** if selection stays with the agent and checks stay invisible. |
 | **Local signal** | `ghost stats` | The gitignored event tape (`.ghost/.events`) written by `gather` and `pull`, used to tune contexts and menu ergonomics. | event ids and miss suggestions | **No**, observability must not become ranking, memory, or canonical state. |
 | **Diff review** | `ghost review` | Touched files, every check with its referenced prose, nodes the host names with `--node`, and the diff. | nodes, checks, diff | **No** if checks bind by `references` and are not gathered. |

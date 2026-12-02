@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -65,8 +66,8 @@ try {
     "package.json",
     "dist/bin.js",
     "dist/cli.js",
-    "dist/init-payloads/median/standard.model-defaults.md",
-    "dist/init-payloads/median/median-tells.md",
+    "dist/init-payloads/skeleton/standard.model-defaults.md",
+    "dist/init-payloads/skeleton/checks/median-tells.md",
     "node_modules/cac",
     "node_modules/yaml",
     "node_modules/zod",
@@ -97,14 +98,26 @@ try {
     fail("release tarball ghost --help output did not include Core workflow");
   }
 
-  run("node", [join(packageDir, "dist", "bin.js"), "init"], { cwd: tmpRoot });
+  // A bare vessel with no package: ghost new fills .ghost/ with the starter.
+  const vesselDir = join(tmpRoot, "vessel");
+  mkdirSync(vesselDir, { recursive: true });
+  writeFileSync(join(vesselDir, "index.html"), "<!doctype html>\n");
+  run(
+    "node",
+    [
+      join(packageDir, "dist", "bin.js"),
+      "new",
+      "workspace",
+      "--vessel",
+      "vessel",
+    ],
+    { cwd: tmpRoot },
+  );
   if (
-    !existsSync(join(tmpRoot, ".ghost", "manifest.yml")) ||
-    !existsSync(join(tmpRoot, ".ghost", "brand.md"))
+    !existsSync(join(tmpRoot, "workspace", ".ghost", "manifest.yml")) ||
+    !existsSync(join(tmpRoot, "workspace", ".ghost", "brand.md"))
   ) {
-    fail(
-      "release tarball ghost init did not scaffold the expected node package",
-    );
+    fail("release tarball ghost new did not write the starter package");
   }
 
   const topLevelEntries = readdirSync(extractDir);

@@ -22,8 +22,6 @@ export interface LoadedCheck {
 }
 
 export interface LoadedCheckFiles {
-  /** Whether `.ghost/checks/` exists (even if empty). */
-  hasChecksDir: boolean;
   checks: Map<string, LoadedCheck>;
   invalid: Array<{ file: string; message: string }>;
 }
@@ -44,7 +42,7 @@ export async function loadCheckFiles(
     entries = await readdir(checksDir, { withFileTypes: true });
   } catch (err) {
     if (isMissingPathError(err)) {
-      return { hasChecksDir: false, checks, invalid };
+      return { checks, invalid };
     }
     throw new Error(
       `Cannot read checks directory "${checksDir}": ${err instanceof Error ? err.message : String(err)}. Check the path and directory permissions, then retry.`,
@@ -108,7 +106,7 @@ export async function loadCheckFiles(
     });
   }
 
-  return { hasChecksDir: true, checks, invalid };
+  return { checks, invalid };
 }
 
 function referencesFromFrontmatter(

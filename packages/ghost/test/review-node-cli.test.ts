@@ -170,12 +170,14 @@ describe("review explicit guidance CLI", () => {
     expect(result.stderr).toContain("--node <id>");
   });
 
-  it("retains the missing-checks guard but accepts an empty checks directory", async () => {
+  it("reviews named guidance with no checks directory or an empty one", async () => {
     await rm(join(packageDir, "checks"), { recursive: true });
     const missing = await review("--node", "voice");
-    expect(missing.code).toBe(2);
-    expect(missing.stdout).toBe("");
-    expect(missing.stderr).toContain("ghost checks init");
+    expect(missing.code).toBe(0);
+    expect(JSON.parse(missing.stdout)).toMatchObject({
+      nodes: [expect.objectContaining({ id: "voice" })],
+      checks: [],
+    });
     await mkdir(join(packageDir, "checks"));
     const empty = await review("--node", "voice");
     expect(empty.code).toBe(0);

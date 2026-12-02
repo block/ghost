@@ -17,18 +17,16 @@ import {
   GHOST_PACKAGE_DIR,
 } from "../scan/constants.js";
 import {
+  initGhostPackage,
   lintGhostPackage,
   loadGhostPackage,
   resolveGhostPackage,
 } from "../scan/ghost-package.js";
-import { GHOST_WORKSPACE_RECORD, type GhostWorkspaceRecord } from "./record.js";
 import {
   type FetchedSource,
   fetchSource,
   git,
-  isDirectory,
   isFile,
-  joinPath,
   readSourceFiles,
 } from "./sources.js";
 
@@ -44,34 +42,33 @@ export interface NewGhostWorkspaceOptions {
    */
   vessel: string;
   /**
-   * Packet source, in the same forms. Defaults to the vessel's own `.ghost/`
-   * when the vessel is inhabited, otherwise to the package resolved from
-   * `cwd`.
+   * Package source, in the same forms. Defaults to the vessel's own `.ghost/`
+   * when the vessel is inhabited, otherwise to the starter package.
    */
-  packet?: string;
+  package?: string;
   cwd?: string;
 }
 
 export interface NewGhostWorkspaceResult {
   dir: string;
-  record: GhostWorkspaceRecord;
+  /** The id from the copied package's manifest. */
+  id: string;
   /** Workspace-relative paths written, sorted. */
   files: string[];
 }
 
 /**
- * Create a prepared workspace: the vessel's files, the packet under
- * `.ghost/`, `ghost.json`, an `AGENTS.md` block naming the package, and a
- * baseline commit. ghost copies and records; it generates no brand file.
+ * Create a prepared workspace: the vessel's files, the package under
+ * `.ghost/`, an `AGENTS.md` block naming the package, and a baseline commit.
+ * ghost copies; it generates no brand file.
  *
- * A vessel that holds a package in `.ghost/` is inhabited. Its own packet
- * is used unless `packet` is given, in which case the given packet replaces
- * it.
- * Either way the workspace holds exactly one packet.
+ * The package is the one `package` names, else an inhabited vessel's own
+ * `.ghost/`, else the starter. It never comes from the directory ghost runs
+ * in, so the same call means the same thing anywhere. Either way the
+ * workspace holds exactly one package.
  *
  * Inside a git work tree a source copies what git would keep: tracked files
- * and untracked files that are not ignored. It is pinned by commit when
- * those files match `HEAD`, otherwise by a digest of the files copied.
+ * and untracked files that are not ignored.
  */
 export async function newGhostWorkspace(
   options: NewGhostWorkspaceOptions,
@@ -86,85 +83,60 @@ export async function newGhostWorkspace(
       options.vessel,
       join(stage, "vessel"),
       cwd,
-      target,
     );
-    const ownPacket = join(vessel.root, GHOST_PACKAGE_DIR);
-    const inhabited = await isFile(join(ownPacket, GHOST_MANIFEST_FILENAME));
-    let packetSource: FetchedSource;
-    let packetRoot: string;
-    if (options.packet === undefined && inhabited) {
-      packetSource = vessel;
-      packetRoot = ownPacket;
-    } else {
-      const packetSpec =
-        options.packet ?? resolveGhostPackage(undefined, cwd).packageDir;
-      if (options.packet === undefined && !(await isDirectory(packetSpec))) {
-        throw new UsageError(
-          `No packet at ${packetSpec}. Pass --packet <src>, use a vessel that holds .ghost/, or run ghost new where .ghost/ exists.`,
-        );
-      }
-      packetSource = await fetchSource(
-        packetSpec,
-        join(stage, "packet"),
+    const ownPackage = join(vessel.root, GHOST_PACKAGE_DIR);
+    const inhabited = await isFile(join(ownPackage, GHOST_MANIFEST_FILENAME));
+    let packageSource: FetchedSource;
+    let packageRoot: string;
+    if (options.package !== undefined) {
+      packageSource = await fetchSource(
+        options.package,
+        join(stage, "package"),
         cwd,
-        target,
       );
-      packetRoot = await locatePackage(packetSource.root, packetSpec);
+      packageRoot = await locatePackage(packageSource.root, options.package);
+    } else if (inhabited) {
+      packageSource = vessel;
+      packageRoot = ownPackage;
+    } else {
+      packageRoot = join(stage, "starter");
+      await initGhostPackage(packageRoot);
+      packageSource = { root: packageRoot };
     }
-    for (const source of [vessel, packetSource]) {
+    for (const source of [vessel, packageSource]) {
       if (source.local && isWithin(target, source.local)) {
         throw new UsageError(
-          `${target} is inside the source ${source.local}. Create the workspace outside its vessel and packet.`,
+          `${target} is inside the source ${source.local}. Create the workspace outside its vessel and package.`,
         );
       }
     }
-    const id = await readPacketId(packetRoot);
+    const id = await readPackageId(packageRoot);
 
     const vesselFiles = await readSourceFiles(vessel.root, options.vessel, [
       GHOST_PACKAGE_DIR,
-      GHOST_WORKSPACE_RECORD,
     ]);
-    const packetFiles = await readSourceFiles(
-      packetRoot,
-      options.packet ?? options.vessel,
+    const packageFiles = await readSourceFiles(
+      packageRoot,
+      options.package ?? (inhabited ? options.vessel : "the starter"),
       [GHOST_EVENTS_FILENAME],
     );
-    const record: GhostWorkspaceRecord = {
-      vessel: { ...vessel.location, ...vesselFiles.version },
-      packet: {
-        id,
-        ...packetSource.location,
-        ...(packetRoot === packetSource.root
-          ? {}
-          : { path: joinPath(packetSource.location.path, GHOST_PACKAGE_DIR) }),
-        ...packetFiles.version,
-      },
-    };
 
     wrote = true;
     await mkdir(target, { recursive: true });
-    await copyFiles(vessel.root, target, vesselFiles.files);
-    await copyFiles(
-      packetRoot,
-      join(target, GHOST_PACKAGE_DIR),
-      packetFiles.files,
-    );
+    await copyFiles(vessel.root, target, vesselFiles);
+    await copyFiles(packageRoot, join(target, GHOST_PACKAGE_DIR), packageFiles);
     const files = [
-      ...vesselFiles.files,
-      ...packetFiles.files.map((f) => `${GHOST_PACKAGE_DIR}/${f}`),
+      ...vesselFiles,
+      ...packageFiles.map((f) => `${GHOST_PACKAGE_DIR}/${f}`),
     ];
-    await writeFile(
-      join(target, GHOST_WORKSPACE_RECORD),
-      `${JSON.stringify(record, null, 2)}\n`,
-    );
     await writeAgentsBlock(join(target, "AGENTS.md"), id);
     await ignoreEvents(join(target, ".gitignore"));
-    for (const file of [GHOST_WORKSPACE_RECORD, "AGENTS.md", ".gitignore"]) {
+    for (const file of ["AGENTS.md", ".gitignore"]) {
       if (!files.includes(file)) files.push(file);
     }
 
     await commitBaseline(target);
-    return { dir: target, record, files: files.sort() };
+    return { dir: target, id, files: files.sort() };
   } catch (err) {
     if (wrote) {
       await (created
@@ -208,7 +180,7 @@ function isWithin(path: string, dir: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
 
-/** A packet source is a package directory, or a directory holding one in `.ghost/`. */
+/** A package source is a package directory, or a directory holding one in `.ghost/`. */
 async function locatePackage(root: string, spec: string): Promise<string> {
   for (const candidate of [root, join(root, GHOST_PACKAGE_DIR)]) {
     if (await isFile(join(candidate, GHOST_MANIFEST_FILENAME))) {
@@ -220,7 +192,7 @@ async function locatePackage(root: string, spec: string): Promise<string> {
   );
 }
 
-async function readPacketId(root: string): Promise<string> {
+async function readPackageId(root: string): Promise<string> {
   const report = await lintGhostPackage(root);
   if (report.errors > 0) {
     const lines = report.issues
@@ -230,7 +202,7 @@ async function readPacketId(root: string): Promise<string> {
           `  [${issue.rule}] ${issue.message}${issue.path ? ` @ ${issue.path}` : ""}`,
       );
     throw new UsageError(
-      `The packet at ${root} does not validate; nothing was written.\n${lines.join("\n")}`,
+      `The package at ${root} does not validate; nothing was written.\n${lines.join("\n")}`,
     );
   }
   return (await loadGhostPackage(resolveGhostPackage(root))).manifest.id;

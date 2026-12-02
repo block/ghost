@@ -396,7 +396,6 @@ describe("ghost package", () => {
     const loaded = await loadGhostPackage(resolveGhostPackage(dir));
 
     expect([...loaded.catalog.nodes.keys()]).toEqual(["asset.logo"]);
-    expect(loaded.hasChecksDir).toBe(true);
     expect([...loaded.checks.keys()]).toEqual(["logo-clearspace"]);
     expect(loaded.invalid).toEqual([]);
     expect(loaded.invalidChecks).toEqual([]);
@@ -407,7 +406,6 @@ describe("ghost package", () => {
 
     const loaded = await loadGhostPackage(resolveGhostPackage(dir));
 
-    expect(loaded.hasChecksDir).toBe(false);
     expect(loaded.checks.size).toBe(0);
     expect(loaded.invalidChecks).toEqual([]);
   });

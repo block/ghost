@@ -5,7 +5,6 @@ import { gatherGhostPackage, loadGhostSnapshot } from "../embed/index.js";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
 import { appendGhostEvent } from "../observability-events.js";
 import { resolveGhostPackage } from "../package.js";
-import { readPacketStamp } from "../workspace/record.js";
 import { exitCli, failFromError } from "./errors.js";
 import { parseEnumOption } from "./options.js";
 
@@ -38,11 +37,8 @@ export function registerGatherCommand(cli: CAC): void {
           );
         }
         const menu = gatherGhostPackage(snapshot, { ask });
-        const { packet, warning } = await readPacketStamp(paths.packageDir);
-        if (warning) console.error(`warning: ${warning}`);
         await appendGhostEvent(paths.packageDir, {
           event: "gather",
-          ...(packet ? { packet } : {}),
           ...(menu.ask ? { ask: menu.ask } : {}),
           menu: menu.nodes.map((entry) => entry.id),
         });

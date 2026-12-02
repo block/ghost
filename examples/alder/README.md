@@ -4,15 +4,15 @@ Alder is an example brand: a design language packaged for agents writing raw HTM
 
 ## Use
 
-Prepare a workspace with the HTML vessel and Alder as its packet:
+Prepare a workspace with the HTML vessel and Alder as its package:
 
 ```bash
 ghost new my-page \
   --vessel "https://github.com/block/ghost#main:vessels/html" \
-  --packet "https://github.com/block/ghost#main:examples/alder"
+  --package "https://github.com/block/ghost#main:examples/alder"
 ```
 
-From a clone of this repository, `--vessel vessels/html --packet examples/alder` does the same. To add Alder to an existing repo, copy the package:
+From a clone of this repository, `--vessel vessels/html --package examples/alder` does the same. To add Alder to an existing repo, copy the package:
 
 ```bash
 cp -R examples/alder/.ghost .ghost

@@ -19,10 +19,10 @@ export async function loadGhostPackage(
   try {
     manifestRaw = await readFile(paths.manifest, "utf-8");
   } catch (err) {
-    // A missing package is a usage error (run `ghost init`), not a crash.
+    // A missing package is a usage error, not a crash.
     if (isMissingPathError(err)) {
       throw new UsageError(
-        `No ghost package found at ${paths.packageDir} (expected manifest.yml). Run \`ghost init\` or pass --package <dir>.`,
+        `No ghost package found at ${paths.packageDir} (expected manifest.yml). Pass --package <dir>, or create a workspace with \`ghost new\`.`,
       );
     }
     throw err;
@@ -39,7 +39,6 @@ export async function loadGhostPackage(
     manifest,
     manifestRaw,
     catalog,
-    hasChecksDir: checkFiles.hasChecksDir,
     checks: checkFiles.checks,
     invalid,
     invalidChecks: checkFiles.invalid,

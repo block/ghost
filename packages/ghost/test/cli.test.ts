@@ -8,16 +8,8 @@ import {
   loadGhostSnapshot,
   pullGhostNodes,
 } from "../src/embed/index.js";
-import { resolveGhostPackage } from "../src/package.js";
+import { initGhostPackage, resolveGhostPackage } from "../src/package.js";
 import { runCli } from "./cli-test-utils.js";
-
-/** The package-relative paths `ghost init` lists after its first line. */
-function initWritten(stdout: string): string[] {
-  return stdout
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith("  "))
-    .map((line) => line.trim());
-}
 
 function ghostSentinelLines(output: string): string[] {
   return output
@@ -66,12 +58,11 @@ describe("ghost CLI", () => {
     expect(result.stdout).toContain("ghost");
     expect(result.stdout).toContain("Core workflow");
     for (const command of [
-      "init",
+      "new <dir>",
       "validate",
       "gather",
       "pull",
       "review",
-      "checks init",
       "skill install",
     ]) {
       expect(result.stdout).toContain(command);
@@ -79,6 +70,8 @@ describe("ghost CLI", () => {
     // Advanced commands stay out of the compact help.
     expect(result.stdout).not.toMatch(/^\s+stats\s/m);
     expect(result.stdout).not.toMatch(/^\s+manifest\s/m);
+    expect(result.stdout).not.toMatch(/^\s+checks\s/m);
+    expect(result.stdout).not.toMatch(/^\s+init\s/m);
     expect(result.stdout).not.toContain("pulse");
     expect(result.stdout).toContain("ghost --help --all");
     // Removed in the flat-corpus cleanup.
@@ -94,12 +87,11 @@ describe("ghost CLI", () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Core workflow");
     for (const command of [
+      "new <dir>",
       "validate",
-      "init",
       "gather [...ask]",
       "pull [...ids]",
       "review",
-      "checks <action>",
       "skill <action>",
     ]) {
       expect(result.stdout).toContain(command);
@@ -115,13 +107,11 @@ describe("ghost CLI", () => {
     const manifest = buildCliManifest(buildCli(), "ghost");
     const names = manifest.commands.map((command) => command.name);
     expect(names).toEqual([
-      "init",
       "new",
       "validate",
       "gather",
       "pull",
       "review",
-      "checks",
       "skill",
       "stats",
     ]);
@@ -164,6 +154,8 @@ describe("ghost CLI", () => {
     "materials/values.css",
     "materials/example.html",
     "materials/conversation.html",
+    "checks/median-tells.md",
+    "checks/starter-holds.md",
   ];
 
   async function expectSkeletonPackage(written: string[]) {
@@ -171,8 +163,6 @@ describe("ghost CLI", () => {
     expect([...written].sort()).toEqual([...SKELETON_FILES].sort());
     expect(written).not.toContain("foundation.tells.md");
     expect(written).not.toContain("context.email.md");
-    // Core init is package-only: checks are opt-in via checks init.
-    expect(written).not.toContain("checks/example.md.example");
 
     await expect(
       readFile(join(dir, ".ghost", "manifest.yml"), "utf-8"),
@@ -258,69 +248,18 @@ describe("ghost CLI", () => {
     }
   }
 
-  it("initializes the default skeleton ghost package", async () => {
-    const init = await runCli(["init"], dir);
-
-    expect(init.code).toBe(0);
-    expect(init.stdout).toContain("ghost checks init");
-    await expectSkeletonPackage(initWritten(init.stdout));
-  });
-
-  it("rejects the removed --body init flag", async () => {
-    await expect(runCli(["init", "--body", "anything"], dir)).rejects.toThrow(
-      "Unknown option `--body`",
-    );
-  });
-
-  it("uses GHOST_PACKAGE_DIR as the default ghost package directory for init", async () => {
-    const init = await runCli(["init"], dir, {
-      env: { GHOST_PACKAGE_DIR: ".agents/ghost" },
-    });
-
-    expect(init.code).toBe(0);
-    await expect(
-      readFile(join(dir, ".agents", "ghost", "manifest.yml"), "utf-8"),
-    ).resolves.toContain("schema: ghost.package/v1");
-    await expect(
-      readFile(join(dir, ".ghost", "manifest.yml"), "utf-8"),
-    ).rejects.toThrow();
-  });
-
-  it("keeps exact init package args ahead of invalid GHOST_PACKAGE_DIR", async () => {
-    const init = await runCli(["init", "--package", "custom-dir"], dir, {
-      env: { GHOST_PACKAGE_DIR: "../outside" },
-    });
-
-    expect(init.code).toBe(0);
-    await expect(
-      readFile(join(dir, "custom-dir", "manifest.yml"), "utf-8"),
-    ).resolves.toContain("schema: ghost.package/v1");
-    await expect(
-      readFile(join(dir, ".ghost", "manifest.yml"), "utf-8"),
-    ).rejects.toThrow();
-  });
-
-  it("rejects positional init package args and points to --package", async () => {
-    const init = await runCli(["init", "custom-dir"], dir);
-
-    expect(init.code).toBe(2);
-    expect(init.stderr).toContain("ghost init takes no positional arguments");
-    expect(init.stderr).toContain("--package <dir>");
-    await expect(
-      readFile(join(dir, ".ghost", "manifest.yml"), "utf-8"),
-    ).rejects.toThrow();
-    await expect(
-      readFile(join(dir, "custom-dir", "manifest.yml"), "utf-8"),
-    ).rejects.toThrow();
+  it("writes the starter package with every skeleton file", async () => {
+    const { written } = await initGhostPackage(undefined, dir);
+    await expectSkeletonPackage(written);
   });
 
   it("rejects invalid GHOST_PACKAGE_DIR with env validation errors", async () => {
-    const init = await runCli(["init"], dir, {
+    const result = await runCli(["validate"], dir, {
       env: { GHOST_PACKAGE_DIR: "../outside" },
     });
 
-    expect(init.code).toBe(2);
-    expect(init.stderr).toContain("GHOST_PACKAGE_DIR must not contain");
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("GHOST_PACKAGE_DIR must not contain");
   });
 
   it("exits 2 for a usage error surfaced by a thrown UsageError", async () => {
@@ -336,7 +275,7 @@ describe("ghost CLI", () => {
   });
 
   it("exits 2 with guidance when no ghost package is present", async () => {
-    // A missing package is a usage error (run `ghost init`), not a raw crash.
+    // A missing package is a usage error, not a raw crash.
     const result = await runCli(["gather", "test"], dir, {
       allowNoExit: true,
     });
@@ -345,7 +284,7 @@ describe("ghost CLI", () => {
   });
 
   it("uses GHOST_PACKAGE_DIR as the default package lookup for validate", async () => {
-    await runCli(["init", "--package", ".agents/ghost"], dir);
+    await initGhostPackage(".agents/ghost", dir);
 
     const validate = await runCli(["validate", "--format", "json"], dir, {
       env: { GHOST_PACKAGE_DIR: ".agents/ghost" },
@@ -355,33 +294,8 @@ describe("ghost CLI", () => {
     expect(JSON.parse(validate.stdout).errors).toBe(0);
   });
 
-  it("refuses to overwrite existing ghost package files unless forced", async () => {
-    await runCli(["init"], dir);
-    await writeFile(
-      join(dir, ".ghost", "brand.md"),
-      "---\n---\n\nCurated Surface voice.\n",
-    );
-
-    const refused = await runCli(["init"], dir);
-
-    expect(refused.code).toBe(2);
-    expect(refused.stderr).toContain(
-      "Refusing to overwrite existing ghost package file(s)",
-    );
-    await expect(
-      readFile(join(dir, ".ghost", "brand.md"), "utf-8"),
-    ).resolves.toContain("Curated Surface");
-
-    const forced = await runCli(["init", "--force"], dir);
-
-    expect(forced.code).toBe(0);
-    await expect(
-      readFile(join(dir, ".ghost", "brand.md"), "utf-8"),
-    ).resolves.toContain("work quietly and precisely");
-  });
-
   it("rejects a positional validate path and points to --package", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
     const result = await runCli(["validate", ".ghost/brand.md"], dir);
 
     expect(result.code).toBe(2);
@@ -389,39 +303,8 @@ describe("ghost CLI", () => {
     expect(result.stderr).toContain("--package <dir>");
   });
 
-  it("initializes a bundle with manifest and starter brand cover", async () => {
-    const init = await runCli(["init"], dir);
-
-    expect(init.code).toBe(0);
-    expect(init.stdout).toContain("manifest.yml");
-    expect(init.stdout).not.toContain("glossary.md");
-    expect(init.stdout).toContain("brand.md");
-    expect(init.stdout).not.toContain("cache/:");
-    expect(init.stdout).not.toContain("memory/intent.md:");
-    expect(
-      await readFile(join(dir, ".ghost", "manifest.yml"), "utf-8"),
-    ).toContain("schema: ghost.package/v1");
-
-    const validate = await runCli(["validate", "--format", "json"], dir);
-    expect(validate.code).toBe(0);
-    expect(JSON.parse(validate.stdout).errors).toBe(0);
-  });
-
-  it("rejects removed init intent flag", async () => {
-    await expect(runCli(["init", "--with-intent"], dir)).rejects.toThrow(
-      "Unknown option `--withIntent`",
-    );
-  });
-
-  it("rejects the removed --reference init flag", async () => {
-    await expect(
-      runCli(["init", "--reference", "some/other/.ghost"], dir),
-    ).rejects.toThrow("Unknown option `--reference`");
-  });
-
-  it("init --force gathers cleanly on the scaffolded node package", async () => {
-    const init = await runCli(["init"], dir);
-    expect(init.code).toBe(0);
+  it("gathers cleanly on the starter package", async () => {
+    await initGhostPackage(undefined, dir);
     const lint = await runCli(["validate"], dir);
     expect(lint.code).toBe(0);
 
@@ -438,7 +321,7 @@ describe("ghost CLI", () => {
   });
 
   it("requires a task for Markdown but keeps bare JSON for inspection", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     const markdown = await runCli(["gather"], dir);
     expect(markdown.code).toBe(2);
@@ -451,7 +334,7 @@ describe("ghost CLI", () => {
   });
 
   it("gather excludes the declared cover from the menu", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     const markdown = await runCli(["gather", "build", "a", "page"], dir);
     expect(markdown.code).toBe(0);
@@ -489,7 +372,7 @@ describe("ghost CLI", () => {
   });
 
   it("gather degrades to the plain menu when the declared cover is missing", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "manifest.yml"),
       "schema: ghost.package/v1\nid: local\ncover: missing\n",
@@ -511,7 +394,7 @@ describe("ghost CLI", () => {
   });
 
   it("validate reports cover declaration issues", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     await writeFile(
       join(dir, ".ghost", "manifest.yml"),
@@ -577,7 +460,7 @@ describe("ghost CLI", () => {
   });
 
   it("pull always emits the cover before selected nodes", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     const pull = await runCli(["pull", "foundation.layout"], dir);
 
@@ -614,7 +497,7 @@ describe("ghost CLI", () => {
   });
 
   it("bare pull emits the cover and explicit cover ids remain an alias", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     const bare = await runCli(["pull", "--format", "json"], dir);
     expect(bare.code).toBe(0);
@@ -668,7 +551,7 @@ describe("ghost CLI", () => {
   });
 
   it("gathers a scaffolded package grouped by prefix with no kind descriptions", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     const gather = await runCli(["gather", "--format", "json"], dir);
     expect(gather.code).toBe(0);
@@ -682,7 +565,7 @@ describe("ghost CLI", () => {
   });
 
   it("loads a leftover glossary.md as an ordinary node", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "glossary.md"),
       "---\nfor: Words this brand uses.\n---\n\nTerms.\n",
@@ -791,7 +674,7 @@ describe("ghost CLI", () => {
   });
 
   it("announces the events tape once, on first write, on stderr only", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     // First event-writing command creates the tape and prints the notice.
     const first = await runCli(["gather", "checkout"], dir);
@@ -919,7 +802,7 @@ describe("ghost CLI", () => {
   });
 
   it("gather and pull append structured local events", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "principle.trust.md"),
       "---\nfor: Trust at the payment moment.\n---\n\nNear payment, reduce felt risk.\n",
@@ -1012,7 +895,7 @@ describe("ghost CLI", () => {
   });
 
   it("pull no longer accepts --no-materials", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
 
     await expect(
       runCli(["pull", "foundation.layout", "--no-materials"], dir),
@@ -1124,7 +1007,7 @@ describe("ghost CLI", () => {
   });
 
   it("pull partially succeeds with closest-id hints for unknown nodes", async () => {
-    await runCli(["init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "principle.trust.md"),
       "---\nfor: Trust.\n---\n\nBody.\n",
@@ -1324,8 +1207,7 @@ describe("ghost CLI", () => {
   });
 
   it("review offers every check with its baseline and frames the diff", async () => {
-    await runCli(["init"], dir);
-    await runCli(["checks", "init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "asset.logo.md"),
       "---\nfor: Logo.\n---\n\nLogo prose.\n",
@@ -1383,8 +1265,7 @@ describe("ghost CLI", () => {
   });
 
   it("review neutralizes sentinel-shaped lines inside the wrapped diff", async () => {
-    await runCli(["init"], dir);
-    await runCli(["checks", "init"], dir);
+    await initGhostPackage(undefined, dir);
     const diff = [
       "diff --git a/brand/logo.svg b/brand/logo.svg",
       "--- a/brand/logo.svg",
@@ -1411,7 +1292,7 @@ describe("ghost CLI", () => {
 
   it("review reads a package that sits below the repo root and offers its checks", async () => {
     const packageDir = join("nested", "app", ".ghost");
-    await runCli(["init", "--package", packageDir], dir);
+    await initGhostPackage(packageDir, dir);
     await writeFile(
       join(dir, packageDir, "asset.tokens.md"),
       "---\nfor: Tokens.\n---\n\nTokens prose.\n",
@@ -1441,13 +1322,14 @@ describe("ghost CLI", () => {
     const packet = JSON.parse(result.stdout);
     expect(packet.touchedFiles).toEqual([touched]);
     expect(packet.checks.map((c: { id: string }) => c.id)).toEqual([
+      "median-tells",
+      "starter-holds",
       "token-discipline",
     ]);
   });
 
   it("review names guidance with --node alongside every check", async () => {
-    await runCli(["init"], dir);
-    await runCli(["checks", "init"], dir);
+    await initGhostPackage(undefined, dir);
     await writeFile(
       join(dir, ".ghost", "anti-goal.generic-logo.md"),
       "---\nfor: Replace generic marks.\n---\n\nNot a stock spark; instead use the wordmark and measured clearspace.\n",
@@ -1517,33 +1399,25 @@ describe("ghost CLI", () => {
     expect(pull.stdout).not.toContain(":root{}");
   });
 
-  it("checks init scaffolds .ghost/checks/ with median tells, starter holds, and an example", async () => {
-    await runCli(["init"], dir);
+  it("the starter holds its checks beside the nodes they reference", async () => {
+    await initGhostPackage(undefined, dir);
 
-    const add = await runCli(["checks", "init"], dir);
-    expect(add.code).toBe(0);
     expect((await readdir(join(dir, ".ghost", "checks"))).sort()).toEqual([
-      "example.md.example",
       "median-tells.md",
       "starter-holds.md",
     ]);
-    expect(add.stdout).not.toContain("skipped");
-    await expect(
-      readFile(join(dir, ".ghost", "checks", "example.md.example"), "utf-8"),
-    ).resolves.toContain("references:");
 
-    // The live median check pairs with the skeleton's standard.model-defaults node.
+    // The median check pairs with the skeleton's standard.model-defaults node.
     const median = await readFile(
       join(dir, ".ghost", "checks", "median-tells.md"),
       "utf-8",
     );
-    expect(median).toContain("standard.model-defaults");
     expect(median).toContain("standard.model-defaults > Hover-lift");
     expect(median).toContain("prefers-reduced-motion");
     expect(median).toContain("`ghost validate` warns");
     expect(median).not.toContain("Vessel");
 
-    // The starter's bans moved out of pulled guidance into a review check.
+    // The starter's bans live in a review check, not in pulled guidance.
     const holds = await readFile(
       join(dir, ".ghost", "checks", "starter-holds.md"),
       "utf-8",
@@ -1551,64 +1425,19 @@ describe("ghost CLI", () => {
     expect(holds).toContain("  - foundation.color");
     expect(holds).toContain("  - context.conversation");
 
-    // Running init twice is a usage error.
-    const again = await runCli(["checks", "init"], dir);
-    expect(again.code).toBe(2);
-    expect(again.stderr).toContain("already exists");
-
-    // The scaffold validates cleanly on the default skeleton: median-tells
-    // references resolve against standard.model-defaults.
+    // Every reference resolves against the starter nodes.
     const validate = await runCli(["validate", "--format", "json"], dir);
     expect(validate.code).toBe(0);
     const report = JSON.parse(validate.stdout);
-    const unresolved = report.issues.filter(
-      (f: { rule: string }) => f.rule === "check-reference-unresolved",
-    );
-    expect(unresolved).toEqual([]);
-  });
-
-  it("checks init does not fall back to a legacy cliche.median node", async () => {
-    await writeBareTestPackage(dir);
-    await rm(join(dir, ".ghost", "standard.model-defaults.md"));
-    await writeFile(
-      join(dir, ".ghost", "cliche.median.md"),
-      "---\nfor: Legacy cliche floor.\n---\n\nAvoid generic defaults.\n",
-    );
-
-    const add = await runCli(["checks", "init"], dir);
-    expect(add.code).toBe(0);
-    expect(add.stdout).toContain(
-      "skipped median-tells.md (no standard.model-defaults node)",
-    );
-    await expect(
-      readFile(join(dir, ".ghost", "checks", "median-tells.md"), "utf-8"),
-    ).rejects.toThrow();
-  });
-
-  it("checks init skips median tells when the median node is absent", async () => {
-    await writeBareTestPackage(dir);
-    await rm(join(dir, ".ghost", "standard.model-defaults.md"));
-
-    const add = await runCli(["checks", "init"], dir);
-    expect(add.code).toBe(0);
-    expect(add.stdout).toContain(
-      "skipped median-tells.md (no standard.model-defaults node)",
-    );
-
-    await expect(
-      readFile(join(dir, ".ghost", "checks", "median-tells.md"), "utf-8"),
-    ).rejects.toThrow();
-
-    const validate = await runCli(["validate", "--format", "json"], dir);
-    expect(validate.code).toBe(0);
-    const report = JSON.parse(validate.stdout);
-    expect(report.errors).toBe(0);
-    expect(report.warnings).toBe(0);
+    expect(
+      report.issues.filter((f: { rule: string }) =>
+        f.rule.startsWith("check-reference"),
+      ),
+    ).toEqual([]);
   });
 
   it("validate warns when a pruned median heading orphans its paired check", async () => {
-    await runCli(["init"], dir);
-    await runCli(["checks", "init"], dir);
+    await initGhostPackage(undefined, dir);
     const path = join(dir, ".ghost", "standard.model-defaults.md");
     const median = await readFile(path, "utf-8");
     await writeFile(
@@ -1634,18 +1463,24 @@ describe("ghost CLI", () => {
     );
   });
 
-  it("checks rejects unknown actions", async () => {
-    await runCli(["init"], dir);
-    const result = await runCli(["checks", "remove"], dir);
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain("supports `init`");
-  });
+  it("review runs without checks when guidance is named, and stops when nothing is", async () => {
+    await initGhostPackage(undefined, dir);
+    await rm(join(dir, ".ghost", "checks"), { recursive: true });
 
-  it("review without a checks directory exits with an init hint", async () => {
-    await runCli(["init"], dir);
-    const result = await runCli(["review", "--diff=-"], dir, { stdin: "" });
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain("ghost checks init");
+    const bare = await runCli(["review", "--diff=-"], dir, { stdin: "" });
+    expect(bare.code).toBe(2);
+    expect(bare.stderr).toContain("nothing to review against");
+
+    const named = await runCli(
+      ["review", "--diff=-", "--node", "foundation.color", "--format", "json"],
+      dir,
+      { stdin: "" },
+    );
+    expect(named.code).toBe(0);
+    expect(JSON.parse(named.stdout)).toMatchObject({
+      checks: [],
+      nodes: [expect.objectContaining({ id: "foundation.color" })],
+    });
   });
 });
 

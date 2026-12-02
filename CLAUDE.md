@@ -87,7 +87,7 @@ checks with their referenced prose, and the diff, for the host agent to judge.
 **Checks** (`.ghost/checks/*.md`) are optional review assertions that declare
 `references` to guidance node ids (with optional heading anchors) and prose
 instructions for the reviewing agent. Checks are feed-back only and never leak
-into generation context. Scaffold them with `ghost checks init`. Ordinary Git review is the approval boundary for guidance
+into generation context. The starter package holds two checks beside the nodes they reference. Ordinary Git review is the approval boundary for guidance
 edits and checks.
 
 ## Packages
@@ -105,13 +105,11 @@ Core workflow:
 
 | Command | Description |
 | --- | --- |
-| `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. |
-| `ghost new <dir> --vessel <src>` | Prepare a workspace: copy a vessel (the environment: page, lint, agent instructions) and the packet (into `.ghost/`), record both in `ghost.json`, append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs with an optional `#ref:path`. A vessel that already holds `.ghost/` is inhabited; its own packet is used unless `--packet` is given. |
-| `ghost checks init` | Scaffold `.ghost/checks/` with the `median-tells` and `starter-holds` checks and an example to copy. |
+| `ghost new <dir> --vessel <src>` | Prepare a workspace: copy a vessel (the environment: page, lint, agent instructions) and the package (into `.ghost/`), append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs with an optional `#ref:path`. The package is `--package`, else an inhabited vessel's own `.ghost/`, else the starter package: manifest, a `brand.md` cover, foundation and context nodes, `standard.model-defaults`, `materials/` with `values.css` and two example pages, and the `median-tells` and `starter-holds` checks. |
 | `ghost validate` | Validate the package: manifest and node shape (frontmatter is `for` only), that every `materials/` path the prose names exists and every file under `materials/` is named, check references, near-miss kind prefixes, and the cover. |
 | `ghost gather [ask…]` | Emit the complete menu (id, kind, `for` per node) so the agent can pull applicable nodes. |
 | `ghost pull <id> [<id>…]` | Emit the cover and selected nodes' bodies; append the selection to the local `.ghost/.events` tape. |
-| `ghost review` | Emit an advisory review packet for a diff: touched files, checks with referenced prose, nodes named with `--node`, and the diff (requires `.ghost/checks/`). |
+| `ghost review` | Emit an advisory review packet for a diff: touched files, checks with referenced prose, nodes named with `--node`, and the diff. Stops when the package has no checks and no `--node` is given. |
 | `ghost skill install` | Install the unified `ghost` skill bundle; `ghost skill check` compares an installed copy with this version. |
 
 Advanced:
@@ -123,7 +121,7 @@ Advanced:
 ## Public Exports
 
 - `@design-intelligence/ghost` for the common package and embedded-host operations.
-- `@design-intelligence/ghost/package` for package initialization, loading, validation, and resolution.
+- `@design-intelligence/ghost/package` for writing the starter package, loading, validation, and resolution.
 - `@design-intelligence/ghost/embed` for model-free host integration with `loadGhostSnapshot`, `gatherGhostPackage`, `pullGhostNodes`, and `stampGhostEvent`.
 - `@design-intelligence/ghost/core` for lower-level schemas, parsers, and types.
 - `@design-intelligence/ghost/cli` for `buildCli()` and command discovery.

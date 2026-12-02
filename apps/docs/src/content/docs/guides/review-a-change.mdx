@@ -9,14 +9,12 @@ import Excerpt from "@/components/docs/Excerpt.astro";
 
 This guide adds checks to a package and reviews one change with them.
 
-## 1. add the checks directory
+## 1. find the checks directory
 
-```bash
-npx ghost checks init
-```
-
-That writes `.ghost/checks/` with two starter checks and
-`example.md.example` to copy from.
+The starter package that `ghost new` writes holds two checks in
+`.ghost/checks/`, `median-tells` and `starter-holds`. Another package may have
+none; create
+`.ghost/checks/` and add the check in the next step.
 
 ## 2. write a check for a rule you can see in a diff
 
@@ -65,5 +63,4 @@ If a finding keeps recurring, fix the guidance, not only the output: the
 node may need a sharper rejection or a condition. See
 [write a node](/docs/guides/write-a-node/).
 
-Every flag is on [ghost review](/docs/reference/cli/review/) and
-[ghost checks](/docs/reference/cli/checks/).
+Every flag is on [ghost review](/docs/reference/cli/review/).

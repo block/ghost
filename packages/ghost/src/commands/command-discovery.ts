@@ -108,12 +108,6 @@ const GROUPS: ReadonlyArray<{
 
 const COMMAND_DISCOVERY = [
   {
-    name: "init",
-    group: "core",
-    defaultHelp: true,
-    compactName: "init",
-  },
-  {
     name: "new",
     group: "core",
     defaultHelp: true,
@@ -142,12 +136,6 @@ const COMMAND_DISCOVERY = [
     group: "core",
     defaultHelp: true,
     compactName: "review",
-  },
-  {
-    name: "checks",
-    group: "core",
-    defaultHelp: true,
-    compactName: "checks init",
   },
   {
     name: "skill",

@@ -1,15 +1,15 @@
 import { GHOST_PACKAGE_SCHEMA } from "#ghost-core";
 import { GHOST_EVENTS_FILENAME } from "./constants.js";
-import { loadPackedPayload, loadPayloadFile } from "./packed-payloads.js";
+import { loadPackedPayload } from "./packed-payloads.js";
 /**
- * A single seed file an `init` template writes, relative to the package dir.
+ * A single file the starter package writes, relative to the package dir.
  */
 export interface TemplateFile {
   /** Path relative to the package directory (e.g. "principle.voice.md"). */
   relativePath: string;
   content: string | Uint8Array;
 }
-/** The seed files written by the default `ghost init` scaffold. */
+/** The starter package `ghost new` uses when no other package is given. */
 export interface GhostInitTemplate {
   name: string;
   description: string;
@@ -49,18 +49,17 @@ const SKELETON_FILE_ORDER = new Map(
     "materials/values.css",
     "materials/example.html",
     "materials/conversation.html",
+    "checks/median-tells.md",
+    "checks/starter-holds.md",
   ].map((path, index) => [path, index]),
 );
 
 const SKELETON_TEMPLATE: GhostInitTemplate = {
   name: "skeleton",
   description:
-    "Starter package: a brand cover, short foundations with open questions, provisional values, an annotated example, and the model-defaults reset.",
+    "Starter package: a brand cover, short foundations with open questions, provisional values, an annotated example, the model-defaults reset, and the review checks that reference them.",
   async files() {
-    const skeletonFiles = [
-      ...(await loadPackedPayload("skeleton")),
-      await medianTemplateFile(),
-    ];
+    const skeletonFiles = await loadPackedPayload("skeleton");
     skeletonFiles.sort(
       (a, b) =>
         (SKELETON_FILE_ORDER.get(a.relativePath) ?? Number.MAX_SAFE_INTEGER) -
@@ -71,13 +70,6 @@ const SKELETON_TEMPLATE: GhostInitTemplate = {
     return [manifestFile("brand"), gitignoreFile(), ...skeletonFiles];
   },
 };
-
-async function medianTemplateFile(): Promise<TemplateFile> {
-  return {
-    relativePath: "standard.model-defaults.md",
-    content: await loadPayloadFile("median", "standard.model-defaults.md"),
-  };
-}
 
 export function getDefaultInitTemplate(): GhostInitTemplate {
   return SKELETON_TEMPLATE;

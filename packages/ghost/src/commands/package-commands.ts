@@ -1,15 +1,14 @@
 import type { CAC } from "cac";
 import { type LintReport, lintGhostPackage } from "../package.js";
 import { exitCli, failFromError } from "./errors.js";
-import { registerInitCommand } from "./init-command.js";
 import { parseEnumOption } from "./options.js";
 
 /**
  * Register ghost package commands on the unified ghost CLI.
  *
- * Verbs author and validate the root `.ghost/` package: `init`
- * (scaffold) and `validate` (manifest shape, node validity, files named under
- * `materials/`, check references, and kind-prefix near misses).
+ * `validate` checks the root `.ghost/` package: manifest shape, node
+ * validity, files named under `materials/`, check references, and kind-prefix
+ * near misses.
  */
 export function registerPackageCommands(cli: CAC): void {
   cli
@@ -46,8 +45,6 @@ export function registerPackageCommands(cli: CAC): void {
         await failFromError(err);
       }
     });
-
-  registerInitCommand(cli);
 }
 
 function writeLintReport(report: LintReport, format: "text" | "json"): void {

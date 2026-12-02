@@ -44,13 +44,10 @@ the baseline commit means the diff holds only the agent's work.
 
 ## add checks
 
-```bash
-ghost checks init
-```
-
-That scaffolds `.ghost/checks/` with two starter checks, `median-tells` and
-`starter-holds`, and `example.md.example` to copy from. Write a check when a
-rule can be seen in a diff; keep reasoning a reviewer has to weigh in the node.
+The starter package holds two checks, `median-tells` and `starter-holds`,
+beside the nodes they reference. Write a check when a rule can be seen in a
+diff; keep reasoning a reviewer has to weigh in the node. A package with no
+checks can still be reviewed against nodes named with `--node`.
 
 See [review a change](/docs/guides/review-a-change/) for the full loop and
 [ghost review](/docs/reference/cli/review/) for every flag.

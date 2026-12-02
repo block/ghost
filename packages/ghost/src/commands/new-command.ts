@@ -7,15 +7,15 @@ export function registerNewCommand(cli: CAC): void {
   cli
     .command(
       "new <dir>",
-      "Prepare a workspace from a vessel and a packet, with a baseline commit.",
+      "Prepare a workspace from a vessel and a package, with a baseline commit.",
     )
     .option(
       "--vessel <src>",
       "Vessel source: a local directory or a git URL with optional #ref, #ref:path, or #:path",
     )
     .option(
-      "--packet <src>",
-      "Packet source, in the same forms (default: the vessel's .ghost/, else ./.ghost)",
+      "--package <src>",
+      "Package source, in the same forms (default: the vessel's .ghost/, else the starter)",
     )
     .action(async (dir: string, opts) => {
       try {
@@ -27,10 +27,12 @@ export function registerNewCommand(cli: CAC): void {
         const result = await newGhostWorkspace({
           dir,
           vessel: opts.vessel,
-          ...(typeof opts.packet === "string" ? { packet: opts.packet } : {}),
+          ...(typeof opts.package === "string"
+            ? { package: opts.package }
+            : {}),
         });
         process.stdout.write(
-          `Created workspace ${result.dir} with packet ${result.record.packet.id} (${result.files.length} files, baseline committed).\n`,
+          `Created workspace ${result.dir} with package ${result.id} (${result.files.length} files, baseline committed).\n`,
         );
         await exitCli(0);
       } catch (err) {

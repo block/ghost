@@ -1,15 +1,12 @@
 import { access, appendFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GHOST_EVENTS_FILENAME } from "./scan/constants.js";
-import type { GhostPacketStamp } from "./workspace/record.js";
 
 const FIRST_WRITE_NOTICE = `ghost: logging selection events locally to .ghost/${GHOST_EVENTS_FILENAME} (gitignored; never leaves your machine). Summarize with \`ghost stats\`.`;
 
 export type GatherObservabilityEvent = {
   ts: string;
   event: "gather";
-  /** Packet version from the workspace's ghost.json, when present. */
-  packet?: GhostPacketStamp;
   ask?: string;
   menu: string[];
 };
@@ -22,8 +19,6 @@ export type PullMiss = {
 export type PullObservabilityEvent = {
   ts: string;
   event: "pull";
-  /** Packet version from the workspace's ghost.json, when present. */
-  packet?: GhostPacketStamp;
   /** Selectable node ids requested by the agent. The package cover is recorded separately. */
   ids: string[];
   /** Cover id included automatically in the pull packet, when resolved. */

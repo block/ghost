@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initGhostPackage, lintGhostPackage } from "../src/package.js";
 import { newGhostWorkspace } from "../src/workspace/new-workspace.js";
-import { withoutCredentials } from "../src/workspace/sources.js";
 import { runCli } from "./cli-test-utils.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,27 +69,27 @@ function lint(ws: string) {
 
 describe("ghost new", () => {
   let dir: string;
-  let packet: string;
+  let brandPackage: string;
 
   beforeEach(async () => {
     dir = join(
       tmpdir(),
       `ghost-new-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
-    packet = join(dir, "brand", ".ghost");
-    await initGhostPackage(packet);
+    brandPackage = join(dir, "brand", ".ghost");
+    await initGhostPackage(brandPackage);
   });
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("prepares a workspace from the HTML vessel and the starter packet", async () => {
+  it("prepares a workspace from the HTML vessel and the starter package", async () => {
     const ws = join(dir, "ws");
     const result = await newGhostWorkspace({
       dir: ws,
       vessel: VESSEL,
-      packet,
+      package: brandPackage,
     });
 
     for (const file of [
@@ -101,7 +100,6 @@ describe("ghost new", () => {
       ".gitignore",
       ".stylelintrc.json",
       "lint.mjs",
-      "ghost.json",
       ".ghost/manifest.yml",
       ".ghost/brand.md",
       ".ghost/materials/values.css",
@@ -109,6 +107,8 @@ describe("ghost new", () => {
       expect(result.files).toContain(file);
       expect(existsSync(join(ws, file))).toBe(true);
     }
+    expect(result.id).toBe("local");
+    expect(existsSync(join(ws, "ghost.json"))).toBe(false);
     expect(result.files).not.toContain("README.md");
     expect(result.files.some((f) => f.startsWith("node_modules/"))).toBe(false);
     const pkg = JSON.parse(await readFile(join(ws, "package.json"), "utf8"));
@@ -118,19 +118,6 @@ describe("ghost new", () => {
     const href = index.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
     expect(href).toBe(".ghost/materials/values.css");
     expect(existsSync(join(ws, href ?? ""))).toBe(true);
-
-    const raw = await readFile(join(ws, "ghost.json"), "utf8");
-    expect(raw).not.toContain(dir);
-    const record = JSON.parse(raw);
-    expect(resolve(ws, record.vessel.source)).toBe(VESSEL);
-    expect(record.vessel.commit ?? record.vessel.digest).toMatch(
-      /^([0-9a-f]{40}|sha256:[0-9a-f]{64})$/,
-    );
-    expect(record.packet).toEqual({
-      id: "local",
-      source: "../brand/.ghost",
-      digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-    });
 
     const agents = await readFile(join(ws, "AGENTS.md"), "utf8");
     expect(agents.startsWith("# Working in this workspace")).toBe(true);
@@ -152,7 +139,7 @@ describe("ghost new", () => {
     await newGhostWorkspace({
       dir: ws,
       vessel: VESSEL,
-      packet: ALDER,
+      package: ALDER,
     });
     expect(existsSync(join(ws, ".ghost/materials/values.css"))).toBe(true);
     expect(lint(ws).status).toBe(0);
@@ -162,7 +149,11 @@ describe("ghost new", () => {
     "lints a page in the workspace and fails a raw hex color",
     async () => {
       const ws = join(dir, "ws");
-      await newGhostWorkspace({ dir: ws, vessel: VESSEL, packet });
+      await newGhostWorkspace({
+        dir: ws,
+        vessel: VESSEL,
+        package: brandPackage,
+      });
       await symlink(lintModules() as string, join(ws, "node_modules"));
 
       expect(lint(ws).status).toBe(0);
@@ -187,7 +178,7 @@ describe("ghost new", () => {
 
   it("checks linked package paths, and skips stylelint when not installed", async () => {
     const ws = join(dir, "ws");
-    await newGhostWorkspace({ dir: ws, vessel: VESSEL, packet });
+    await newGhostWorkspace({ dir: ws, vessel: VESSEL, package: brandPackage });
     const run = lint(ws);
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("stylelint skipped");
@@ -200,7 +191,7 @@ describe("ghost new", () => {
     );
   });
 
-  it("clones git sources and records their commits", async () => {
+  it("clones git sources", async () => {
     const vesselRepo = join(dir, "vessel-src");
     await cp(VESSEL, vesselRepo, { recursive: true });
     const brandRepo = join(dir, "brand");
@@ -213,19 +204,11 @@ describe("ghost new", () => {
     const result = await newGhostWorkspace({
       dir: ws,
       vessel: `file://${vesselRepo}.git`,
-      packet: `file://${brandRepo}.git`,
+      package: `file://${brandRepo}.git`,
     });
 
-    expect(result.record.vessel).toEqual({
-      source: `file://${vesselRepo}.git`,
-      commit: git(["rev-parse", "HEAD"], vesselRepo),
-    });
-    expect(result.record.packet).toEqual({
-      id: "local",
-      source: `file://${brandRepo}.git`,
-      path: ".ghost",
-      commit: git(["rev-parse", "HEAD"], brandRepo),
-    });
+    expect(result.id).toBe("local");
+    expect(result.files).toContain("index.html");
     expect(existsSync(join(ws, ".ghost/manifest.yml"))).toBe(true);
     expect(existsSync(join(ws, ".ghost/.ghost"))).toBe(false);
   }, 20_000);
@@ -258,13 +241,7 @@ describe("ghost new", () => {
     const tagged = await newGhostWorkspace({
       dir: join(dir, "ws-tag"),
       vessel: `${url}#v1:web/html/`,
-      packet,
-    });
-    expect(tagged.record.vessel).toEqual({
-      source: url,
-      ref: "v1",
-      path: "web/html",
-      commit: first,
+      package: brandPackage,
     });
     expect(tagged.files).toContain("index.html");
     expect(tagged.files).not.toContain("later.html");
@@ -272,11 +249,7 @@ describe("ghost new", () => {
     const pinned = await newGhostWorkspace({
       dir: join(dir, "ws-sha"),
       vessel: `${url}#${first.slice(0, 10)}:web/html`,
-      packet,
-    });
-    expect(pinned.record.vessel).toMatchObject({
-      ref: first.slice(0, 10),
-      commit: first,
+      package: brandPackage,
     });
     expect(pinned.files).not.toContain("later.html");
 
@@ -284,58 +257,10 @@ describe("ghost new", () => {
       newGhostWorkspace({
         dir: join(dir, "ws-missing"),
         vessel: `${url}#v1:web/nope`,
-        packet,
+        package: brandPackage,
       }),
     ).rejects.toThrow(/has no directory web\/nope/);
   }, 20_000);
-
-  it("records a git URL without its credentials", () => {
-    expect(
-      withoutCredentials(
-        "https://x-access-token:ghp_secret@github.com/o/r.git",
-      ),
-    ).toBe("https://github.com/o/r.git");
-    expect(withoutCredentials("https://ghp_secret@github.com/o/r")).toBe(
-      "https://github.com/o/r",
-    );
-    expect(withoutCredentials("ssh://git:pw@host/o/r.git")).toBe(
-      "ssh://git@host/o/r.git",
-    );
-    expect(withoutCredentials("ssh://git@host/o/r.git")).toBe(
-      "ssh://git@host/o/r.git",
-    );
-    expect(withoutCredentials("git@github.com:o/r.git")).toBe(
-      "git@github.com:o/r.git",
-    );
-  });
-
-  it("pins a local packet by commit only when its git tree is clean", async () => {
-    const brandRepo = join(dir, "brand");
-    commitAll(brandRepo);
-
-    const clean = await newGhostWorkspace({
-      dir: join(dir, "ws-clean"),
-      vessel: VESSEL,
-      packet,
-    });
-    expect(clean.record.packet).toEqual({
-      id: "local",
-      source: "../brand/.ghost",
-      commit: git(["rev-parse", "HEAD"], brandRepo),
-    });
-
-    await writeFile(join(packet, "materials", "draft.txt"), "draft\n");
-    const dirty = await newGhostWorkspace({
-      dir: join(dir, "ws-dirty"),
-      vessel: VESSEL,
-      packet,
-    });
-    expect(dirty.record.packet).toEqual({
-      id: "local",
-      source: "../brand/.ghost",
-      digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-    });
-  });
 
   it("copies what git keeps from a git tree: ignored files stay behind", async () => {
     const repo = join(dir, "vessel-src");
@@ -347,11 +272,7 @@ describe("ghost new", () => {
     await writeFile(join(repo, "dist", "out.js"), "built\n");
 
     const ws = join(dir, "ws");
-    const result = await newGhostWorkspace({ dir: ws, vessel: repo, packet });
-    expect(result.record.vessel).toEqual({
-      source: "../vessel-src",
-      commit: git(["rev-parse", "HEAD"], repo),
-    });
+    await newGhostWorkspace({ dir: ws, vessel: repo, package: brandPackage });
     expect(existsSync(join(ws, ".env"))).toBe(false);
     expect(existsSync(join(ws, "dist"))).toBe(false);
 
@@ -359,10 +280,9 @@ describe("ghost new", () => {
     const untracked = await newGhostWorkspace({
       dir: join(dir, "ws-untracked"),
       vessel: repo,
-      packet,
+      package: brandPackage,
     });
     expect(untracked.files).toContain("new.html");
-    expect(untracked.record.vessel).toHaveProperty("digest");
   });
 
   it("runs no git config from a source", async () => {
@@ -375,7 +295,11 @@ describe("ghost new", () => {
     await chmod(script, 0o755);
     git(["config", "core.fsmonitor", script], repo);
 
-    await newGhostWorkspace({ dir: join(dir, "ws"), vessel: repo, packet });
+    await newGhostWorkspace({
+      dir: join(dir, "ws"),
+      vessel: repo,
+      package: brandPackage,
+    });
     expect(existsSync(marker)).toBe(false);
   });
 
@@ -386,7 +310,7 @@ describe("ghost new", () => {
     const ws = join(dir, "ws");
 
     await expect(
-      newGhostWorkspace({ dir: ws, vessel: repo, packet }),
+      newGhostWorkspace({ dir: ws, vessel: repo, package: brandPackage }),
     ).rejects.toThrow(/link\.html is a symlink/);
     expect(existsSync(ws)).toBe(false);
   });
@@ -395,7 +319,11 @@ describe("ghost new", () => {
     const repo = join(dir, "vessel-src");
     await cp(VESSEL, repo, { recursive: true });
     await expect(
-      newGhostWorkspace({ dir: join(repo, "out"), vessel: repo, packet }),
+      newGhostWorkspace({
+        dir: join(repo, "out"),
+        vessel: repo,
+        package: brandPackage,
+      }),
     ).rejects.toThrow(/inside the source/);
     expect(existsSync(join(repo, "out"))).toBe(false);
   });
@@ -406,52 +334,28 @@ describe("ghost new", () => {
     await writeFile(join(ws, "keep.txt"), "mine\n");
 
     await expect(
-      newGhostWorkspace({ dir: ws, vessel: VESSEL, packet }),
+      newGhostWorkspace({ dir: ws, vessel: VESSEL, package: brandPackage }),
     ).rejects.toThrow(/not empty/);
     expect(await readFile(join(ws, "keep.txt"), "utf8")).toBe("mine\n");
   });
 
-  it("aborts on a packet that does not validate, writing nothing", async () => {
+  it("aborts on a package that does not validate, writing nothing", async () => {
     await writeFile(
-      join(packet, "foundation.color.md"),
+      join(brandPackage, "foundation.color.md"),
       "---\nfor: Color.\nweight: 3\n---\n\nBody.\n",
     );
     const ws = join(dir, "ws");
 
     await expect(
-      newGhostWorkspace({ dir: ws, vessel: VESSEL, packet }),
+      newGhostWorkspace({ dir: ws, vessel: VESSEL, package: brandPackage }),
     ).rejects.toThrow(/does not validate/);
     expect(existsSync(ws)).toBe(false);
   });
 
-  it("stamps the packet version on gather and pull events in the workspace", async () => {
+  it("keeps the event tape out of git, even when the package ignores nothing", async () => {
+    await rm(join(brandPackage, ".gitignore"), { force: true });
     const ws = join(dir, "ws");
-    const { record } = await newGhostWorkspace({
-      dir: ws,
-      vessel: VESSEL,
-      packet,
-    });
-
-    expect((await runCli(["gather", "a settings page"], ws)).code).toBe(0);
-    expect((await runCli(["pull", "foundation.color"], ws)).code).toBe(0);
-
-    const events = (await readFile(join(ws, ".ghost/.events"), "utf8"))
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    expect(events.map((e) => e.event)).toEqual(["gather", "pull"]);
-    for (const event of events) {
-      expect(event.packet).toEqual({
-        id: "local",
-        digest: "digest" in record.packet ? record.packet.digest : undefined,
-      });
-    }
-  });
-
-  it("keeps the event tape out of git, even when the packet ignores nothing", async () => {
-    await rm(join(packet, ".gitignore"), { force: true });
-    const ws = join(dir, "ws");
-    await newGhostWorkspace({ dir: ws, vessel: VESSEL, packet });
+    await newGhostWorkspace({ dir: ws, vessel: VESSEL, package: brandPackage });
 
     expect(await readFile(join(ws, ".gitignore"), "utf8")).toContain(
       ".ghost/.events\n",
@@ -461,38 +365,41 @@ describe("ghost new", () => {
     expect(git(["status", "--porcelain"], ws)).toBe("");
   });
 
-  it("warns when ghost.json cannot be read, and still gathers", async () => {
-    const ws = join(dir, "ws");
-    await newGhostWorkspace({ dir: ws, vessel: VESSEL, packet });
-    await writeFile(join(ws, "ghost.json"), "{ not json");
-
-    const result = await runCli(["gather", "a settings page"], ws);
-    expect(result.code).toBe(0);
-    expect(result.stderr).toContain("ghost.json cannot be read");
-    const event = JSON.parse(
-      (await readFile(join(ws, ".ghost/.events"), "utf8")).trim(),
+  it("uses the starter when no package is given, never the current directory's", async () => {
+    const manifest = join(brandPackage, "manifest.yml");
+    await writeFile(
+      manifest,
+      (await readFile(manifest, "utf8")).replace("id: local", "id: brand"),
     );
-    expect(event.packet).toBeUndefined();
+
+    const ws = join(dir, "ws");
+    const { id, files } = await newGhostWorkspace({
+      dir: ws,
+      vessel: VESSEL,
+      cwd: join(dir, "brand"),
+    });
+    expect(id).toBe("local");
+    expect(files).toContain(".ghost/brand.md");
+    expect(files).toContain(".ghost/checks/median-tells.md");
+    expect((await lintGhostPackage(join(ws, ".ghost"))).errors).toBe(0);
+    expect(git(["status", "--porcelain"], ws)).toBe("");
   });
 
-  it("picks up an inhabited vessel whole: its own packet, one copy, one block", async () => {
+  it("picks up an inhabited vessel whole: its own package, one copy, one block", async () => {
     const inhabited = join(dir, "inhabited");
-    await newGhostWorkspace({ dir: inhabited, vessel: VESSEL, packet });
+    await newGhostWorkspace({
+      dir: inhabited,
+      vessel: VESSEL,
+      package: brandPackage,
+    });
 
     const ws = join(dir, "ws");
-    const { record, files } = await newGhostWorkspace({
+    const { id, files } = await newGhostWorkspace({
       dir: ws,
       vessel: inhabited,
       cwd: dir,
     });
-    const head = git(["rev-parse", "HEAD"], inhabited);
-    expect(record.vessel).toEqual({ source: "../inhabited", commit: head });
-    expect(record.packet).toEqual({
-      id: "local",
-      source: "../inhabited",
-      path: ".ghost",
-      commit: head,
-    });
+    expect(id).toBe("local");
     expect(new Set(files).size).toBe(files.length);
     expect(files).toContain(".ghost/manifest.yml");
 
@@ -510,27 +417,21 @@ describe("ghost new", () => {
       join(inhabited, ".ghost", "brand.md"),
       `${await readFile(join(inhabited, ".ghost", "brand.md"), "utf8")}\nDraft.\n`,
     );
-    const dirty = await newGhostWorkspace({
+    await newGhostWorkspace({
       dir: join(dir, "ws-dirty"),
       vessel: inhabited,
       cwd: dir,
     });
     expect(existsSync(join(dir, "ws-dirty", ".ghost", ".events"))).toBe(false);
-    expect(dirty.record.vessel).toEqual({
-      source: "../inhabited",
-      commit: head,
-    });
-    expect(dirty.record.packet).toEqual({
-      id: "local",
-      source: "../inhabited",
-      path: ".ghost",
-      digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-    });
   });
 
   it("replaces a block a CRLF AGENTS.md carries", async () => {
     const inhabited = join(dir, "inhabited");
-    await newGhostWorkspace({ dir: inhabited, vessel: VESSEL, packet });
+    await newGhostWorkspace({
+      dir: inhabited,
+      vessel: VESSEL,
+      package: brandPackage,
+    });
     const agents = join(inhabited, "AGENTS.md");
     await writeFile(
       agents,
@@ -543,9 +444,13 @@ describe("ghost new", () => {
     expect(written.match(/<!-- ghost -->/g)).toHaveLength(1);
   });
 
-  it("replaces an inhabited vessel's packet when --packet is given", async () => {
+  it("replaces an inhabited vessel's package when --package is given", async () => {
     const inhabited = join(dir, "inhabited");
-    await newGhostWorkspace({ dir: inhabited, vessel: VESSEL, packet });
+    await newGhostWorkspace({
+      dir: inhabited,
+      vessel: VESSEL,
+      package: brandPackage,
+    });
     await writeFile(
       join(inhabited, ".ghost", "context.vessel-only.md"),
       "---\nfor: Only in the vessel.\n---\n\nBody.\n",
@@ -560,13 +465,12 @@ describe("ghost new", () => {
     );
 
     const ws = join(dir, "ws");
-    const { record } = await newGhostWorkspace({
+    const { id } = await newGhostWorkspace({
       dir: ws,
       vessel: inhabited,
-      packet: other,
+      package: other,
     });
-    expect(record.packet.id).toBe("other");
-    expect(record.packet.source).toBe("../other/.ghost");
+    expect(id).toBe("other");
     expect(existsSync(join(ws, ".ghost", "context.vessel-only.md"))).toBe(
       false,
     );
@@ -575,6 +479,15 @@ describe("ghost new", () => {
     expect(agents.match(/<!-- ghost -->/g)).toHaveLength(1);
     expect(agents).toContain("ghost package `other`");
     expect(agents).not.toContain("ghost package `local`");
+  });
+
+  it("takes the package source as --package on the command line", async () => {
+    const result = await runCli(
+      ["new", join(dir, "ws"), "--vessel", VESSEL, "--package", ALDER],
+      dir,
+    );
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("with package alder");
   });
 
   it("requires --vessel on the command line", async () => {

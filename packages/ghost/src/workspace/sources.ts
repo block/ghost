@@ -1,16 +1,13 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { lstat, readdir, readFile, stat } from "node:fs/promises";
+import { lstat, readdir, stat } from "node:fs/promises";
 import { join, posix, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { UsageError } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
-import type { GhostSourceRecord } from "./record.js";
 
 /**
- * Reading a `ghost new` source: fetching it, listing the files it copies,
- * and pinning them by commit or digest. Git runs here without running code
- * from the source.
+ * Reading a `ghost new` source: fetching it and listing the files it copies.
+ * Git runs here without running code from the source.
  */
 
 const execFileAsync = promisify(execFile);
@@ -36,20 +33,11 @@ const GIT_LOCATION_ENV = [
   "GIT_CEILING_DIRECTORIES",
 ];
 
-type SourceLocation = Pick<GhostSourceRecord, "source" | "ref" | "path">;
-
 export interface FetchedSource {
   /** Directory holding the source's files. */
   root: string;
-  location: SourceLocation;
   /** Set for a local directory; the workspace must not sit inside it. */
   local?: string;
-}
-
-interface SourceFiles {
-  /** Paths relative to the copied directory, sorted. */
-  files: string[];
-  version: { commit: string } | { digest: string };
 }
 
 function isGitSource(spec: string): boolean {
@@ -64,7 +52,6 @@ export async function fetchSource(
   spec: string,
   stageDir: string,
   cwd: string,
-  target: string,
 ): Promise<FetchedSource> {
   if (isGitSource(spec)) {
     const { url, ref, path } = parseGitSpec(spec);
@@ -73,24 +60,13 @@ export async function fetchSource(
     if (!(await isDirectory(root))) {
       throw new UsageError(`${spec} has no directory ${path}.`);
     }
-    return {
-      root,
-      location: {
-        source: withoutCredentials(url),
-        ...(ref ? { ref } : {}),
-        ...(path ? { path } : {}),
-      },
-    };
+    return { root };
   }
   const root = resolve(cwd, spec);
   if (!(await isDirectory(root))) {
     throw new UsageError(`${spec} is not a directory or a git URL.`);
   }
-  return {
-    root,
-    location: { source: relative(target, root).split(sep).join("/") },
-    local: root,
-  };
+  return { root, local: root };
 }
 
 /** Split `url#ref:path`. A git ref cannot contain `:`, so the split is exact. */
@@ -147,63 +123,25 @@ async function cloneSource(
 }
 
 /**
- * Remove credentials from a URL, so a token is never recorded. An HTTP URL
- * loses its whole user part, where tokens travel; other schemes keep a user
- * name, which says how to connect (`ssh://git@host/...`), and lose a password.
- */
-export function withoutCredentials(url: string): string {
-  const match = /^([a-z][a-z0-9+.-]*:\/\/)([^/@]*)@/i.exec(url);
-  if (!match) return url;
-  const [whole, scheme = "", user = ""] = match;
-  const rest = url.slice(whole.length);
-  if (/^https?:\/\/$/i.test(scheme)) return `${scheme}${rest}`;
-  const name = user.split(":")[0];
-  return name ? `${scheme}${name}@${rest}` : `${scheme}${rest}`;
-}
-
-export function joinPath(base: string | undefined, child: string): string {
-  return base ? `${base}/${child}` : child;
-}
-
-/**
- * The files a source copies and the version they are pinned by. Inside a
- * git work tree: what git would keep, by commit when it matches `HEAD`.
- * Elsewhere: every regular file, by digest.
+ * The files a source copies. Inside a git work tree: what git would keep,
+ * tracked files and untracked files that are not ignored. Elsewhere: every
+ * regular file.
  */
 export async function readSourceFiles(
   root: string,
   spec: string,
   skipTopLevel: string[],
-): Promise<SourceFiles> {
+): Promise<string[]> {
   const keep = (rel: string) => !skipTopLevel.includes(rel.split("/")[0] ?? "");
-  const tree = await readGitTree(root);
-  const files = tree
-    ? tree.files.filter(keep)
-    : (await walkFiles(root, spec)).filter(keep);
-  if (tree) await assertRegularFiles(root, spec, files);
-  if (tree?.head && tree.commit) {
-    const head = [...tree.head].filter(([rel]) => keep(rel));
-    if (
-      head.length === files.length &&
-      (await matchesHead(root, files, new Map(head), tree.objectFormat))
-    ) {
-      return { files, version: { commit: tree.commit } };
-    }
-  }
-  return { files, version: { digest: await digestFiles(root, files) } };
+  const tracked = await readGitFiles(root);
+  if (!tracked) return (await walkFiles(root, spec)).filter(keep);
+  const files = tracked.filter(keep);
+  await assertRegularFiles(root, spec, files);
+  return files;
 }
 
-interface GitTree {
-  /** Tracked files and untracked files that are not ignored, sorted. */
-  files: string[];
-  commit?: string;
-  /** Blob ids in `HEAD` under this directory, by relative path. */
-  head?: Map<string, string>;
-  objectFormat: "sha1" | "sha256";
-}
-
-/** Read a directory's files as git sees them, or undefined outside git. */
-async function readGitTree(root: string): Promise<GitTree | undefined> {
+/** A directory's files as git sees them, or undefined outside git. */
+async function readGitFiles(root: string): Promise<string[] | undefined> {
   let inside: string;
   try {
     inside = await git(["rev-parse", "--is-inside-work-tree"], root);
@@ -219,49 +157,7 @@ async function readGitTree(root: string): Promise<GitTree | undefined> {
     ),
   ).sort();
   // An ignored directory lists nothing; copy it from disk instead.
-  if (files.length === 0) return undefined;
-  const objectFormat =
-    (await git(["rev-parse", "--show-object-format"], root)).trim() === "sha256"
-      ? "sha256"
-      : "sha1";
-  let commit: string;
-  try {
-    commit = (await git(["rev-parse", "--verify", "HEAD"], root)).trim();
-  } catch {
-    return { files, objectFormat };
-  }
-  const head = new Map<string, string>();
-  for (const line of splitNul(
-    await git(["ls-tree", "-r", "-z", "HEAD"], root),
-  )) {
-    const tab = line.indexOf("\t");
-    const [, type, object] = line.slice(0, tab).split(" ");
-    if (type === "blob" && object) head.set(line.slice(tab + 1), object);
-  }
-  return { files, commit, head, objectFormat };
-}
-
-/**
- * Whether each file's bytes are the blob `HEAD` holds. Hashing here, rather
- * than asking git, keeps a source's configured filters from running.
- */
-async function matchesHead(
-  root: string,
-  files: string[],
-  head: Map<string, string>,
-  objectFormat: "sha1" | "sha256",
-): Promise<boolean> {
-  for (const rel of files) {
-    const expected = head.get(rel);
-    if (!expected) return false;
-    const bytes = await readFile(join(root, rel));
-    const blob = createHash(objectFormat)
-      .update(`blob ${bytes.length}\0`)
-      .update(bytes)
-      .digest("hex");
-    if (blob !== expected) return false;
-  }
-  return true;
+  return files.length === 0 ? undefined : files;
 }
 
 async function assertRegularFiles(
@@ -310,15 +206,6 @@ function notRegular(spec: string, rel: string, symlink: boolean): UsageError {
   );
 }
 
-async function digestFiles(root: string, files: string[]): Promise<string> {
-  const hash = createHash("sha256");
-  for (const rel of files) {
-    hash.update(rel).update("\0");
-    hash.update(await readFile(join(root, rel))).update("\0");
-  }
-  return `sha256:${hash.digest("hex")}`;
-}
-
 /**
  * Run git without running code from a source: hooks and the fsmonitor are
  * off, and variables that would point git at another repository are unset.
@@ -336,7 +223,7 @@ export async function git(args: string[], cwd: string): Promise<string> {
 
 function gitMissing(): Error {
   return new Error(
-    "ghost new needs git on PATH: it reads source versions and commits the workspace baseline.",
+    "ghost new needs git on PATH: it reads git sources and commits the workspace baseline.",
   );
 }
 
@@ -349,7 +236,7 @@ function splitNul(output: string): string[] {
   return output.split("\0").filter((entry) => entry.length > 0);
 }
 
-export async function isDirectory(path: string): Promise<boolean> {
+async function isDirectory(path: string): Promise<boolean> {
   return stat(path).then(
     (s) => s.isDirectory(),
     () => false,

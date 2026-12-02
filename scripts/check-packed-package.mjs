@@ -155,14 +155,25 @@ try {
     fail("packed ghost --help output did not include Core workflow");
   }
 
-  run("pnpm", ["exec", "ghost", "init"], { cwd: consumerDir });
+  // A bare vessel with no package: ghost new fills .ghost/ with the starter.
+  const vesselDir = join(tmpRoot, "vessel");
+  mkdirSync(vesselDir, { recursive: true });
+  writeFileSync(join(vesselDir, "index.html"), "<!doctype html>\n");
+  const workspaceDir = join(tmpRoot, "workspace");
+  run("pnpm", ["exec", "ghost", "new", workspaceDir, "--vessel", vesselDir], {
+    cwd: consumerDir,
+  });
   if (
-    !existsSync(join(consumerDir, ".ghost", "manifest.yml")) ||
-    !existsSync(join(consumerDir, ".ghost", "brand.md"))
+    !existsSync(join(workspaceDir, ".ghost", "manifest.yml")) ||
+    !existsSync(join(workspaceDir, ".ghost", "brand.md"))
   ) {
-    fail("packed ghost init did not scaffold the expected node package");
+    fail("packed ghost new did not write the starter package");
   }
-  run("pnpm", ["exec", "ghost", "validate"], { cwd: consumerDir });
+  run(
+    "pnpm",
+    ["exec", "ghost", "validate", "--package", join(workspaceDir, ".ghost")],
+    { cwd: consumerDir },
+  );
 
   for (const specifier of PUBLIC_IMPORTS) {
     runNode(`await import(${JSON.stringify(specifier)});`, consumerDir);

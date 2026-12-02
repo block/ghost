@@ -66,8 +66,8 @@ end with a next step that fits package availability.
 - **Package available:** “Agents can read the brand guidance in this project's
   ghost package as they work. Want me to find guidance for something you're
   working on?”
-- **No package available:** “Would you like me to set up a starter package at
-  `<package path>` to store your brand guidance?”
+- **No package available:** “Would you like me to start a brand in a new
+  folder, with a starter package to store your brand guidance?”
 
 Reserve package architecture, nodes, the manifest, commands, and
 optional checks for people who ask for technical detail or show technical
@@ -84,8 +84,9 @@ a starter. The person may change the ID on taking ownership, before reviewing
 the guidance. Use the established path once the project has confirmed the
 guidance it will use.
 
-- **No package:** offer to set up a starter package in the selected directory,
-  with a `brand.md` cover and starter guidance files. Ask what they already
+- **No package:** offer to start a brand in a new folder with
+  `ghost new <dir> --vessel <src>`, which copies a vessel and the starter
+  package, with a `brand.md` cover and starter guidance files. Ask what they already
   have, such as brand positioning, content guidelines, or examples that show
   how the brand should feel. For package creation, use the [setup guide](https://github.com/block/ghost/blob/main/packages/ghost/README.md#get-started).
 - **Starter package:** use [authoring](references/authoring.md#adapting-a-starter)
@@ -97,13 +98,10 @@ guidance it will use.
 A question about how to start calls for advice. When the person asks you to
 create a package, follow the setup guide.
 
-If the person accepts the offer to create a brand fingerprint, you can create
-the starter scaffold in the selected directory. Use the brief and existing brand
+If the person accepts, run `ghost new` into a new or empty folder they agree
+to, never the folder the session happened to start in. Use the brief and existing brand
 material. Ask only for decisions you still need. Follow the
 [authoring recipe](references/authoring.md) to draft the guidance.
-
-If `--package` selected the directory, pass that same `--package <dir>` to
-`ghost init`.
 
 The person supplies the brand decisions. Show draft guidance for review and
 get their confirmation before writing it into the package.
@@ -152,8 +150,7 @@ ghost does not learn or verify the brand on its own.
 ## The loop
 
 ```bash
-ghost init          # scaffold .ghost/ with the starter package
-ghost checks init   # opt in to review assertions
+ghost new <dir> --vessel <src>  # a workspace: a vessel and a package, the starter by default
 ghost validate      # manifest, node, materials/ and check validation
 ghost gather <ask>  # emit the menu of nodes for this task
 ghost pull <ids>    # pull the cover plus selected node bodies

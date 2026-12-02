@@ -43,17 +43,19 @@ export function registerReviewCommand(cli: CAC): void {
 
         const paths = resolveGhostPackage(opts.package, process.cwd());
         const ghostPackage = await loadGhostPackage(paths);
-        if (!ghostPackage.hasChecksDir) {
-          console.error(
-            "No checks directory. Run `ghost checks init` to add review assertions.",
-          );
-          await exitCli(2);
-          return;
-        }
         const nodeIds = validateExplicitReviewNodes(
           ghostPackage.catalog,
           normalizeNodeOption(opts.node),
         );
+        const hasCheckFiles =
+          ghostPackage.checks.size + ghostPackage.invalidChecks.length > 0;
+        if (!hasCheckFiles && nodeIds.length === 0) {
+          console.error(
+            "Error: nothing to review against. The package has no checks; name guidance with --node <id>, or add checks under checks/.",
+          );
+          await exitCli(2);
+          return;
+        }
         const diffText = await resolveDiff({
           base: opts.base,
           diff: opts.diff,

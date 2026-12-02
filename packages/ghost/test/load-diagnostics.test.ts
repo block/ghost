@@ -226,7 +226,7 @@ describe("load diagnostics", () => {
     );
     expect(missing.code).toBe(2);
     expect(missing.stdout).toBe("");
-    expect(missing.stderr).toContain("ghost init");
+    expect(missing.stderr).toContain("ghost new");
     await fs.writeFile(join(packageDir, "cover.md"), invalidNode);
     const dangling = await runCli(["pull", "voice"], dir);
     expect(dangling.code).toBe(2);
@@ -289,7 +289,6 @@ describe("load failures are not absence", () => {
     });
     vi.mocked(fs.readdir).mockRejectedValueOnce(missing);
     await expect(loadCheckFiles(packageDir)).resolves.toEqual({
-      hasChecksDir: false,
       checks: new Map(),
       invalid: [],
     });

@@ -6,19 +6,19 @@ covers: []
 ---
 
 A workspace is a directory an agent works in, holding two things copied from
-elsewhere: a vessel and a packet.
+elsewhere: a vessel and a package.
 
 ```bash
 npx ghost new my-page \
   --vessel "https://github.com/block/ghost#main:vessels/html" \
-  --packet "https://github.com/block/ghost#main:examples/alder"
+  --package "https://github.com/block/ghost#main:examples/alder"
 ```
 
 That command makes `my-page/` with an empty HTML page, a lint, agent
 instructions, and the Alder package in `.ghost/`. Open your agent in
 `my-page/` and ask for a page.
 
-## vessel and packet
+## vessel and package
 
 The **vessel** is the environment: starter files, a lint, and instructions for
 the agent. It says nothing about the brand. The `html` vessel in the ghost
@@ -27,9 +27,12 @@ that checks every linked `.ghost/` path exists and that colors, typefaces, and
 font sizes come only through `var()`, and an `AGENTS.md` that says how to
 work there.
 
-The **packet** is a ghost package. It lands in the workspace's `.ghost/`.
-Without `--packet`, ghost uses the package resolved from the current
-directory.
+The **package** is the brand's guidance. It lands in the workspace's
+`.ghost/`. `--package` names it, as it does for every ghost command; here it
+can also be a git URL. Without it, ghost uses the vessel's own package if it
+has one, and otherwise the starter package, whose answers are provisional.
+ghost never picks up a package from the directory it runs in; to use the one
+there, pass `--package .ghost`.
 
 The two meet at named paths in `.ghost/`. For web vessels that path is
 `.ghost/materials/values.css`. The vessel names no custom property; the agent
@@ -43,39 +46,36 @@ A source is a local directory or a git URL. A git URL can end in `#ref`,
 path is a directory in the repository.
 
 ```bash
-npx ghost new my-page --vessel vessels/html --packet examples/alder
+npx ghost new my-page --vessel vessels/html --package examples/alder
 npx ghost new my-page --vessel "https://github.com/block/ghost#main:vessels/html"
 ```
 
 The first copies two local directories, such as those in a clone of the ghost
 repository. The second copies the vessel from the `main` branch and, with no
-`--packet`, uses the package in the current directory's `.ghost/`; ghost stops
-with an error if there is none.
+`--package`, fills `.ghost/` with the starter package.
 
 From a git work tree, ghost copies what git keeps: tracked files and untracked
 files that are not ignored.
 
 ## what ghost new writes
 
-- the vessel's files, except its `.ghost/` and `ghost.json`
-- the packet in `.ghost/`, without its local `.events` tape
-- `ghost.json`, which records where the vessel and packet came from, with the
-  commit or a digest of the copied files
+- the vessel's files, except its `.ghost/`
+- the package in `.ghost/`, without its local `.events` tape
 - a block at the end of `AGENTS.md`, between `<!-- ghost -->` and
   `<!-- /ghost -->`, naming the package
 - `.ghost/.events` in `.gitignore`
 - a baseline commit, so [`ghost review`](/docs/reference/cli/review/) sees
   only the agent's work
 
-It validates the packet before writing anything, refuses a directory that is
+It validates the package before writing anything, refuses a directory that is
 not empty, runs no vessel scripts or git hooks, and installs nothing.
 Installing the lint's dependencies is up to you.
 
 ## inhabited vessels
 
-A brand can keep its vessel and packet in one repository, with the packet in
-the vessel's `.ghost/`. That vessel is inhabited: `ghost new --vessel <repo>`
-copies it whole and uses its own packet. A `--packet` you give replaces it, so
+A brand can keep its vessel and package in one repository, with the package
+in the vessel's `.ghost/`. That vessel is inhabited: `ghost new --vessel <repo>`
+copies it whole and uses its own package. A `--package` you give replaces it, so
 a workspace always holds one package. Keep the boundary: brand guidance lives
 only in `.ghost/`, and the vessel's files say nothing about the brand.
 
