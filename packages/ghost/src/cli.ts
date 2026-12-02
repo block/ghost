@@ -2,7 +2,6 @@ import { cac } from "cac";
 import { registerChecksCommand } from "./commands/checks-command.js";
 import { formatGhostHelp } from "./commands/command-discovery.js";
 import { registerGatherCommand } from "./commands/gather-command.js";
-import { registerManifestCommand } from "./commands/manifest-command.js";
 import { registerNewCommand } from "./commands/new-command.js";
 import { registerPackageCommands } from "./commands/package-commands.js";
 import { registerPullCommand } from "./commands/pull-command.js";
@@ -26,7 +25,6 @@ export function buildCli(): ReturnType<typeof cac> {
   registerStatsCommand(cli);
   registerReviewCommand(cli);
   registerChecksCommand(cli);
-  registerManifestCommand(cli);
   registerSkillCommand(cli);
 
   cli.option("--all", "Show all commands when used with --help");

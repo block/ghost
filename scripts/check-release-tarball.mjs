@@ -97,16 +97,10 @@ try {
     fail("release tarball ghost --help output did not include Core workflow");
   }
 
-  const init = run(
-    "node",
-    [join(packageDir, "dist", "bin.js"), "init", "--format", "json"],
-    { cwd: tmpRoot },
-  );
-  const initOutput = JSON.parse(init);
+  run("node", [join(packageDir, "dist", "bin.js"), "init"], { cwd: tmpRoot });
   if (
-    !initOutput.dir?.endsWith(".ghost") ||
-    !Array.isArray(initOutput.written) ||
-    !initOutput.written.includes("manifest.yml")
+    !existsSync(join(tmpRoot, ".ghost", "manifest.yml")) ||
+    !existsSync(join(tmpRoot, ".ghost", "brand.md"))
   ) {
     fail(
       "release tarball ghost init did not scaffold the expected node package",

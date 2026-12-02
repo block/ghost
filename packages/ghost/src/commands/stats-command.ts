@@ -8,11 +8,6 @@ import {
 import { loadGhostPackage, resolveGhostPackage } from "../package.js";
 import { exitCli, failFromError } from "./errors.js";
 import { parseEnumOption } from "./options.js";
-import {
-  buildStatsObservations,
-  formatStatsObservation,
-  type StatsObservation,
-} from "./stats-observations.js";
 
 export function registerStatsCommand(cli: CAC): void {
   const options = (command: ReturnType<CAC["command"]>) =>
@@ -28,7 +23,7 @@ export function registerStatsCommand(cli: CAC): void {
   options(
     cli.command(
       "stats",
-      "Summarize local gather/pull events from .ghost/.events.",
+      "Summarize the gather and pull events recorded in .ghost/.events.",
     ),
   ).action(async (opts) => {
     await runStats(opts);
@@ -94,7 +89,6 @@ type StatsReport = {
   kinds: KindHitReport[];
   coldNodes: string[];
   misses: MissReport[];
-  observations: StatsObservation[];
 };
 
 function buildStatsReport(
@@ -213,7 +207,6 @@ function buildStatsReport(
       .sort(
         (a, b) => b.count - a.count || a.requested.localeCompare(b.requested),
       ),
-    observations: buildStatsObservations(events),
   };
 }
 
@@ -290,18 +283,6 @@ function formatStatsMarkdown(report: StatsReport): string {
           ? ` — suggested: ${miss.suggested.map((s) => `\`${s}\``).join(", ")}`
           : "";
       lines.push(`- \`${miss.requested}\` × ${miss.count}${suggestions}`);
-    }
-  }
-
-  lines.push("", "## Sequence observations", "");
-  lines.push(
-    "Observations, not violations; nothing blocks or refuses on this.",
-  );
-  if (report.observations.length === 0) {
-    lines.push("None.");
-  } else {
-    for (const observation of report.observations) {
-      lines.push(`- ${formatStatsObservation(observation)}`);
     }
   }
 

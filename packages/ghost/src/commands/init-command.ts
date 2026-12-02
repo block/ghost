@@ -1,23 +1,15 @@
 import type { CAC } from "cac";
-import { UsageError } from "#ghost-core";
 import { initGhostPackage } from "../package.js";
-import { addChecksDir } from "../scan/check-scaffold.js";
 import { exitCli, failFromError } from "./errors.js";
-import { parseEnumOption } from "./options.js";
 
 export function registerInitCommand(cli: CAC): void {
   cli
     .command(
       "init",
-      "Scaffold .ghost/ with the starter package: manifest, a brand cover, foundation chapters, a context node, and provisional materials.",
+      "Write the starter package to .ghost/: manifest, cover, starter nodes, and provisional materials.",
     )
     .option("--package <dir>", "Exact ghost package directory to initialize")
-    .option(
-      "--with <capabilities>",
-      "Comma-separated capabilities to add after scaffolding (e.g. checks)",
-    )
     .option("--force", "Overwrite existing ghost package files")
-    .option("--format <fmt>", "Output format: cli or json", { default: "cli" })
     .action(async (opts) => {
       try {
         if (cli.args.length > 0) {
@@ -27,78 +19,24 @@ export function registerInitCommand(cli: CAC): void {
           await exitCli(2);
           return;
         }
-        const format = parseEnumOption(opts.format, "--format", [
-          "cli",
-          "json",
-        ] as const);
         const exactPackage =
           typeof opts.package === "string" ? opts.package : undefined;
-        const withIds = parseWithCapabilities(opts.with);
-        for (const id of withIds) {
-          if (id !== "checks") {
-            throw new UsageError(
-              `Unknown --with capability '${id}'. Available: checks.`,
-            );
-          }
-        }
         const result = await initGhostPackage(exactPackage, process.cwd(), {
           force: Boolean(opts.force),
         });
-        const addedChecks = withIds.includes("checks")
-          ? await addChecksDir(result.paths.packageDir)
-          : undefined;
 
-        if (format === "json") {
-          process.stdout.write(
-            `${JSON.stringify(
-              {
-                dir: result.paths.dir,
-                written: result.written,
-                ...(addedChecks !== undefined
-                  ? {
-                      checks: {
-                        written: addedChecks.written,
-                        skipped: addedChecks.skipped,
-                      },
-                    }
-                  : {}),
-              },
-              null,
-              2,
-            )}\n`,
-          );
-        } else {
-          process.stdout.write(
-            `Initialized ghost package: ${result.paths.dir}\n`,
-          );
-          for (const relativePath of result.written) {
-            process.stdout.write(`  ${relativePath}\n`);
-          }
-          if (addedChecks !== undefined) {
-            process.stdout.write("Added checks/:\n");
-            for (const file of addedChecks.written) {
-              process.stdout.write(`  checks/${file}\n`);
-            }
-            for (const file of addedChecks.skipped) {
-              process.stdout.write(`  skipped checks/${file}\n`);
-            }
-          }
+        process.stdout.write(
+          `Initialized ghost package: ${result.paths.dir}\n`,
+        );
+        for (const relativePath of result.written) {
+          process.stdout.write(`  ${relativePath}\n`);
         }
+        process.stdout.write(
+          "Add review checks with `ghost checks init` when you want them.\n",
+        );
         await exitCli(0);
       } catch (err) {
         await failFromError(err);
       }
     });
-}
-
-function parseWithCapabilities(withOpt: unknown): string[] {
-  if (typeof withOpt !== "string" || withOpt.trim().length === 0) return [];
-  return [
-    ...new Set(
-      withOpt
-        .split(",")
-        .map((id) => id.trim())
-        .filter((id) => id.length > 0),
-    ),
-  ];
 }

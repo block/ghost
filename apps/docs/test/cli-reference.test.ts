@@ -9,8 +9,8 @@ describe("cli reference pages", () => {
   const commands = loadCliCommands();
   const pages = cliPages(commands);
 
-  it("has one page per manifest command", () => {
-    expect(commands.length).toBeGreaterThanOrEqual(10);
+  it("has one page per command", () => {
+    expect(commands.map((command) => command.name)).not.toContain("manifest");
     expect(pages).toHaveLength(commands.length);
   });
 
@@ -27,10 +27,10 @@ describe("cli reference pages", () => {
   });
 
   it("puts advanced commands under a sublabel after core", () => {
-    const manifest = pages.find((p) => p.href.endsWith("/manifest/"));
-    expect(manifest?.sublabel).toBe("advanced");
+    const stats = pages.find((p) => p.href.endsWith("/stats/"));
+    expect(stats?.sublabel).toBe("advanced");
     const orders = pages.map((p) => p.order);
-    expect(manifest?.order).toBe(Math.max(...orders));
+    expect(stats?.order).toBe(Math.max(...orders));
   });
 
   it("shows no default for a negated flag", () => {

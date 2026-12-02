@@ -155,18 +155,14 @@ try {
     fail("packed ghost --help output did not include Core workflow");
   }
 
-  const init = run("pnpm", ["exec", "ghost", "init", "--format", "json"], {
-    cwd: consumerDir,
-  });
-  const initOutput = JSON.parse(init);
+  run("pnpm", ["exec", "ghost", "init"], { cwd: consumerDir });
   if (
-    !initOutput.dir?.endsWith(".ghost") ||
-    !Array.isArray(initOutput.written) ||
-    !initOutput.written.includes("manifest.yml")
+    !existsSync(join(consumerDir, ".ghost", "manifest.yml")) ||
+    !existsSync(join(consumerDir, ".ghost", "brand.md"))
   ) {
     fail("packed ghost init did not scaffold the expected node package");
   }
-  run("pnpm", ["exec", "ghost", "validate", ".ghost"], { cwd: consumerDir });
+  run("pnpm", ["exec", "ghost", "validate"], { cwd: consumerDir });
 
   for (const specifier of PUBLIC_IMPORTS) {
     runNode(`await import(${JSON.stringify(specifier)});`, consumerDir);

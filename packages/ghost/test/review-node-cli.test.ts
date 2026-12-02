@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildCli, buildCliManifest } from "../src/cli.js";
 import { runCli } from "./cli-test-utils.js";
 
 const bin = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
@@ -187,12 +188,11 @@ describe("review explicit guidance CLI", () => {
   it("exposes additive repeatable selection in help and the manifest", async () => {
     const help = await runCli(["review", "--help"], dir, { allowNoExit: true });
     expect(help.stdout).toContain("--node <id>");
-    expect(help.stdout).toMatch(/repeat.*does not filter/);
-    const manifest = await runCli(["manifest", "--format", "json"], dir);
-    const command = JSON.parse(manifest.stdout).data.commands.find(
-      (entry: { name: string }) => entry.name === "review",
+    expect(help.stdout).toMatch(/repeat for several ids/);
+    const command = buildCliManifest(buildCli(), "ghost").commands.find(
+      (entry) => entry.name === "review",
     );
-    expect(command.options).toContainEqual(
+    expect(command?.options).toContainEqual(
       expect.objectContaining({
         rawName: "--node <id>",
         name: "node",

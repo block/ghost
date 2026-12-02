@@ -6,7 +6,8 @@ Base tokens and Tailwind setup live in `src/styles/base.css`.
 
 The docs under `/docs/` teach a person what the installed skill teaches an
 agent. Narrative pages are hand-written MDX. The CLI reference is generated
-from `ghost manifest`, and the package format and embed API from the skill
+from the command manifest the built CLI exports
+(`@design-intelligence/ghost/cli`), and the package format and embed API from the skill
 bundle's `references/schema.md`, so build the CLI before the site.
 
 ## Run

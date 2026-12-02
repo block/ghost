@@ -3,7 +3,7 @@ import { type CatalogMenuEntry, UsageError } from "#ghost-core";
 import type { GhostGatherResult } from "../embed/index.js";
 import { gatherGhostPackage, loadGhostSnapshot } from "../embed/index.js";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
-import { appendGhostEvent, resolveRunId } from "../observability-events.js";
+import { appendGhostEvent } from "../observability-events.js";
 import { resolveGhostPackage } from "../package.js";
 import { readPacketStamp } from "../workspace/record.js";
 import { exitCli, failFromError } from "./errors.js";
@@ -13,7 +13,7 @@ export function registerGatherCommand(cli: CAC): void {
   cli
     .command(
       "gather [...ask]",
-      "Emit the complete available guidance menu so the agent can pull applicable nodes.",
+      "Print the complete guidance menu for a task, and record it in .ghost/.events.",
     )
     .option(
       "--package <dir>",
@@ -22,10 +22,6 @@ export function registerGatherCommand(cli: CAC): void {
     .option("--format <fmt>", "Output format: markdown or json", {
       default: "markdown",
     })
-    .option(
-      "--run <id>",
-      "Attribute the tape event to this run id (default: GHOST_RUN_ID)",
-    )
     .action(async (askParts: string[] | undefined, opts) => {
       try {
         const format = parseEnumOption(opts.format, "--format", [
@@ -42,12 +38,10 @@ export function registerGatherCommand(cli: CAC): void {
           );
         }
         const menu = gatherGhostPackage(snapshot, { ask });
-        const runId = resolveRunId(opts.run);
         const { packet, warning } = await readPacketStamp(paths.packageDir);
         if (warning) console.error(`warning: ${warning}`);
         await appendGhostEvent(paths.packageDir, {
           event: "gather",
-          ...(runId ? { run: runId } : {}),
           ...(packet ? { packet } : {}),
           ...(menu.ask ? { ask: menu.ask } : {}),
           menu: menu.nodes.map((entry) => entry.id),

@@ -17,7 +17,6 @@ export type CliManifestCommand = {
   group?: CommandDiscoveryGroup;
   defaultHelp?: boolean;
   compactName?: string;
-  summary?: string;
   options: CliManifestOption[];
 };
 
@@ -36,14 +35,19 @@ export type CliManifestTool = {
 
 /**
  * Derive a structured manifest of a built cac CLI: every command, its
- * curated discovery metadata, and its flags. The cac registry is the single
+ * curated discovery metadata, and its flags, in discovery order. The cac registry is the single
  * source of truth, so this can never drift from the real command definitions.
  *
- * Shared by the terminal help formatter's data source and the docs-site
- * manifest dump (`scripts/dump-cli-help.mjs`) so both read one shape.
+ * The docs site renders its CLI reference from this, through the public
+ * `@design-intelligence/ghost/cli` export.
  */
 export function buildCliManifest(cli: CAC, toolName: string): CliManifestTool {
-  const commands: CliManifestCommand[] = cli.commands.map((cmd) => {
+  const ordered = [...cli.commands].sort(
+    (a, b) =>
+      (metadataFor(a)?.order ?? Number.MAX_SAFE_INTEGER) -
+      (metadataFor(b)?.order ?? Number.MAX_SAFE_INTEGER),
+  );
+  const commands: CliManifestCommand[] = ordered.map((cmd) => {
     const discovery = metadataFor(cmd);
     return {
       tool: toolName,
@@ -55,7 +59,6 @@ export function buildCliManifest(cli: CAC, toolName: string): CliManifestTool {
             group: discovery.group,
             defaultHelp: discovery.defaultHelp,
             compactName: discovery.compactName,
-            summary: discovery.summary,
           }
         : {}),
       options: cmd.options.map((o) => ({
@@ -92,7 +95,6 @@ export type CommandDiscoveryMetadata = {
   group: CommandDiscoveryGroup;
   defaultHelp: boolean;
   compactName: string;
-  summary: string;
   order: number;
 };
 
@@ -101,7 +103,7 @@ const GROUPS: ReadonlyArray<{
   title: string;
 }> = [
   { group: "core", title: "Core workflow" },
-  { group: "advanced", title: "Advanced/package inspection" },
+  { group: "advanced", title: "Advanced" },
 ];
 
 const COMMAND_DISCOVERY = [
@@ -110,75 +112,54 @@ const COMMAND_DISCOVERY = [
     group: "core",
     defaultHelp: true,
     compactName: "init",
-    summary:
-      "Scaffold .ghost/ with the starter package: manifest, a brand cover, foundation chapters, a context node, and provisional materials.",
   },
   {
     name: "new",
     group: "core",
     defaultHelp: true,
     compactName: "new <dir>",
-    summary:
-      "Create a prepared workspace from a vessel and the packet, with a baseline commit.",
   },
   {
     name: "validate",
     group: "core",
     defaultHelp: true,
     compactName: "validate",
-    summary: "Validate the ghost package: artifact shape + node validity.",
   },
   {
     name: "gather",
     group: "core",
     defaultHelp: true,
     compactName: "gather <ask>",
-    summary:
-      "Emit the complete guidance menu so the agent can pull applicable nodes.",
   },
   {
     name: "pull",
     group: "core",
     defaultHelp: true,
     compactName: "pull",
-    summary:
-      "Emit the package cover plus named node bodies; log the pull to .ghost/.events.",
-  },
-  {
-    name: "stats",
-    group: "core",
-    defaultHelp: true,
-    compactName: "stats",
-    summary: "Summarize local gather/pull events from .ghost/.events.",
   },
   {
     name: "review",
     group: "core",
     defaultHelp: true,
     compactName: "review",
-    summary:
-      "Review a diff with matched and optional explicit guidance (needs .ghost/checks/).",
   },
   {
     name: "checks",
     group: "core",
     defaultHelp: true,
     compactName: "checks init",
-    summary: "Scaffold .ghost/checks/ with review assertions.",
   },
   {
     name: "skill",
     group: "core",
     defaultHelp: true,
     compactName: "skill install|check",
-    summary: "Install or check the ghost skill bundle.",
   },
   {
-    name: "manifest",
+    name: "stats",
     group: "advanced",
     defaultHelp: false,
-    compactName: "manifest",
-    summary: "Emit a self-describing JSON manifest of commands and flags.",
+    compactName: "stats",
   },
 ] satisfies ReadonlyArray<Omit<CommandDiscoveryMetadata, "order">>;
 
@@ -275,8 +256,7 @@ function formatCommandRows(
       mode === "compact"
         ? (metadata?.compactName ?? command.name)
         : command.rawName;
-    const summary = metadata?.summary ?? command.description;
-    return { displayName, summary };
+    return { displayName, summary: command.description };
   });
   const width = Math.max(...rows.map((row) => row.displayName.length), 0);
   return rows

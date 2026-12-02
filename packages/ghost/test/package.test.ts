@@ -7,7 +7,6 @@ import {
   loadGhostPackage,
   resolveGhostPackage,
 } from "../src/package.js";
-import { detectFileKind } from "../src/scan/file-kind.js";
 import { loadNodeFiles } from "../src/scan/node-files.js";
 
 describe("ghost package", () => {
@@ -265,15 +264,6 @@ describe("ghost package", () => {
 
     expect(loadedFiles.nodes).toEqual([]);
     expect(loadedFiles.invalid).toEqual([]);
-  });
-
-  it("detects files under materials/ as material artifacts", () => {
-    expect(detectFileKind(join(dir, "materials", "logo.svg"), "<svg />")).toBe(
-      "material",
-    );
-    expect(
-      detectFileKind(join(dir, "nested", "materials", "token.css"), ":root{}"),
-    ).toBe("material");
   });
 
   it("errors when a named material is not in the package", async () => {

@@ -19,7 +19,7 @@ export function registerReviewCommand(cli: CAC): void {
   cli
     .command(
       "review",
-      "Emit an advisory review packet for a diff using matched and explicit guidance plus checks.",
+      "Print an advisory review packet: the diff, every check with the guidance it references, and nodes named with --node.",
     )
     .option(
       "--package <dir>",
@@ -27,7 +27,7 @@ export function registerReviewCommand(cli: CAC): void {
     )
     .option(
       "--node <id>",
-      "Add explicit guidance and its checks; repeat for multiple IDs (does not filter matches or always-offered checks)",
+      "Add this node's guidance to the packet; repeat for several ids",
     )
     .option("--base <ref>", "Git ref to diff against (default: HEAD)")
     .option("--diff <path>", "Read diff from a file, or '-' for stdin")

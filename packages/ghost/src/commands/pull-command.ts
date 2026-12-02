@@ -2,7 +2,7 @@ import type { CAC } from "cac";
 import type { GhostPulledNode, GhostPullResult } from "../embed/index.js";
 import { loadGhostSnapshot, pullGhostNodes } from "../embed/index.js";
 import { formatLoadDiagnostics } from "../internal/load-diagnostics.js";
-import { appendGhostEvent, resolveRunId } from "../observability-events.js";
+import { appendGhostEvent } from "../observability-events.js";
 import { GHOST_EVENTS_FILENAME, resolveGhostPackage } from "../package.js";
 import { readPacketStamp } from "../workspace/record.js";
 import { exitCli, failFromError } from "./errors.js";
@@ -12,7 +12,7 @@ export function registerPullCommand(cli: CAC): void {
   cli
     .command(
       "pull [...ids]",
-      "Emit the package cover plus named node bodies, and append the pull to the events tape.",
+      "Print the cover and the named nodes, and record the pull in .ghost/.events.",
     )
     .option(
       "--package <dir>",
@@ -22,10 +22,6 @@ export function registerPullCommand(cli: CAC): void {
       default: "markdown",
     })
     .option("--no-events", `Skip appending to .ghost/${GHOST_EVENTS_FILENAME}`)
-    .option(
-      "--run <id>",
-      "Attribute the tape event to this run id (default: GHOST_RUN_ID)",
-    )
     .action(async (ids: string[] | undefined, opts) => {
       try {
         const format = parseEnumOption(opts.format, "--format", [
@@ -57,12 +53,10 @@ export function registerPullCommand(cli: CAC): void {
         }
 
         if (opts.events !== false) {
-          const runId = resolveRunId(opts.run);
           const { packet, warning } = await readPacketStamp(paths.packageDir);
           if (warning) console.error(`warning: ${warning}`);
           await appendGhostEvent(paths.packageDir, {
             event: "pull",
-            ...(runId ? { run: runId } : {}),
             ...(packet ? { packet } : {}),
             ids: [...result.ids],
             ...(result.cover.state === "resolved"

@@ -27,7 +27,7 @@ export function registerSkillCommand(cli: CAC): void {
   cli
     .command(
       "skill <action>",
-      "Install or check the unified ghost skill bundle.",
+      "Install the ghost skill for your agent (install), or compare an installed copy with this version (check).",
     )
     .option(
       "--dest <path>",

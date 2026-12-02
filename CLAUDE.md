@@ -87,8 +87,7 @@ checks with their referenced prose, and the diff, for the host agent to judge.
 **Checks** (`.ghost/checks/*.md`) are optional review assertions that declare
 `references` to guidance node ids (with optional heading anchors) and prose
 instructions for the reviewing agent. Checks are feed-back only and never leak
-into generation context. Scaffold them with `ghost checks init` or `ghost init
---with checks`. Ordinary Git review is the approval boundary for guidance
+into generation context. Scaffold them with `ghost checks init`. Ordinary Git review is the approval boundary for guidance
 edits and checks.
 
 ## Packages
@@ -106,21 +105,20 @@ Core workflow:
 
 | Command | Description |
 | --- | --- |
-| `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. `--with checks` also adds the checks directory. |
+| `ghost init` | Scaffold `.ghost/` with the starter package: manifest, a `brand.md` cover, foundation nodes, context nodes, `standard.model-defaults`, `materials/values.css`, `materials/example.html`, and `materials/conversation.html`. |
 | `ghost new <dir> --vessel <src>` | Prepare a workspace: copy a vessel (the environment: page, lint, agent instructions) and the packet (into `.ghost/`), record both in `ghost.json`, append a package block to `AGENTS.md`, and commit a baseline. Sources are local directories or git URLs with an optional `#ref:path`. A vessel that already holds `.ghost/` is inhabited; its own packet is used unless `--packet` is given. |
-| `ghost checks init` | Scaffold `.ghost/checks/` with an example review assertion. |
+| `ghost checks init` | Scaffold `.ghost/checks/` with the `median-tells` and `starter-holds` checks and an example to copy. |
 | `ghost validate` | Validate the package: manifest and node shape (frontmatter is `for` only), that every `materials/` path the prose names exists and every file under `materials/` is named, check references, near-miss kind prefixes, and the cover. |
 | `ghost gather [ask…]` | Emit the complete menu (id, kind, `for` per node) so the agent can pull applicable nodes. |
 | `ghost pull <id> [<id>…]` | Emit the cover and selected nodes' bodies; append the selection to the local `.ghost/.events` tape. |
 | `ghost review` | Emit an advisory review packet for a diff: touched files, checks with referenced prose, nodes named with `--node`, and the diff (requires `.ghost/checks/`). |
-| `ghost stats` | Summarize local gather/pull events from `.ghost/.events`. |
-| `ghost skill install` | Install the unified `ghost` skill bundle. |
+| `ghost skill install` | Install the unified `ghost` skill bundle; `ghost skill check` compares an installed copy with this version. |
 
-Advanced/maintenance:
+Advanced:
 
 | Command | Description |
 | --- | --- |
-| `ghost manifest` | Emit a self-describing JSON manifest of every command and flag. |
+| `ghost stats` | Summarize local gather/pull events from `.ghost/.events`. |
 
 ## Public Exports
 

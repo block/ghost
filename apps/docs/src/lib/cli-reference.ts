@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { DocsPage } from "./docs-tree";
 import { repoRoot } from "./repo-root";
 
-// The subset of `ghost manifest` output the docs render.
+// The subset of the CLI command manifest the docs render.
 export type CliOption = {
   rawName: string;
   description: string;
@@ -19,14 +20,20 @@ export type CliCommand = {
   options: CliOption[];
 };
 
-// Reads the command manifest from the built CLI, so the reference always
-// matches the ghost the repo ships. Requires `pnpm build` first.
+// Reads the command manifest from the built CLI through its public
+// `@design-intelligence/ghost/cli` export, so the reference always matches
+// the ghost the repo ships. Requires `pnpm build` first. A child process keeps
+// this synchronous for Astro's getStaticPaths and the content loader.
 export function loadCliCommands(): CliCommand[] {
-  const bin = join(repoRoot(), "packages/ghost/dist/bin.js");
-  const raw = execFileSync(process.execPath, [bin, "manifest"], {
-    encoding: "utf8",
-  });
-  return JSON.parse(raw).data.commands as CliCommand[];
+  const cli = pathToFileURL(join(repoRoot(), "packages/ghost/dist/cli.js"));
+  const script = `import { buildCli, buildCliManifest } from ${JSON.stringify(cli.href)};
+process.stdout.write(JSON.stringify(buildCliManifest(buildCli(), "ghost").commands));`;
+  const raw = execFileSync(
+    process.execPath,
+    ["--input-type=module", "--eval", script],
+    { encoding: "utf8" },
+  );
+  return JSON.parse(raw) as CliCommand[];
 }
 
 export function cliHref(name: string): string {

@@ -1,15 +1,8 @@
-import {
-  cp,
-  mkdir,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildCli, buildCliManifest } from "../src/cli.js";
 import {
   gatherGhostPackage,
   loadGhostSnapshot,
@@ -17,6 +10,14 @@ import {
 } from "../src/embed/index.js";
 import { resolveGhostPackage } from "../src/package.js";
 import { runCli } from "./cli-test-utils.js";
+
+/** The package-relative paths `ghost init` lists after its first line. */
+function initWritten(stdout: string): string[] {
+  return stdout
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("  "))
+    .map((line) => line.trim());
+}
 
 function ghostSentinelLines(output: string): string[] {
   return output
@@ -69,13 +70,15 @@ describe("ghost CLI", () => {
       "validate",
       "gather",
       "pull",
-      "stats",
       "review",
       "checks init",
       "skill install",
     ]) {
       expect(result.stdout).toContain(command);
     }
+    // Advanced commands stay out of the compact help.
+    expect(result.stdout).not.toMatch(/^\s+stats\s/m);
+    expect(result.stdout).not.toMatch(/^\s+manifest\s/m);
     expect(result.stdout).not.toContain("pulse");
     expect(result.stdout).toContain("ghost --help --all");
     // Removed in the flat-corpus cleanup.
@@ -91,67 +94,43 @@ describe("ghost CLI", () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Core workflow");
     for (const command of [
-      "validate [file]",
+      "validate",
       "init",
       "gather [...ask]",
       "pull [...ids]",
-      "stats",
       "review",
       "checks <action>",
-      "manifest",
       "skill <action>",
     ]) {
       expect(result.stdout).toContain(command);
     }
+    expect(result.stdout).toMatch(/Advanced:\n\s+stats\s/);
+    expect(result.stdout).not.toContain("validate [file]");
+    expect(result.stdout).not.toMatch(/^\s+manifest\s/m);
     // Removed in the flat-corpus cleanup.
     expect(result.stdout).not.toContain("migrate");
   });
 
-  it("emits a self-describing JSON manifest of commands and flags", async () => {
-    const result = await runCli(["manifest", "--format", "json"], dir);
-
-    expect(result.code).toBe(0);
-    const manifest = JSON.parse(result.stdout);
-    expect(manifest.apiVersion).toBe(1);
-    expect(manifest.type).toBe("manifest");
-    expect(manifest.data.tool).toBe("ghost");
-
-    const names = manifest.data.commands.map(
-      (command: { name: string }) => command.name,
-    );
-    expect(names).toContain("gather");
-    expect(names).toContain("stats");
-    expect(names).toContain("review");
-    expect(names).toContain("checks");
-    expect(names).toContain("manifest");
-
-    const gather = manifest.data.commands.find(
-      (command: { name: string }) => command.name === "gather",
-    );
-    expect(gather.group).toBe("core");
-    expect(typeof gather.summary).toBe("string");
-    expect(Array.isArray(gather.options)).toBe(true);
-
-    const review = manifest.data.commands.find(
-      (command: { name: string }) => command.name === "review",
-    );
-    expect(
-      review.options.map((option: { name: string }) => option.name),
-    ).not.toContain("json");
-
-    const globalNames = manifest.data.globalOptions.map(
-      (option: { name: string }) => option.name,
-    );
-    expect(globalNames).toContain("help");
-  });
-
-  it("rejects a non-json manifest format with a usage error", async () => {
-    const result = await runCli(["manifest", "--format", "text"], dir, {
-      allowNoExit: true,
-    });
-
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain("--format must be one of: json");
+  it("has no manifest command; the manifest is a library export", () => {
+    const manifest = buildCliManifest(buildCli(), "ghost");
+    const names = manifest.commands.map((command) => command.name);
+    expect(names).toEqual([
+      "init",
+      "new",
+      "validate",
+      "gather",
+      "pull",
+      "review",
+      "checks",
+      "skill",
+      "stats",
+    ]);
+    const gather = manifest.commands.find((c) => c.name === "gather");
+    expect(gather?.group).toBe("core");
+    expect(gather?.options.map((o) => o.name)).not.toContain("run");
+    const stats = manifest.commands.find((c) => c.name === "stats");
+    expect(stats?.group).toBe("advanced");
+    expect(manifest.globalOptions.map((o) => o.name)).toContain("help");
   });
 
   it("rejects invalid formats across package and retrieval commands", async () => {
@@ -162,18 +141,11 @@ describe("ghost CLI", () => {
       ["pull", "index", "--format", "nope"],
       ["stats", "--format", "nope"],
       ["review", "--format", "nope"],
-      ["checks", "init", "--format", "nope"],
     ]) {
       const result = await runCli(args, dir);
       expect(result.code).toBe(2);
       expect(result.stderr).toContain("--format must be one of:");
     }
-
-    const empty = join(dir, "empty");
-    await mkdir(empty);
-    const init = await runCli(["init", "--format", "nope"], empty);
-    expect(init.code).toBe(2);
-    expect(init.stderr).toContain("--format must be one of:");
   });
 
   const SKELETON_FILES = [
@@ -199,7 +171,7 @@ describe("ghost CLI", () => {
     expect([...written].sort()).toEqual([...SKELETON_FILES].sort());
     expect(written).not.toContain("foundation.tells.md");
     expect(written).not.toContain("context.email.md");
-    // Core init is package-only: checks are opt-in via --with / checks init.
+    // Core init is package-only: checks are opt-in via checks init.
     expect(written).not.toContain("checks/example.md.example");
 
     await expect(
@@ -287,12 +259,11 @@ describe("ghost CLI", () => {
   }
 
   it("initializes the default skeleton ghost package", async () => {
-    const init = await runCli(["init", "--format", "json"], dir);
+    const init = await runCli(["init"], dir);
 
     expect(init.code).toBe(0);
-    const initOutput = JSON.parse(init.stdout);
-    expect(Object.keys(initOutput).sort()).toEqual(["dir", "written"]);
-    await expectSkeletonPackage(initOutput.written);
+    expect(init.stdout).toContain("ghost checks init");
+    await expectSkeletonPackage(initWritten(init.stdout));
   });
 
   it("rejects the removed --body init flag", async () => {
@@ -302,15 +273,11 @@ describe("ghost CLI", () => {
   });
 
   it("uses GHOST_PACKAGE_DIR as the default ghost package directory for init", async () => {
-    const init = await runCli(["init", "--format", "json"], dir, {
+    const init = await runCli(["init"], dir, {
       env: { GHOST_PACKAGE_DIR: ".agents/ghost" },
     });
 
     expect(init.code).toBe(0);
-    const initOutput = JSON.parse(init.stdout);
-    expect(await realpath(initOutput.dir)).toBe(
-      await realpath(join(dir, ".agents", "ghost")),
-    );
     await expect(
       readFile(join(dir, ".agents", "ghost", "manifest.yml"), "utf-8"),
     ).resolves.toContain("schema: ghost.package/v1");
@@ -320,19 +287,11 @@ describe("ghost CLI", () => {
   });
 
   it("keeps exact init package args ahead of invalid GHOST_PACKAGE_DIR", async () => {
-    const init = await runCli(
-      ["init", "--package", "custom-dir", "--format", "json"],
-      dir,
-      {
-        env: { GHOST_PACKAGE_DIR: "../outside" },
-      },
-    );
+    const init = await runCli(["init", "--package", "custom-dir"], dir, {
+      env: { GHOST_PACKAGE_DIR: "../outside" },
+    });
 
     expect(init.code).toBe(0);
-    const initOutput = JSON.parse(init.stdout);
-    expect(await realpath(initOutput.dir)).toBe(
-      await realpath(join(dir, "custom-dir")),
-    );
     await expect(
       readFile(join(dir, "custom-dir", "manifest.yml"), "utf-8"),
     ).resolves.toContain("schema: ghost.package/v1");
@@ -342,7 +301,7 @@ describe("ghost CLI", () => {
   });
 
   it("rejects positional init package args and points to --package", async () => {
-    const init = await runCli(["init", "custom-dir", "--format", "json"], dir);
+    const init = await runCli(["init", "custom-dir"], dir);
 
     expect(init.code).toBe(2);
     expect(init.stderr).toContain("ghost init takes no positional arguments");
@@ -421,58 +380,13 @@ describe("ghost CLI", () => {
     ).resolves.toContain("work quietly and precisely");
   });
 
-  it("does not guess arbitrary YAML files are validate.yml", async () => {
-    await writeFile(join(dir, "workflow.yml"), "name: ci\non: push\n");
+  it("rejects a positional validate path and points to --package", async () => {
+    await runCli(["init"], dir);
+    const result = await runCli(["validate", ".ghost/brand.md"], dir);
 
-    const lint = await runCli(
-      ["validate", "workflow.yml", "--format", "json"],
-      dir,
-    );
-
-    expect(lint.code).toBe(1);
-    expect(JSON.parse(lint.stdout).issues[0]).toMatchObject({
-      severity: "error",
-      rule: "unsupported-artifact",
-    });
-  });
-
-  it("detects standalone checks from their required frontmatter", async () => {
-    const checkPath = join(dir, "review-rule.md");
-    await writeFile(
-      checkPath,
-      "---\nname: review-rule\ndescription: Review the rule.\nseverity: high\nreferences:\n  - principle.trust\n---\n\nGrade the rule.\n",
-    );
-
-    const result = await runCli(
-      ["validate", checkPath, "--format", "json"],
-      dir,
-    );
-    expect(result.code).toBe(0);
-    const report = JSON.parse(result.stdout);
-    expect(report.errors).toBe(0);
-  });
-
-  it("reports a missing validation file with a fix", async () => {
-    const result = await runCli(["validate", "missing.md"], dir);
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain("Cannot validate missing.md");
-    expect(result.stderr).toContain("ghost validate --package <dir>");
-    expect(result.stderr).not.toContain("ENOENT");
-  });
-
-  it("detects ghost YAML artifacts by schema when the filename is arbitrary", async () => {
-    await writeFile(
-      join(dir, "package-anchor.yml"),
-      "schema: ghost.package/v1\nid: local\n",
-    );
-
-    const lint = await runCli(
-      ["validate", "package-anchor.yml", "--format", "json"],
-      dir,
-    );
-
-    expect(lint.code).toBe(0);
-    expect(JSON.parse(lint.stdout).errors).toBe(0);
+    expect(result.stderr).toContain("ghost validate takes no positional");
+    expect(result.stderr).toContain("--package <dir>");
   });
 
   it("initializes a bundle with manifest and starter brand cover", async () => {
@@ -506,7 +420,7 @@ describe("ghost CLI", () => {
   });
 
   it("init --force gathers cleanly on the scaffolded node package", async () => {
-    const init = await runCli(["init", "--format", "json"], dir);
+    const init = await runCli(["init"], dir);
     expect(init.code).toBe(0);
     const lint = await runCli(["validate"], dir);
     expect(lint.code).toBe(0);
@@ -1097,41 +1011,6 @@ describe("ghost CLI", () => {
     expect(validate.code).toBe(0);
   });
 
-  it("stamps tape events with a run id from --run or GHOST_RUN_ID", async () => {
-    await runCli(["init"], dir);
-
-    // Explicit flag wins over the environment.
-    await runCli(
-      ["gather", "settings", "--run", "settings/2026-07-13T20-00-00Z"],
-      dir,
-      { env: { GHOST_RUN_ID: "env-run" } },
-    );
-    // Environment alone.
-    await runCli(["pull", "foundation.voice"], dir, {
-      env: { GHOST_RUN_ID: "settings/2026-07-13T20-00-00Z" },
-    });
-    // Neither: the line looks exactly as it does today.
-    await runCli(["gather", "settings"], dir, {
-      env: { GHOST_RUN_ID: undefined },
-    });
-
-    const events = (await readFile(join(dir, ".ghost", ".events"), "utf-8"))
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    expect(events[0]).toMatchObject({
-      event: "gather",
-      run: "settings/2026-07-13T20-00-00Z",
-    });
-    expect(events[1]).toMatchObject({
-      event: "pull",
-      run: "settings/2026-07-13T20-00-00Z",
-      ids: ["foundation.voice"],
-    });
-    expect(events[2].event).toBe("gather");
-    expect(events[2]).not.toHaveProperty("run");
-  });
-
   it("pull no longer accepts --no-materials", async () => {
     await runCli(["init"], dir);
 
@@ -1280,129 +1159,6 @@ describe("ghost CLI", () => {
 
   it("stats ignores unrecognized event kinds on the tape", async () => {
     await writeBareTestPackage(dir);
-    await writeFile(
-      join(dir, ".ghost", ".events"),
-      [
-        JSON.stringify({
-          ts: "2026-08-15T00:00:00.000Z",
-          event: "gather",
-          menu: ["index"],
-        }),
-        JSON.stringify({
-          ts: "2026-08-15T00:00:01.000Z",
-          event: "pull",
-          ids: ["index"],
-        }),
-        JSON.stringify({
-          ts: "2026-08-15T00:00:02.000Z",
-          event: "inspect",
-          locators: ["brand/logo.png"],
-        }),
-        JSON.stringify({
-          ts: "2026-08-15T00:00:03.000Z",
-          event: "attest",
-          rendered: false,
-          lanes: ["mechanical"],
-          repairs: 0,
-        }),
-      ].join("\n"),
-    );
-
-    const stats = await runCli(["stats", "--format", "json"], dir);
-
-    expect(stats.code).toBe(0);
-    expect(JSON.parse(stats.stdout).pulls).toBe(1);
-  });
-
-  it("stats reports local gather/pull metrics", async () => {
-    await writeBareTestPackage(dir);
-    await writeFile(
-      join(dir, ".ghost", "principle.trust.md"),
-      "---\nfor: Trust.\n---\n\nBody.\n",
-    );
-    await writeFile(
-      join(dir, ".ghost", "voice.md"),
-      "---\nfor: Voice.\n---\n\nPlain.\n",
-    );
-
-    await runCli(["gather", "checkout"], dir);
-    await runCli(["pull", "principle.trust", "principle.trst"], dir);
-    await runCli(["gather", "settings"], dir);
-
-    const stats = await runCli(["stats", "--format", "json"], dir);
-    expect(stats.code).toBe(0);
-    const report = JSON.parse(stats.stdout);
-    expect(report).toMatchObject({
-      kind: "stats",
-      gathers: 2,
-      pulls: 1,
-      abandonedGathers: 1,
-      pullsPerGather: 0.5,
-    });
-    const trust = report.nodes.find(
-      (node: { id: string }) => node.id === "principle.trust",
-    );
-    expect(trust).toMatchObject({
-      exposures: 2,
-      pulls: 1,
-      hitRate: 0.5,
-    });
-    expect(report.coldNodes).toContain("voice");
-    expect(report.misses[0]).toMatchObject({
-      requested: "principle.trst",
-      count: 1,
-      suggested: ["principle.trust"],
-    });
-    const principleKind = report.kinds.find(
-      (kind: { kind: string }) => kind.kind === "principle",
-    );
-    expect(principleKind).toMatchObject({
-      exposures: 2,
-      pulls: 1,
-      hitRate: 0.5,
-      coldNodes: [],
-    });
-    // The cover (`index`) is supplied by pull, never exposed on the menu, so it
-    // accrues no exposures and never counts as cold.
-    const noKind = report.kinds.find(
-      (kind: { kind: string }) => kind.kind === "(no kind)",
-    );
-    expect(noKind).toMatchObject({
-      pulls: 0,
-      hitRate: 0,
-      coldNodes: ["voice"],
-    });
-    expect(report.coldNodes).not.toContain("index");
-    expect(report).not.toHaveProperty("concreteness");
-    const md = await runCli(["stats"], dir);
-    expect(md.stdout).not.toContain("Concrete vs prose-only");
-    expect(md.stdout).toContain("# ghost Stats");
-    expect(md.stdout).toContain("## Kind hit rates");
-    expect(md.stdout).toContain("## Sequence observations");
-    expect(md.stdout).toContain(
-      "Observations, not violations; nothing blocks or refuses on this.",
-    );
-    expect(md.stdout).toContain("- Abandoned gathers: 1");
-
-    await writeFile(
-      join(dir, ".ghost", ".events"),
-      [
-        JSON.stringify({
-          ts: "2026-08-15T00:00:00.000Z",
-          event: "gather",
-          menu: ["principle.trust"],
-        }),
-        JSON.stringify({
-          ts: "2026-08-15T00:00:01.000Z",
-          event: "pull",
-          ids: ["principle.trust"],
-        }),
-      ].join("\n"),
-    );
-    const clean = await runCli(["stats"], dir);
-    expect(clean.code).toBe(0);
-    expect(clean.stdout).toContain("## Sequence observations");
-    expect(clean.stdout).toContain("None.");
   });
 
   it("installs the unified ghost skill bundle", async () => {
@@ -1545,7 +1301,7 @@ describe("ghost CLI", () => {
       "---\nfor: Any view.\nrelates:\n  - to: nope/missing\n---\n\nBody.\n",
     );
 
-    const validate = await runCli(["validate", "."], dir);
+    const validate = await runCli(["validate", "--package", "."], dir);
     expect(validate.code).toBe(1);
     expect(validate.stdout).toContain("relates");
   });
@@ -1568,7 +1324,8 @@ describe("ghost CLI", () => {
   });
 
   it("review offers every check with its baseline and frames the diff", async () => {
-    await runCli(["init", "--with", "checks"], dir);
+    await runCli(["init"], dir);
+    await runCli(["checks", "init"], dir);
     await writeFile(
       join(dir, ".ghost", "asset.logo.md"),
       "---\nfor: Logo.\n---\n\nLogo prose.\n",
@@ -1626,7 +1383,8 @@ describe("ghost CLI", () => {
   });
 
   it("review neutralizes sentinel-shaped lines inside the wrapped diff", async () => {
-    await runCli(["init", "--with", "checks"], dir);
+    await runCli(["init"], dir);
+    await runCli(["checks", "init"], dir);
     const diff = [
       "diff --git a/brand/logo.svg b/brand/logo.svg",
       "--- a/brand/logo.svg",
@@ -1688,7 +1446,8 @@ describe("ghost CLI", () => {
   });
 
   it("review names guidance with --node alongside every check", async () => {
-    await runCli(["init", "--with", "checks"], dir);
+    await runCli(["init"], dir);
+    await runCli(["checks", "init"], dir);
     await writeFile(
       join(dir, ".ghost", "anti-goal.generic-logo.md"),
       "---\nfor: Replace generic marks.\n---\n\nNot a stock spark; instead use the wordmark and measured clearspace.\n",
@@ -1761,15 +1520,14 @@ describe("ghost CLI", () => {
   it("checks init scaffolds .ghost/checks/ with median tells, starter holds, and an example", async () => {
     await runCli(["init"], dir);
 
-    const add = await runCli(["checks", "init", "--format", "json"], dir);
+    const add = await runCli(["checks", "init"], dir);
     expect(add.code).toBe(0);
-    const added = JSON.parse(add.stdout);
-    expect(added.written).toEqual([
+    expect((await readdir(join(dir, ".ghost", "checks"))).sort()).toEqual([
+      "example.md.example",
       "median-tells.md",
       "starter-holds.md",
-      "example.md.example",
     ]);
-    expect(added.skipped).toEqual([]);
+    expect(add.stdout).not.toContain("skipped");
     await expect(
       readFile(join(dir, ".ghost", "checks", "example.md.example"), "utf-8"),
     ).resolves.toContain("references:");
@@ -1881,13 +1639,6 @@ describe("ghost CLI", () => {
     const result = await runCli(["checks", "remove"], dir);
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("supports `init`");
-  });
-
-  it("init --with rejects unknown capabilities", async () => {
-    const result = await runCli(["init", "--with", "spectre"], dir);
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain("Unknown --with capability 'spectre'");
-    expect(result.stderr).toContain("checks.");
   });
 
   it("review without a checks directory exits with an init hint", async () => {

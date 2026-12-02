@@ -114,16 +114,14 @@ it does not grade them.
   conversation context node, and `materials/` with `values.css` and two
   example pages. Every answer in it is provisional. If any starter file
   already exists it writes nothing and exits 2; `--force` overwrites. It takes
-  no positional arguments. `--with checks` then adds `checks/` as `ghost
-  checks init` does, skipping files that already exist.
-- `ghost validate [file]` checks the package against the format rules for the
+  no positional arguments. Add checks afterward with `ghost checks init`.
+- `ghost validate` checks the package against the format rules for the
   manifest and cover, node frontmatter, named `materials/` paths, check shape
   and references, and kind-prefix near misses. A check
   reference to a node that does not exist is a warning. It prints one line
   per issue with its severity and rule id, then the counts; `--format json`
   emits the report. It exits 1 when there is any error and 0 otherwise, so
-  warnings never fail it. Given a file instead of a directory, it checks that
-  one file by kind: a manifest, a check, or a node.
+  warnings never fail it.
 - `ghost new <dir> --vessel <src> [--packet <src>]` prepares a workspace. A
   vessel is the environment the work happens in, such as an HTML page with
   its lint, and says nothing about the brand.
@@ -163,8 +161,10 @@ it does not grade them.
   never means the package has no applicable guidance. `--format json` emits
   `{ kind: "menu", diagnostics, ask?, instruction, nodes: [{id, kind?, for?}] }`.
 - `ghost pull [id…]` emits the cover, then the selected node bodies in the
-  order asked, in one block. It is read-only and idempotent and never reads
-  `materials/`. It appends the selection to `.ghost/.events`. In a workspace
+  order asked, in one block. It returns the same text for the same ids, never
+  reads `materials/`, and changes nothing in the package except appending the
+  selection to `.ghost/.events`; `--no-events` skips that. Gather appends its
+  menu there too. In a workspace
   with `ghost.json`, gather and pull events also carry the packet's `id` and
   its `commit` or `digest`. When nothing applies, the cover's own `## If no
   guidance applies` section says what to do; ghost adds no text of its own.

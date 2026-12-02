@@ -1,14 +1,5 @@
-import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import type { CAC } from "cac";
-import { UsageError } from "#ghost-core";
-import { isMissingPathError } from "../internal/fs.js";
-import {
-  type LintReport,
-  lintGhostPackage,
-  resolveGhostPackage,
-} from "../package.js";
-import { detectFileKind, lintDetectedFileKind } from "../scan/file-kind.js";
+import { type LintReport, lintGhostPackage } from "../package.js";
 import { exitCli, failFromError } from "./errors.js";
 import { registerInitCommand } from "./init-command.js";
 import { parseEnumOption } from "./options.js";
@@ -21,52 +12,35 @@ import { parseEnumOption } from "./options.js";
  * `materials/`, check references, and kind-prefix near misses).
  */
 export function registerPackageCommands(cli: CAC): void {
-  // --- validate (shape pass + catalog pass) ---
   cli
     .command(
-      "validate [file]",
-      "Validate the ghost package: manifest shape, node validity, named files, check references, and kind-prefix near misses. Defaults to .ghost.",
+      "validate",
+      "Validate the package: manifest, cover, nodes, named materials, and checks.",
     )
     .option(
       "--package <dir>",
       "Use this ghost package directory (default: ./.ghost)",
     )
-    .option("--format <fmt>", "Output format: cli or json", { default: "cli" })
-    .action(async (path: string | undefined, opts) => {
+    .option("--format <fmt>", "Output format: text or json", {
+      default: "text",
+    })
+    .action(async (opts) => {
       try {
+        if (cli.args.length > 0) {
+          console.error(
+            "Error: ghost validate takes no positional arguments. Use --package <dir> for another package directory.",
+          );
+          await exitCli(2);
+          return;
+        }
         const format = parseEnumOption(opts.format, "--format", [
-          "cli",
+          "text",
           "json",
         ] as const);
         const exactPackage =
           typeof opts.package === "string" ? opts.package : undefined;
-        const packagePath = exactPackage ?? path;
-        const target = resolveGhostPackage(packagePath, process.cwd()).dir;
-        let report: LintReport;
-        if (path === undefined || (await isDirectory(target))) {
-          report = await lintGhostPackage(packagePath, process.cwd());
-          writeLintReport(report, format);
-          await exitCli(report.errors > 0 ? 1 : 0);
-          return;
-        }
-
-        const fileTarget = resolve(process.cwd(), path ?? target);
-        let raw: string;
-        try {
-          raw = await readFile(fileTarget, "utf-8");
-        } catch (err) {
-          if (isMissingPathError(err)) {
-            throw new UsageError(
-              `Cannot validate ${path} because the file does not exist. Check the path, or run \`ghost validate --package <dir>\` for a package.`,
-            );
-          }
-          throw err;
-        }
-        const kind = detectFileKind(fileTarget, raw);
-        report = lintDetectedFileKind(kind, raw);
-
+        const report = await lintGhostPackage(exactPackage, process.cwd());
         writeLintReport(report, format);
-
         await exitCli(report.errors > 0 ? 1 : 0);
       } catch (err) {
         await failFromError(err);
@@ -76,7 +50,7 @@ export function registerPackageCommands(cli: CAC): void {
   registerInitCommand(cli);
 }
 
-function writeLintReport(report: LintReport, format: "cli" | "json"): void {
+function writeLintReport(report: LintReport, format: "text" | "json"): void {
   if (format === "json") {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     return;
@@ -97,12 +71,4 @@ function writeLintReport(report: LintReport, format: "cli" | "json"): void {
   process.stdout.write(
     `\n${report.errors} error(s), ${report.warnings} warning(s), ${report.info} info\n`,
   );
-}
-
-async function isDirectory(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch {
-    return false;
-  }
 }
