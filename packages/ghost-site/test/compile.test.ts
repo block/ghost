@@ -1,0 +1,401 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { runInit, runSync, startServer } from "../ghost-site.mjs";
+import { compilePackage } from "../lib/compile.mjs";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const DOCS_GHOST_PKG = path.join(REPO_ROOT, "apps/docs/.ghost");
+const TEMP_DIRS: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  TEMP_DIRS.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (TEMP_DIRS.length > 0) {
+    const dir = TEMP_DIRS.pop();
+    if (dir && fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe("ghost-site compiler and CLI", () => {
+  it("compiles the checked-in apps/docs/.ghost package cleanly", () => {
+    const outDir = makeTempDir("ghost-site-docs-");
+    const result = compilePackage({
+      packageDir: DOCS_GHOST_PKG,
+      outDir,
+    });
+
+    expect(result.brandData.schema).toBe("ghost-site.brand-data/v1");
+    expect(result.brandData.packageMeta.nodeCount).toBeGreaterThan(0);
+    expect(result.brandData.overview.title.length).toBeGreaterThan(0);
+    expect(fs.existsSync(path.join(outDir, "generated/brand-data.json"))).toBe(
+      true,
+    );
+    expect(fs.existsSync(path.join(outDir, "generated/brand-tokens.css"))).toBe(
+      true,
+    );
+    // Every node carries sourceFile and rawMarkdown; inside this git repo sourceUrl resolves too
+    const anyNode =
+      result.brandData.overview.nodes[0] ||
+      result.brandData.chapters[0]?.nodes[0];
+    expect(anyNode?.sourceFile).toMatch(/\.md$/);
+    expect(anyNode?.rawMarkdown.length).toBeGreaterThan(0);
+    expect(anyNode?.sourceUrl).toMatch(
+      /^https:\/\/github\.com\/block\/ghost\/blob\/.+\/apps\/docs\/\.ghost\//,
+    );
+  });
+
+  it("compiles modern ghost.package/v1 paired cascade with universal standards, CSS tokens, and collapsed Skeleton", () => {
+    const root = makeTempDir("ghost-site-modern-");
+    const brandPkg = path.join(root, "brand-pkg");
+    const universalPkg = path.join(root, "universal-pkg");
+    const outDir = path.join(root, "site");
+    fs.mkdirSync(path.join(brandPkg, "materials"), { recursive: true });
+    fs.mkdirSync(path.join(brandPkg, "checks"), { recursive: true });
+    fs.mkdirSync(universalPkg, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(brandPkg, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: northwind-studio",
+        'version: "1.2.0"',
+        'universal: ">=0.36.0"',
+        "core:",
+        "  - core.overview",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "core.overview.md"),
+      [
+        "---",
+        "for: every surface",
+        "---",
+        "# Northwind Studio",
+        "",
+        "Northwind Studio builds calm architectural instruments for precision work.",
+        "",
+        "## Skeleton",
+        "",
+        "Draft questions still open.",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "foundation.color.md"),
+      [
+        "---",
+        "for: choosing color",
+        "requires:",
+        "  - core.overview",
+        "materials:",
+        "  - materials/tokens.css",
+        "---",
+        "Ground stays warm alabaster `#f7f5f0`, ink is deep slate `#1b242c`, accent is cobalt `#1e56a0`.",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "materials/tokens.css"),
+      [
+        ":root {",
+        "  --color-bg: #f7f5f0;",
+        "  --color-ink: #1b242c;",
+        "  --color-accent: #1e56a0;",
+        '  --font-display: "Instrument Serif", Georgia, serif;',
+        '  --font-body: "Inter", sans-serif;',
+        "  --type-scale-hero: 48px;",
+        "  --type-scale-body: 16px;",
+        "  --font-weight-regular: 400;",
+        "  --font-weight-semibold: 600;",
+        "}",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "checks/secret.md"),
+      "---\nreferences:\n  - foundation.color\n---\nNever publish checks.",
+    );
+
+    fs.writeFileSync(
+      path.join(universalPkg, "manifest.yml"),
+      'schema: ghost.package/v1\nid: universal-standards\nversion: "0.36.0"\n',
+    );
+    fs.writeFileSync(
+      path.join(universalPkg, "standard.contrast.md"),
+      "---\nfor: every surface\n---\nMaintain WCAG AA contrast (4.5:1 for body text).",
+    );
+
+    const { brandData } = compilePackage({
+      packageDir: brandPkg,
+      universalDir: universalPkg,
+      outDir,
+    });
+
+    expect(brandData.packageMeta.schema).toBe("ghost.package/v1");
+    expect(brandData.packageMeta.mode).toBe("cascade");
+    expect(brandData.packageMeta.universalNodeCount).toBe(1);
+    expect(brandData.overview.title).toBe("Northwind Studio");
+
+    const overviewNode = brandData.overview.nodes[0];
+    expect(
+      overviewNode.sections.agentSpecs.map(
+        (s: { heading: string }) => s.heading,
+      ),
+    ).toContain("Skeleton");
+
+    const colorNode = brandData.chapters
+      .flatMap((g) => g.nodes)
+      .find((n) => n.id === "foundation.color");
+    expect(colorNode).toBeTruthy();
+    expect(colorNode?.requires[0].id).toBe("core.overview");
+    expect(
+      brandData.standards.nodes.some((n) => n.id === "standard.contrast"),
+    ).toBe(true);
+    expect(JSON.stringify(brandData).includes("Never publish checks")).toBe(
+      false,
+    );
+
+    // Declared CSS type scale and weights are extracted strictly from tokens.css
+    expect(brandData.tokens.typeScale.length).toBeGreaterThanOrEqual(2);
+    expect(brandData.tokens.typeWeights.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("extracts multi-direction palettes, HTML examples, and bundled fonts from JSON tokens", () => {
+    const root = makeTempDir("ghost-site-directions-");
+    const pkg = path.join(root, "pkg");
+    const outDir = path.join(root, "site");
+    fs.mkdirSync(path.join(pkg, "materials/exemplars"), { recursive: true });
+    fs.mkdirSync(path.join(pkg, "materials/fonts"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkg, "manifest.yml"),
+      "schema: ghost.fingerprint-package/v1\nid: meridian-press\ncover: brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "brand.md"),
+      "---\nfor: everything\n---\n# Meridian Press\n\nMeridian Press is a small print journal built for quiet reading.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/tokens.json"),
+      JSON.stringify({
+        directions: {
+          day: {
+            label: "Day",
+            palette: {
+              background: "#f7f1e6",
+              foreground: "#1b1410",
+              accent: "#a23c1a",
+            },
+          },
+          night: {
+            label: "Night",
+            palette: {
+              background: "#0a0a0a",
+              foreground: "#f4f1ea",
+              accent: "#c8f43a",
+            },
+          },
+        },
+        typography: {
+          display: "Georgia, serif",
+          body: "Helvetica Neue, sans-serif",
+          scale: {
+            "header-hero": { size: "44px", lineHeight: "1.1", weight: "600" },
+            "header-secondary": {
+              size: "24px",
+              lineHeight: "1.25",
+              weight: "500",
+            },
+          },
+          weights: {
+            regular: { value: 400, label: "Regular" },
+            bold: { value: 700, label: "Bold" },
+          },
+        },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/exemplars/email-day.html"),
+      "<!doctype html><html><body><h1>Day Edition</h1></body></html>",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/exemplars/email-night.html"),
+      "<!doctype html><html><body><h1>Night Edition</h1></body></html>",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/fonts/MeridianDisplay.woff2"),
+      Buffer.from("wOF2"),
+    );
+
+    const { brandData, cssPath } = compilePackage({
+      packageDir: pkg,
+      outDir,
+    });
+    const tokensCss = fs.readFileSync(cssPath, "utf8");
+
+    expect(brandData.tokens.directions.map((d) => d.id)).toEqual([
+      "day",
+      "night",
+    ]);
+    expect(tokensCss).toContain('[data-direction="day"]');
+    expect(tokensCss).toContain('[data-direction="night"]');
+    expect(brandData.assets.examples.html).toHaveLength(2);
+    expect(brandData.assets.fonts).toHaveLength(1);
+    expect(
+      brandData.tokens.typeScale.map((r: { label: string }) => r.label),
+    ).toEqual(["header-hero", "header-secondary"]);
+    expect(
+      brandData.tokens.typeWeights.map((w: { value: number }) => w.value),
+    ).toEqual([400, 700]);
+  });
+
+  it("discovers and sanitizes SVG icons, pairs -filled variants, preserves stroke-width, and isolates logos", () => {
+    const root = makeTempDir("ghost-site-icons-");
+    const pkg = path.join(root, "pkg");
+    const outDir = path.join(root, "site");
+    fs.mkdirSync(path.join(pkg, "materials/icons"), { recursive: true });
+    fs.mkdirSync(path.join(pkg, "materials/logos"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkg, "manifest.yml"),
+      "schema: ghost.package/v1\nid: atelier-icons\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "brand.md"),
+      "---\nfor: everything\n---\n# Atelier\n\nGeometric clarity.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/icons/star.svg"),
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75"><script>alert(1)</script><path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z" onclick="bad()"/></svg>',
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/icons/star-filled.svg"),
+      '<svg viewBox="0 0 24 24" fill="#111111"><path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z"/></svg>',
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/icons/search.svg"),
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="1.5"><circle cx="11" cy="11" r="7"/></svg>',
+    );
+    fs.writeFileSync(
+      path.join(pkg, "materials/logos/wordmark.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24"><text y="18">ATELIER</text></svg>',
+    );
+
+    const { brandData } = compilePackage({ packageDir: pkg, outDir });
+
+    expect(brandData.assets.icons.mode).toBe("svg");
+    expect(brandData.assets.icons.items).toHaveLength(2);
+    const star = brandData.assets.icons.items.find(
+      (i: { id: string }) => i.id === "star",
+    );
+    expect(star).toBeTruthy();
+    expect(star?.svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(star?.svg).toContain('stroke-width="1.75"');
+    expect(star?.svg).not.toContain("<script");
+    expect(star?.svg).not.toContain("onclick");
+    expect(star?.svg).toContain("currentColor");
+    expect(star?.filledSvg).toContain("currentColor");
+
+    expect(brandData.assets.logos).toHaveLength(1);
+    expect(brandData.assets.logos[0].filename).toBe("wordmark.svg");
+    expect(brandData.assets.examples.total).toBe(0);
+    // Package without declared type scale/weights produces empty arrays (never fabricated)
+    expect(brandData.tokens.typeScale).toEqual([]);
+    expect(brandData.tokens.typeWeights).toEqual([]);
+  });
+
+  it("preserves theme/ and site.config.yml across sync while refreshing generated/ and honoring source_url", () => {
+    const root = makeTempDir("ghost-site-sync-");
+    const pkg = path.join(root, "pkg");
+    const outDir = path.join(root, "site");
+    fs.mkdirSync(pkg, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkg, "manifest.yml"),
+      "schema: ghost.package/v1\nid: sync-brand\ncore:\n  - core.brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "core.brand.md"),
+      "---\nfor: everything\n---\n# Sync Brand\n\nOriginal tagline.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkg, "foundation.color.md"),
+      "---\nfor: color\n---\nPrimary accent is `#1155cc`.\n",
+    );
+
+    runInit({ packageDir: pkg, outDir });
+
+    // Customize theme/ and site.config.yml
+    const themeCssPath = path.join(outDir, "theme/theme.css");
+    const sentinelCss = "\n/* CUSTOM DESIGN SENTINEL */\n";
+    fs.appendFileSync(themeCssPath, sentinelCss);
+
+    const cfgPath = path.join(outDir, "site.config.yml");
+    fs.appendFileSync(
+      cfgPath,
+      '\ntitle: "Custom Brand Title"\nsource_url: "https://github.com/example/brand/blob/main/.ghost"\n',
+    );
+
+    // Update .ghost/ package
+    fs.writeFileSync(
+      path.join(pkg, "foundation.color.md"),
+      "---\nfor: color\n---\nPrimary accent is `#d9480f`.\n",
+    );
+
+    runSync({ outDir });
+
+    expect(fs.readFileSync(themeCssPath, "utf8")).toContain(
+      "/* CUSTOM DESIGN SENTINEL */",
+    );
+    const synced = JSON.parse(
+      fs.readFileSync(path.join(outDir, "generated/brand-data.json"), "utf8"),
+    );
+    expect(synced.overview.title).toBe("Custom Brand Title");
+    const swatches = synced.tokens.directions[0].groups.flatMap(
+      (g: { swatches: Array<{ hex: string }> }) => g.swatches,
+    );
+    expect(
+      swatches.some((s: { hex: string }) => s.hex.toLowerCase() === "#d9480f"),
+    ).toBe(true);
+    const colorNode = synced.chapters
+      .flatMap(
+        (g: { nodes: Array<{ id: string; sourceUrl: string }> }) => g.nodes,
+      )
+      .find((n: { id: string }) => n.id === "foundation.color");
+    expect(colorNode?.sourceUrl).toBe(
+      "https://github.com/example/brand/blob/main/.ghost/foundation.color.md",
+    );
+  });
+
+  it("serves generated assets and theme files over HTTP while blocking path traversal", async () => {
+    const outDir = makeTempDir("ghost-site-serve-");
+    runInit({ packageDir: DOCS_GHOST_PKG, outDir });
+
+    const { server, port } = await startServer({ outDir, port: 0 });
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      const rootRes = await fetch(`${baseUrl}/`, { redirect: "manual" });
+      expect(rootRes.status).toBe(302);
+      expect(rootRes.headers.get("location")).toBe("/theme/");
+
+      const htmlRes = await fetch(`${baseUrl}/theme/`);
+      expect(htmlRes.status).toBe(200);
+      expect(await htmlRes.text()).toContain("brand-tokens.css");
+
+      const jsonRes = await fetch(`${baseUrl}/generated/brand-data.json`);
+      expect(jsonRes.status).toBe(200);
+      const data = await jsonRes.json();
+      expect(data.schema).toBe("ghost-site.brand-data/v1");
+
+      const traversalRes = await fetch(`${baseUrl}/..%2f..%2fetc/passwd`);
+      expect([403, 404]).toContain(traversalRes.status);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
