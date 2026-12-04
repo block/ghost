@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brand Guidelines</title>
+    <link rel="stylesheet" href="../generated/brand-tokens.css" />
+    <link rel="stylesheet" href="./theme.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to guidelines</a>
+
+    <header class="mobile-bar" aria-label="Mobile navigation bar">
+      <button
+        type="button"
+        id="nav-toggle"
+        class="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-sidebar"
+        aria-label="Open navigation menu"
+      >
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+        <span>Contents</span>
+      </button>
+      <span id="mobile-brand-title" class="mobile-brand-title">Brand Guidelines</span>
+      <div id="mobile-direction-slot" class="mobile-direction-slot"></div>
+    </header>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <div class="site-shell">
+      <aside id="site-sidebar" class="sidebar" aria-label="Brand guidelines navigation">
+        <div class="sidebar-head">
+          <a href="#overview" class="sidebar-brand" id="sidebar-brand">
+            <span class="sidebar-title" id="sidebar-title">Brand Guidelines</span>
+          </a>
+          <p class="sidebar-meta" id="sidebar-meta"></p>
+          <div id="sidebar-directions" class="direction-switcher" hidden></div>
+        </div>
+
+        <div class="sidebar-search-wrap">
+          <label class="sr-only" for="guide-search">Filter chapters and rules</label>
+          <input
+            type="search"
+            id="guide-search"
+            class="sidebar-search"
+            placeholder="Filter guidelines… (/)"
+            autocomplete="off"
+          />
+        </div>
+
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Sections"></nav>
+
+        <footer class="sidebar-foot" id="sidebar-foot"></footer>
+      </aside>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <div id="loading-state" class="loading-state">Loading brand guidelines…</div>
+      </main>
+    </div>
+
+    <dialog id="media-modal" class="media-modal" aria-label="Preview">
+      <div class="media-modal-bar">
+        <div class="media-modal-meta">
+          <span id="modal-title" class="media-modal-title"></span>
+          <span id="modal-subtitle" class="media-modal-subtitle"></span>
+        </div>
+        <div class="media-modal-actions">
+          <button type="button" id="modal-prev" class="modal-btn" aria-label="Previous item" hidden>Prev</button>
+          <button type="button" id="modal-next" class="modal-btn" aria-label="Next item" hidden>Next</button>
+          <a id="modal-open-raw" class="modal-btn" target="_blank" rel="noopener noreferrer" hidden>Open file</a>
+          <button type="button" id="modal-close" class="modal-btn modal-btn-primary">Close</button>
+        </div>
+      </div>
+      <div id="modal-body" class="media-modal-body"></div>
+    </dialog>
+
+    <noscript>
+      <div style="max-width: 640px; margin: 48px auto; padding: 24px; font-family: sans-serif;">
+        <h1>JavaScript required</h1>
+        <p>Enable JavaScript to view the interactive brand guidelines compiled in <code>../generated/brand-data.json</code>.</p>
+      </div>
+    </noscript>
+
+    <script type="module" src="./render.js"></script>
+  </body>
+</html>
