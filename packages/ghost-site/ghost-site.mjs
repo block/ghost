@@ -199,7 +199,7 @@ function resolveSourcesFromConfig(outDir, flags) {
   return { packageDir, universalDir, config };
 }
 
-export function runInit({
+export async function runInit({
   packageDir,
   outDir,
   universalDir = null,
@@ -222,7 +222,7 @@ export function runInit({
   );
   writeRootRedirect(resolvedOut);
 
-  const compiled = compilePackage({
+  const compiled = await compilePackage({
     packageDir: resolvedPkg,
     outDir: resolvedOut,
     universalDir: resolvedUni,
@@ -236,7 +236,11 @@ export function runInit({
   };
 }
 
-export function runSync({ outDir, packageDir = null, universalDir = null }) {
+export async function runSync({
+  outDir,
+  packageDir = null,
+  universalDir = null,
+}) {
   const resolvedOut = path.resolve(outDir);
   const resolved = resolveSourcesFromConfig(resolvedOut, {
     package: packageDir,
@@ -332,7 +336,7 @@ async function main() {
         );
       }
       const outDir = flags.out || path.join(process.cwd(), "site");
-      const result = runInit({
+      const result = await runInit({
         packageDir: pkgDir,
         outDir,
         universalDir: flags.universal || null,
@@ -351,7 +355,7 @@ async function main() {
 
     if (command === "sync") {
       const outDir = flags.out || process.cwd();
-      const result = runSync({
+      const result = await runSync({
         outDir,
         packageDir: flags.package || null,
         universalDir: flags.universal || null,

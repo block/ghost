@@ -14,16 +14,19 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  normalizeMaterial,
+  parseGlossary,
+} from "../../ghost/dist/ghost-core/index.js";
+import { maskFencedCode } from "../../ghost/dist/ghost-core/markdown.js";
+import {
+  loadGhostPackage,
+  resolveGhostPackage,
+} from "../../ghost/dist/package.js";
 import { discoverLocalFonts, extractAssets } from "./extract-assets.mjs";
 import { extractTokens, humanizeKey } from "./extract-tokens.mjs";
-import { parseFrontmatter, parseYaml } from "./yaml.mjs";
+import { parseYaml } from "./yaml.mjs";
 
-const RESERVED_ROOT_FILES = new Set([
-  "glossary.md",
-  "readme.md",
-  "agents.md",
-  "claude.md",
-]);
 const AVOID_KINDS = new Set(["anti-goal", "cliche"]);
 const STANDARD_KINDS = new Set(["standard", "shared"]);
 
@@ -35,96 +38,52 @@ const AGENT_HEADING_RE =
 const FALLBACK_HEADING_RE =
   /^(if no guidance applies|when guidance is missing|fallback)$/i;
 
-function readManifest(packageDir) {
-  const ymlPath = path.join(packageDir, "manifest.yml");
-  const yamlPath = path.join(packageDir, "manifest.yaml");
-  const manifestPath = fs.existsSync(ymlPath)
-    ? ymlPath
-    : fs.existsSync(yamlPath)
-      ? yamlPath
-      : null;
-  if (!manifestPath) {
-    throw new Error(
-      `No manifest.yml found in Ghost package directory: ${packageDir}`,
-    );
-  }
-  const parsed = parseYaml(fs.readFileSync(manifestPath, "utf8"));
-  const schema = parsed.schema || "unknown";
-  if (
-    schema !== "ghost.package/v1" &&
-    schema !== "ghost.fingerprint-package/v1"
-  ) {
-    throw new Error(
-      `Unsupported manifest schema "${schema}" in ${manifestPath}`,
-    );
-  }
-  const core = Array.isArray(parsed.core) ? parsed.core.map(String) : [];
-  const cover = parsed.cover ? String(parsed.cover) : null;
-  return {
-    schema,
-    id: String(parsed.id || path.basename(packageDir)),
-    version: parsed.version ? String(parsed.version) : null,
-    universal: parsed.universal ? String(parsed.universal) : null,
-    cover,
-    core,
-    mode:
-      core.length > 0 || parsed.universal || parsed.version
-        ? "cascade"
-        : "legacy-cover",
-  };
-}
-
 function readGlossary(packageDir) {
   const glossaryPath = path.join(packageDir, "glossary.md");
   if (!fs.existsSync(glossaryPath)) {
     return { kindOrder: [], descriptions: {} };
   }
-  const { data, body } = parseFrontmatter(
-    fs.readFileSync(glossaryPath, "utf8"),
-  );
-  const kindOrder = [];
-  if (Array.isArray(data.kinds)) {
-    for (const k of data.kinds) {
-      if (typeof k === "string") kindOrder.push(k);
-      else if (k && typeof k === "object" && k.name)
-        kindOrder.push(String(k.name));
-    }
+  const parsed = parseGlossary(fs.readFileSync(glossaryPath, "utf8"));
+  if (!parsed.glossary) {
+    throw new Error(
+      `Invalid glossary.md in ${packageDir}: ${parsed.errors.join("; ")}`,
+    );
   }
-
-  // Parse `# <kind>` sections in glossary body for kind descriptions
+  const kindOrder = [];
   const descriptions = {};
-  const chunks = body.split(/^# /m);
-  for (const chunk of chunks.slice(1)) {
-    const nl = chunk.indexOf("\n");
-    const heading = (nl === -1 ? chunk : chunk.slice(0, nl)).trim();
-    const rest = (nl === -1 ? "" : chunk.slice(nl + 1))
+  for (const kind of parsed.glossary.kinds) {
+    kindOrder.push(kind.name);
+    const trimmed = String(kind.purpose || "")
       .split(/\n---\n/)[0]
       .trim();
-    if (heading && rest) {
-      const firstPara = rest
+    if (trimmed) {
+      const firstPara = trimmed
         .split(/\n\s*\n/)[0]
         .replace(/\s+/g, " ")
         .trim();
-      descriptions[heading.toLowerCase()] = firstPara;
+      descriptions[kind.name.toLowerCase()] = firstPara;
     }
   }
-
   return { kindOrder, descriptions };
 }
 
 function extractBullets(markdownText) {
-  const lines = String(markdownText ?? "").split("\n");
+  const normalized = String(markdownText ?? "").replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const maskedLines = maskFencedCode(normalized).split("\n");
   const bullets = [];
   let current = null;
 
-  for (const rawLine of lines) {
-    const m = rawLine.match(/^\s*[-*]\s+(.*)$/);
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const maskedLine = maskedLines[i] ?? "";
+    const m = maskedLine.match(/^\s*[-*]\s+(.*)$/);
     if (m) {
       if (current !== null) bullets.push(current.trim());
-      current = m[1];
-    } else if (current !== null && /^\s{2,}\S/.test(rawLine)) {
+      current = rawLine.replace(/^\s*[-*]\s+/, "");
+    } else if (current !== null && /^\s{2,}\S/.test(maskedLine)) {
       current += ` ${rawLine.trim()}`;
-    } else if (rawLine.trim() === "") {
+    } else if (maskedLine.trim() === "") {
       if (current !== null) {
         bullets.push(current.trim());
         current = null;
@@ -165,10 +124,11 @@ function splitNodeSections(body) {
     .replace(/\r\n/g, "\n")
     .trim();
   const lines = normalized.split("\n");
+  const maskedLines = maskFencedCode(normalized).split("\n");
 
   let title = null;
   let startIdx = 0;
-  if (lines[0]?.startsWith("# ")) {
+  if (maskedLines[0]?.startsWith("# ")) {
     title = lines[0].slice(2).trim();
     startIdx = 1;
   }
@@ -178,7 +138,8 @@ function splitNodeSections(body) {
 
   for (let i = startIdx; i < lines.length; i++) {
     const line = lines[i];
-    if (line.startsWith("## ")) {
+    const maskedLine = maskedLines[i] ?? "";
+    if (maskedLine.startsWith("## ")) {
       if (
         current.heading !== null ||
         current.lines.join("\n").trim().length > 0
@@ -231,22 +192,6 @@ function splitNodeSections(body) {
   return { title, main, dontSections, donts, dos, agentSpecs, fallback };
 }
 
-function normalizeMaterials(rawMaterials) {
-  if (!Array.isArray(rawMaterials)) return [];
-  const out = [];
-  for (const item of rawMaterials) {
-    if (typeof item === "string" && item.trim()) {
-      out.push({ locator: item.trim(), note: "" });
-    } else if (item && typeof item === "object" && item.locator) {
-      out.push({
-        locator: String(item.locator).trim(),
-        note: String(item.note || "").trim(),
-      });
-    }
-  }
-  return out;
-}
-
 function deriveNodeTitle(id, slug, parsedTitle) {
   if (parsedTitle) return parsedTitle;
   return humanizeKey(slug || id);
@@ -257,8 +202,13 @@ function resolveGitSourceBase(packageDir, overrideUrl = null) {
     return overrideUrl.trim().replace(/\/+$/, "");
   }
   try {
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.GIT_DIR;
+    delete cleanEnv.GIT_WORK_TREE;
+    delete cleanEnv.GIT_INDEX_FILE;
     const gitOpts = {
       cwd: packageDir,
+      env: cleanEnv,
       encoding: "utf8",
       timeout: 1500,
       stdio: ["ignore", "pipe", "ignore"],
@@ -310,30 +260,40 @@ function resolveGitSourceBase(packageDir, overrideUrl = null) {
   }
 }
 
-function readPackageNodes(
+function buildLoadedNodes(
+  loaded,
   packageDir,
-  sourceLabel = "brand",
-  sourceBaseUrl = null,
+  universalDir,
+  brandSourceBase,
+  universalSourceBase,
 ) {
-  const nodes = [];
-  const entries = fs.readdirSync(packageDir, { withFileTypes: true });
-  for (const entry of entries) {
-    // Strictly skip directories (checks/, materials/, hidden dirs) and non-markdown files
-    if (!entry.isFile()) continue;
-    if (!entry.name.endsWith(".md")) continue;
-    if (RESERVED_ROOT_FILES.has(entry.name.toLowerCase())) continue;
+  const universalIdSet = new Set(loaded.cascade?.universalNodeIds ?? []);
+  const brandNodes = [];
+  const universalNodes = [];
 
-    const absPath = path.join(packageDir, entry.name);
-    const raw = fs.readFileSync(absPath, "utf8");
-    const { data: fm, body } = parseFrontmatter(raw);
-    const id = entry.name.slice(0, -3);
-    const dotIdx = id.indexOf(".");
-    const kind = dotIdx > 0 ? id.slice(0, dotIdx) : null;
-    const slug = dotIdx > 0 ? id.slice(dotIdx + 1) : id;
-    const sections = splitNodeSections(body);
-    const forText = String(fm.for ?? fm.description ?? fm.context ?? "").trim();
-    const requires = Array.isArray(fm.requires) ? fm.requires.map(String) : [];
-    const materials = normalizeMaterials(fm.materials);
+  for (const catalogNode of loaded.catalog.nodes.values()) {
+    const isUniversal = universalIdSet.has(catalogNode.id);
+    const sourceDir = isUniversal && universalDir ? universalDir : packageDir;
+    const sourceBaseUrl = isUniversal ? universalSourceBase : brandSourceBase;
+    const sourceFile = `${catalogNode.id}.md`;
+    const absPath = path.join(sourceDir, sourceFile);
+    const raw = fs.existsSync(absPath) ? fs.readFileSync(absPath, "utf8") : "";
+    const kind = catalogNode.kind ?? null;
+    const slug = catalogNode.slug;
+    const sections = splitNodeSections(catalogNode.body);
+    const forText = String(catalogNode.for ?? "").trim();
+    const requires = Array.isArray(catalogNode.requires)
+      ? catalogNode.requires.map(String)
+      : [];
+    const materials = Array.isArray(catalogNode.materials)
+      ? catalogNode.materials.map((item) => {
+          const normalized = normalizeMaterial(item);
+          return {
+            locator: normalized.locator,
+            note: normalized.note ?? "",
+          };
+        })
+      : [];
 
     // Extract Not-X-instead-Y and Reject-X-→-Y pairs for anti-goal / cliche nodes
     const contrasts = [];
@@ -376,29 +336,39 @@ function readPackageNodes(
       }
     }
 
-    const sourceFile = entry.name;
-    const sourceUrl = sourceBaseUrl
-      ? `${sourceBaseUrl}/${encodeURIComponent(sourceFile)}`
-      : null;
+    const encodedFile = sourceFile
+      .split("/")
+      .map((seg) => encodeURIComponent(seg))
+      .join("/");
+    const sourceUrl = sourceBaseUrl ? `${sourceBaseUrl}/${encodedFile}` : null;
 
-    nodes.push({
-      id,
+    const compiledNode = {
+      id: catalogNode.id,
       kind,
       slug,
-      title: deriveNodeTitle(id, slug, sections.title),
-      source: sourceLabel,
+      title: deriveNodeTitle(catalogNode.id, slug, sections.title),
+      source: isUniversal ? "universal" : "brand",
       sourceFile,
       sourceUrl,
       rawMarkdown: raw,
       for: forText,
       requires,
       materials,
-      body: body.trim(),
+      body: catalogNode.body.trim(),
       sections,
       contrasts,
-    });
+    };
+
+    if (isUniversal) {
+      universalNodes.push(compiledNode);
+    } else {
+      brandNodes.push(compiledNode);
+    }
   }
-  return nodes.sort((a, b) => a.id.localeCompare(b.id));
+
+  brandNodes.sort((a, b) => a.id.localeCompare(b.id));
+  universalNodes.sort((a, b) => a.id.localeCompare(b.id));
+  return { brandNodes, universalNodes };
 }
 
 function readSiteConfig(outDir) {
@@ -570,7 +540,7 @@ function serializeNode(
   };
 }
 
-export function compilePackage({
+export async function compilePackage({
   packageDir,
   outDir,
   universalDir = null,
@@ -583,38 +553,55 @@ export function compilePackage({
   if (!fs.existsSync(resolvedPkg)) {
     throw new Error(`Ghost package directory not found: ${resolvedPkg}`);
   }
+  if (resolvedUniversal && !fs.existsSync(resolvedUniversal)) {
+    throw new Error(
+      `Universal Ghost package directory not found: ${resolvedUniversal}`,
+    );
+  }
 
-  const manifest = readManifest(resolvedPkg);
+  const primaryPaths = resolveGhostPackage(resolvedPkg);
+  const universalPaths = resolvedUniversal
+    ? resolveGhostPackage(resolvedUniversal)
+    : undefined;
+  const loaded = await loadGhostPackage(primaryPaths, universalPaths);
+  if (loaded.invalid.length > 0) {
+    const details = loaded.invalid
+      .map((item) => `${item.file}: ${item.message}`)
+      .join("; ");
+    throw new Error(`Invalid ghost package node(s): ${details}`);
+  }
+
+  const manifest = {
+    schema: loaded.manifest.schema,
+    id: loaded.manifest.id,
+    version: loaded.manifest.version ?? null,
+    universal: loaded.manifest.universal ?? null,
+    cover: loaded.manifest.cover ?? null,
+    core: loaded.manifest.core ? [...loaded.manifest.core] : [],
+    mode: loaded.cascade ? "cascade" : "legacy-cover",
+  };
+  const universalPackageId = loaded.cascade?.provenance?.universal?.id ?? null;
+
   const glossary = readGlossary(resolvedPkg);
   const siteConfig = siteConfigOverride ?? readSiteConfig(resolvedOut);
   const hiddenKinds = new Set(
     (siteConfig.hiddenKinds || []).map((k) => String(k).toLowerCase()),
   );
 
-  // Read brand nodes (checks/ is strictly ignored)
   const brandSourceBase = resolveGitSourceBase(
     resolvedPkg,
     siteConfig.source_url || siteConfig.sourceUrl,
   );
-  const brandNodes = readPackageNodes(resolvedPkg, "brand", brandSourceBase);
-
-  // Optional paired --universal package
-  let universalManifest = null;
-  let universalNodes = [];
-  if (resolvedUniversal) {
-    if (!fs.existsSync(resolvedUniversal)) {
-      throw new Error(
-        `Universal Ghost package directory not found: ${resolvedUniversal}`,
-      );
-    }
-    universalManifest = readManifest(resolvedUniversal);
-    const universalSourceBase = resolveGitSourceBase(resolvedUniversal);
-    universalNodes = readPackageNodes(
-      resolvedUniversal,
-      "universal",
-      universalSourceBase,
-    );
-  }
+  const universalSourceBase = resolvedUniversal
+    ? resolveGitSourceBase(resolvedUniversal)
+    : null;
+  const { brandNodes, universalNodes } = buildLoadedNodes(
+    loaded,
+    resolvedPkg,
+    resolvedUniversal,
+    brandSourceBase,
+    universalSourceBase,
+  );
 
   const allNodes = [...brandNodes, ...universalNodes];
 
@@ -762,7 +749,7 @@ export function compilePackage({
       mode: manifest.mode,
       version: manifest.version,
       universalConstraint: manifest.universal,
-      universalPackageId: universalManifest?.id || null,
+      universalPackageId,
       cover: manifest.cover,
       core: manifest.core,
       nodeCount: brandNodes.length,

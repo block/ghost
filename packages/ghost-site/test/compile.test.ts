@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runInit, runSync, startServer } from "../ghost-site.mjs";
 import { compilePackage } from "../lib/compile.mjs";
+import { renderStarterTheme } from "./render-harness.js";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const DOCS_GHOST_PKG = path.join(REPO_ROOT, "apps/docs/.ghost");
@@ -25,9 +26,9 @@ afterEach(() => {
 });
 
 describe("ghost-site compiler and CLI", () => {
-  it("compiles the checked-in apps/docs/.ghost package cleanly", () => {
+  it("compiles the checked-in apps/docs/.ghost package cleanly", async () => {
     const outDir = makeTempDir("ghost-site-docs-");
-    const result = compilePackage({
+    const result = await compilePackage({
       packageDir: DOCS_GHOST_PKG,
       outDir,
     });
@@ -52,7 +53,7 @@ describe("ghost-site compiler and CLI", () => {
     );
   });
 
-  it("compiles modern ghost.package/v1 paired cascade with universal standards, CSS tokens, and collapsed Skeleton", () => {
+  it("compiles modern ghost.package/v1 paired cascade with universal standards, CSS tokens, and collapsed Skeleton", async () => {
     const root = makeTempDir("ghost-site-modern-");
     const brandPkg = path.join(root, "brand-pkg");
     const universalPkg = path.join(root, "universal-pkg");
@@ -66,8 +67,7 @@ describe("ghost-site compiler and CLI", () => {
       [
         "schema: ghost.package/v1",
         "id: northwind-studio",
-        'version: "1.2.0"',
-        'universal: ">=0.36.0"',
+        'universal: "0.36.0"',
         "core:",
         "  - core.overview",
       ].join("\n"),
@@ -130,7 +130,7 @@ describe("ghost-site compiler and CLI", () => {
       "---\nfor: every surface\n---\nMaintain WCAG AA contrast (4.5:1 for body text).",
     );
 
-    const { brandData } = compilePackage({
+    const { brandData } = await compilePackage({
       packageDir: brandPkg,
       universalDir: universalPkg,
       outDir,
@@ -165,7 +165,126 @@ describe("ghost-site compiler and CLI", () => {
     expect(brandData.tokens.typeWeights.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("extracts multi-direction palettes, HTML examples, and bundled fonts from JSON tokens", () => {
+  it("loads nested guidance, list-valued frontmatter, fenced headings, and standards prerequisites with live page anchors", async () => {
+    const root = makeTempDir("ghost-site-nested-");
+    const brandPkg = path.join(root, "brand-pkg");
+    const universalPkg = path.join(root, "universal-pkg");
+    const outDir = path.join(root, "site");
+    fs.mkdirSync(path.join(brandPkg, "surfaces"), { recursive: true });
+    fs.mkdirSync(path.join(universalPkg, "standards"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(brandPkg, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: northwind-nested",
+        'universal: "0.36.0"',
+        "core:",
+        "- core.overview",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "core.overview.md"),
+      [
+        "---",
+        "for: every surface",
+        "---",
+        "# Northwind Nested",
+        "",
+        "Nested guidance test package.",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(brandPkg, "surfaces/foundation.email.md"),
+      [
+        "---",
+        "for: transactional email layout",
+        "requires:",
+        "- core.overview",
+        "- standards/contrast",
+        "tags:",
+        "- email",
+        "- layout",
+        "audiences: [designers, engineers]",
+        "---",
+        "# Email Layout",
+        "",
+        "Keep transactional email columns under 600px.",
+        "",
+        "```markdown",
+        "## Skeleton",
+        "",
+        "This heading sits inside a code fence and must remain in main prose.",
+        "```",
+        "",
+        "## Rules",
+        "",
+        "- Use one primary call to action per message.",
+      ].join("\n"),
+    );
+
+    fs.writeFileSync(
+      path.join(universalPkg, "manifest.yml"),
+      'schema: ghost.package/v1\nid: universal-nested\nversion: "0.36.0"\n',
+    );
+    fs.writeFileSync(
+      path.join(universalPkg, "standards/contrast.md"),
+      [
+        "---",
+        "for: every surface",
+        "---",
+        "# Contrast Floor",
+        "",
+        "Maintain at least 4.5:1 contrast for body copy.",
+      ].join("\n"),
+    );
+
+    // Paired-package validation rejects compiling a package that declares `universal` without --universal
+    await expect(
+      compilePackage({ packageDir: brandPkg, outDir }),
+    ).rejects.toThrow(/--universal/);
+
+    const { brandData } = await compilePackage({
+      packageDir: brandPkg,
+      universalDir: universalPkg,
+      outDir,
+    });
+
+    const emailNode = brandData.chapters
+      .flatMap((g) => g.nodes)
+      .find((n) => n.id === "surfaces/foundation.email");
+    expect(emailNode).toBeTruthy();
+    expect(emailNode?.sourceFile).toBe("surfaces/foundation.email.md");
+    expect(emailNode?.kind).toBe("foundation");
+    expect(emailNode?.requires.map((r: { id: string }) => r.id)).toEqual([
+      "core.overview",
+      "standards/contrast",
+    ]);
+    // Fenced `## Skeleton` stayed inside main prose instead of splitting into agentSpecs
+    expect(emailNode?.sections.agentSpecs).toEqual([]);
+    expect(
+      emailNode?.sections.main.some((s: { body: string }) =>
+        s.body.includes("## Skeleton"),
+      ),
+    ).toBe(true);
+
+    // Render starter-theme and assert prerequisites resolve to real DOM anchors
+    const { document } = await renderStarterTheme(brandData);
+    const chips = document.querySelectorAll("a.requires-chip");
+    const stdChip = chips.find((a) => a.href === "#node-standards-contrast");
+    expect(stdChip).toBeTruthy();
+    const stdAnchor = document.getElementById("node-standards-contrast");
+    expect(stdAnchor).toBeTruthy();
+    expect(stdAnchor?.tagName).toBe("ARTICLE");
+    expect(stdAnchor?.textContent).toContain("Contrast Floor");
+
+    // Overview core prerequisite also resolves to a live anchor
+    const coreChip = chips.find((a) => a.href === "#node-core-overview");
+    expect(coreChip).toBeTruthy();
+    expect(document.getElementById("node-core-overview")).toBeTruthy();
+  });
+
+  it("extracts multi-direction palettes, HTML examples, and bundled fonts from JSON tokens", async () => {
     const root = makeTempDir("ghost-site-directions-");
     const pkg = path.join(root, "pkg");
     const outDir = path.join(root, "site");
@@ -174,7 +293,7 @@ describe("ghost-site compiler and CLI", () => {
 
     fs.writeFileSync(
       path.join(pkg, "manifest.yml"),
-      "schema: ghost.fingerprint-package/v1\nid: meridian-press\ncover: brand\n",
+      "schema: ghost.package/v1\nid: meridian-press\ncover: brand\n",
     );
     fs.writeFileSync(
       path.join(pkg, "brand.md"),
@@ -232,7 +351,7 @@ describe("ghost-site compiler and CLI", () => {
       Buffer.from("wOF2"),
     );
 
-    const { brandData, cssPath } = compilePackage({
+    const { brandData, cssPath } = await compilePackage({
       packageDir: pkg,
       outDir,
     });
@@ -254,7 +373,7 @@ describe("ghost-site compiler and CLI", () => {
     ).toEqual([400, 700]);
   });
 
-  it("discovers and sanitizes SVG icons, pairs -filled variants, preserves stroke-width, and isolates logos", () => {
+  it("discovers and sanitizes SVG icons, pairs -filled variants, preserves stroke-width, and isolates logos", async () => {
     const root = makeTempDir("ghost-site-icons-");
     const pkg = path.join(root, "pkg");
     const outDir = path.join(root, "site");
@@ -286,7 +405,7 @@ describe("ghost-site compiler and CLI", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24"><text y="18">ATELIER</text></svg>',
     );
 
-    const { brandData } = compilePackage({ packageDir: pkg, outDir });
+    const { brandData } = await compilePackage({ packageDir: pkg, outDir });
 
     expect(brandData.assets.icons.mode).toBe("svg");
     expect(brandData.assets.icons.items).toHaveLength(2);
@@ -309,7 +428,7 @@ describe("ghost-site compiler and CLI", () => {
     expect(brandData.tokens.typeWeights).toEqual([]);
   });
 
-  it("preserves theme/ and site.config.yml across sync while refreshing generated/ and honoring source_url", () => {
+  it("preserves theme/ and site.config.yml across sync while refreshing generated/ and honoring source_url", async () => {
     const root = makeTempDir("ghost-site-sync-");
     const pkg = path.join(root, "pkg");
     const outDir = path.join(root, "site");
@@ -328,7 +447,7 @@ describe("ghost-site compiler and CLI", () => {
       "---\nfor: color\n---\nPrimary accent is `#1155cc`.\n",
     );
 
-    runInit({ packageDir: pkg, outDir });
+    await runInit({ packageDir: pkg, outDir });
 
     // Customize theme/ and site.config.yml
     const themeCssPath = path.join(outDir, "theme/theme.css");
@@ -347,7 +466,7 @@ describe("ghost-site compiler and CLI", () => {
       "---\nfor: color\n---\nPrimary accent is `#d9480f`.\n",
     );
 
-    runSync({ outDir });
+    await runSync({ outDir });
 
     expect(fs.readFileSync(themeCssPath, "utf8")).toContain(
       "/* CUSTOM DESIGN SENTINEL */",
@@ -374,7 +493,7 @@ describe("ghost-site compiler and CLI", () => {
 
   it("serves generated assets and theme files over HTTP while blocking path traversal", async () => {
     const outDir = makeTempDir("ghost-site-serve-");
-    runInit({ packageDir: DOCS_GHOST_PKG, outDir });
+    await runInit({ packageDir: DOCS_GHOST_PKG, outDir });
 
     const { server, port } = await startServer({ outDir, port: 0 });
     const baseUrl = `http://127.0.0.1:${port}`;

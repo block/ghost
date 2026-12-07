@@ -1107,10 +1107,18 @@ function buildOverviewSection(data, modal, registerDirectionListener) {
     buildHomeSecondaryQuadrant(data, registerDirectionListener),
   ]);
 
+  const overviewAnchors = (overview.nodes || []).map((n) =>
+    el("span", {
+      id: slugId("node", n.id),
+      className: "sr-only",
+      "aria-hidden": "true",
+    }),
+  );
+
   return el(
     "section",
     { id: "overview", className: "guide-section home-section" },
-    [leftPoster, rightColumn],
+    [...overviewAnchors, leftPoster, rightColumn],
   );
 }
 

@@ -8,11 +8,11 @@ A zero-framework companion tool for [ghost](https://github.com/block/ghost) that
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+ (uses Node standard library only; zero runtime dependencies).
+- Node.js 20.19+ or 22.12+ (reuses built `@design-intelligence/ghost` package readers and validation; run `pnpm --filter @design-intelligence/ghost build` first).
 
 ## Quickstart
 
-Initialize a guideline site from any `ghost.package/v1` (or legacy `ghost.fingerprint-package/v1`) directory:
+Initialize a guideline site from any `ghost.package/v1` directory:
 
 ```bash
 node packages/ghost-site/ghost-site.mjs init ./path/to/.ghost --out ./brand-site
