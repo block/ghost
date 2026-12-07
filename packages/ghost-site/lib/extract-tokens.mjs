@@ -284,27 +284,14 @@ function discoverMaterialFiles(packageDir, extRegex) {
   return results.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
-function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
+function readCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
   const realFile = resolveContainedRealFile(fileInfo.absPath, allowedRoot);
   if (!realFile) {
-    return {
-      fontFaces: [],
-      rawVars: [],
-      swatches: [],
-      typography: [],
-      typeScale: [],
-      typeWeights: [],
-      ctaRadius: null,
-    };
+    return { fontFaces: [], rawVars: [] };
   }
   const css = fs.readFileSync(realFile, "utf8");
   const fontFaces = [];
   const rawVars = [];
-  const swatches = [];
-  const typography = [];
-  const typeScale = [];
-  const typeWeights = [];
-  let ctaRadius = null;
 
   // Extract @font-face blocks
   const ffRegex = /@font-face\s*\{[\s\S]*?\}/gi;
@@ -326,7 +313,12 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
           .relative(packageDir, resolvedAbs)
           .split(path.sep)
           .join("/");
-        urls.push({ rawUrl, relFromPkg, resolvedAbs: realFont });
+        urls.push({
+          rawUrl,
+          relFromPkg,
+          resolvedAbs: realFont,
+          allowedRoot,
+        });
       }
     }
     fontFaces.push({
@@ -337,18 +329,80 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
     });
   }
 
-  // Extract CSS custom properties from :root / theme blocks
+  // Extract CSS custom properties from :root / theme blocks (first declaration wins within a file)
   const varRegex = /(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]+);/g;
   const seen = new Set();
   for (const vMatch of css.matchAll(varRegex)) {
     const varName = vMatch[1].trim();
-    const value = vMatch[2].trim();
+    const value = vMatch[2].replace(/\s+/g, " ").trim();
     if (seen.has(varName)) continue;
     seen.add(varName);
     rawVars.push({ name: varName, value, source: fileInfo.relPath });
+  }
+
+  return { fontFaces, rawVars };
+}
+
+function resolveCssVarValue(rawValue, varMap, depth = 0, stack = new Set()) {
+  if (depth > 8 || typeof rawValue !== "string") return rawValue;
+  const trimmed = rawValue.trim();
+  const singleVarMatch = trimmed.match(
+    /^var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*([^)]+))?\s*\)$/,
+  );
+  if (!singleVarMatch) return trimmed;
+
+  const targetName = singleVarMatch[1];
+  const fallback = singleVarMatch[2]?.trim() ?? null;
+  if (stack.has(targetName)) return fallback ?? trimmed;
+
+  const entry = varMap.get(targetName);
+  if (!entry) return fallback ?? trimmed;
+
+  const nextStack = new Set(stack);
+  nextStack.add(targetName);
+  return resolveCssVarValue(entry.value, varMap, depth + 1, nextStack);
+}
+
+/**
+ * Merge CSS token files in explicit first-wins precedence order into a single
+ * set of resolved variables, swatches, typography, scale, weights, and font faces.
+ */
+function mergeCssTokenFiles(cssFiles, packageDir) {
+  const fontFaces = [];
+  const mergedVarMap = new Map();
+  const activeSources = new Set();
+
+  for (const fileInfo of cssFiles) {
+    const parsed = readCssTokenFile(
+      fileInfo,
+      packageDir,
+      fileInfo.allowedRoot || packageDir,
+    );
+    if (parsed.fontFaces.length > 0) {
+      activeSources.add(fileInfo.relPath);
+      fontFaces.push(...parsed.fontFaces);
+    }
+    for (const v of parsed.rawVars) {
+      // Explicit first-wins precedence across ordered CSS files
+      if (mergedVarMap.has(v.name)) continue;
+      mergedVarMap.set(v.name, v);
+    }
+  }
+
+  const rawVars = [];
+  const swatches = [];
+  const typography = [];
+  const typeScale = [];
+  const typeWeights = [];
+  let ctaRadius = null;
+
+  for (const [varName, entry] of mergedVarMap.entries()) {
+    const value = resolveCssVarValue(entry.value, mergedVarMap);
+    rawVars.push({ name: varName, value, source: entry.source });
 
     const hex = normalizeHex(value);
     if (hex) {
+      activeSources.add(entry.source);
       const cleanKey = varName.replace(/^--/, "");
       const segments = cleanKey.split("-");
       const group = segments.length > 1 ? segments[0] : "palette";
@@ -360,15 +414,16 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
         group: humanizeKey(group),
         groupId: group.toLowerCase(),
         role: cleanKey,
-        note: `Declared in ${fileInfo.relPath}`,
+        note: `Declared in ${entry.source}`,
       });
     } else if (
       /font|type/i.test(varName) &&
       !/size|scale|weight|height|spacing|tracking/i.test(varName) &&
-      !/^(?:\d+(?:\.\d+)?(?:px|rem|em)|clamp\()/i.test(value.trim())
+      !/^(?:\d+(?:\.\d+)?(?:px|rem|em)|clamp\(|var\()/i.test(value)
     ) {
       const primary = extractPrimaryFamily(value);
       if (primary) {
+        activeSources.add(entry.source);
         typography.push({
           id: varName.replace(/^--/, ""),
           role: inferTypeRole(varName, value),
@@ -377,19 +432,17 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
           ),
           family: value,
           primaryFamily: primary,
-          description: `Declared in ${fileInfo.relPath}`,
+          description: `Declared in ${entry.source}`,
           specs: {},
         });
       }
-    } else if (
-      /font-weight|weight/i.test(varName) &&
-      /^[1-9]00$/.test(value.trim())
-    ) {
+    } else if (/font-weight|weight/i.test(varName) && /^[1-9]00$/.test(value)) {
+      activeSources.add(entry.source);
       typeWeights.push({
         id: varName.replace(/^--/, ""),
         token: varName,
         label: varName,
-        value: Number(value.trim()),
+        value: Number(value),
       });
     } else if (
       /^--(font-size|text|type|header|heading|display|body|caption|label|title)/i.test(
@@ -400,6 +453,7 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
       ) &&
       /(?:\d+(?:\.\d+)?(?:px|rem|em)|clamp\()/i.test(value)
     ) {
+      activeSources.add(entry.source);
       const cleanName = varName.replace(/^--(font-size|text|type)-?/i, "");
       const isHeading = /hero|header|heading|display|title|h[1-6]/i.test(
         varName,
@@ -408,8 +462,8 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
         id: varName.replace(/^--/, ""),
         token: varName,
         label: cleanName || varName.replace(/^--/, ""),
-        value: value.trim(),
-        previewPx: parsePreviewSizePx(value.trim()),
+        value,
+        previewPx: parsePreviewSizePx(value),
         role: isHeading
           ? "display"
           : /mono|code|caption|label/i.test(varName)
@@ -423,13 +477,16 @@ function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
       });
     } else if (
       /radius/i.test(varName) &&
-      /btn|button|cta|control|pill/i.test(varName)
+      /btn|button|cta|control|pill/i.test(varName) &&
+      !ctaRadius
     ) {
+      activeSources.add(entry.source);
       ctaRadius = value;
     }
   }
 
   return {
+    sources: [...activeSources],
     fontFaces,
     rawVars,
     swatches,
@@ -1291,35 +1348,27 @@ export function extractTokens({ packageDir, nodes, localFonts = [] }) {
   const typeWeights = [];
   let controls = {};
 
-  // Step 1: CSS token files
+  // Step 1: CSS token files (merged into one `default` direction with explicit first-wins precedence)
   const cssFiles = discoverMaterialFiles(packageDir, /\.css$/i).filter((f) =>
     /token|theme|brand|color|palette|var|style/i.test(f.relPath),
   );
-  for (const fileInfo of cssFiles) {
-    const parsed = parseCssTokenFile(fileInfo, packageDir);
-    if (
-      parsed.swatches.length > 0 ||
-      parsed.typography.length > 0 ||
-      parsed.typeScale.length > 0 ||
-      parsed.typeWeights.length > 0 ||
-      parsed.fontFaces.length > 0
-    ) {
-      sources.push(fileInfo.relPath);
-      cssFontFaces.push(...parsed.fontFaces);
-      rawCssVars.push(...parsed.rawVars);
-      if (parsed.swatches.length > 0) {
-        rawDirections.push({
-          id: "default",
-          label: "Brand Palette",
-          swatches: parsed.swatches,
-        });
-      }
-      typography.push(...parsed.typography);
-      typeScale.push(...parsed.typeScale);
-      typeWeights.push(...parsed.typeWeights);
-      if (parsed.ctaRadius && !controls.cta) {
-        controls.cta = { borderRadius: parsed.ctaRadius };
-      }
+  if (cssFiles.length > 0) {
+    const mergedCss = mergeCssTokenFiles(cssFiles, packageDir);
+    sources.push(...mergedCss.sources);
+    cssFontFaces.push(...mergedCss.fontFaces);
+    rawCssVars.push(...mergedCss.rawVars);
+    if (mergedCss.swatches.length > 0) {
+      rawDirections.push({
+        id: "default",
+        label: "Brand Palette",
+        swatches: mergedCss.swatches,
+      });
+    }
+    typography.push(...mergedCss.typography);
+    typeScale.push(...mergedCss.typeScale);
+    typeWeights.push(...mergedCss.typeWeights);
+    if (mergedCss.ctaRadius && !controls.cta) {
+      controls.cta = { borderRadius: mergedCss.ctaRadius };
     }
   }
 

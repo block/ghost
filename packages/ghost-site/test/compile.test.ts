@@ -789,7 +789,76 @@ describe("ghost-site compiler and CLI", () => {
       );
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     } finally {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+
+  it("merges swatches from multiple CSS files into one default direction with first-wins precedence", async () => {
+    const pkgDir = makeTempDir("ghost-site-css-merge-pkg-");
+    const outDir = makeTempDir("ghost-site-css-merge-out-");
+    fs.mkdirSync(path.join(pkgDir, "materials"), { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: css-merge-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# CSS Merge Brand\nMerged CSS tokens.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "01-brand-tokens.css"),
+      [
+        ":root {",
+        "  --brand-bg: #fafaf8;",
+        "  --brand-primary: #112233;",
+        "  --brand-shared: #aa0000;",
+        '  --font-display: "Fraunces", Georgia, serif;',
+        "}",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "02-extra-colors.css"),
+      [
+        ":root {",
+        "  --brand-shared: #00bb00;",
+        "  --brand-accent: #445566;",
+        "  --brand-alias: var(--brand-primary);",
+        '  --font-display: "Inter", sans-serif;',
+        "}",
+      ].join("\n"),
+    );
+
+    const result = await runInit({ packageDir: pkgDir, outDir });
+    const directions = result.brandData.tokens.directions;
+    expect(directions).toHaveLength(1);
+    expect(directions[0].id).toBe("default");
+
+    const swatches = directions[0].groups.flatMap(
+      (g: { swatches: Array<{ token: string; hex: string; note: string }> }) =>
+        g.swatches,
+    );
+    const byToken = new Map(swatches.map((s) => [s.token, s]));
+    expect(byToken.get("--brand-primary")?.hex).toBe("#112233");
+    expect(byToken.get("--brand-accent")?.hex).toBe("#445566");
+    // Explicit first-wins precedence: 01-brand-tokens.css beats 02-extra-colors.css
+    expect(byToken.get("--brand-shared")?.hex).toBe("#aa0000");
+    expect(byToken.get("--brand-shared")?.note).toContain(
+      "materials/01-brand-tokens.css",
+    );
+    // Cross-file var(--...) alias resolves to winning token
+    expect(byToken.get("--brand-alias")?.hex).toBe("#112233");
+
+    // Duplicate font custom property keeps earlier definition without duplicating entries
+    const displayFonts = result.brandData.tokens.typography.filter(
+      (t: { id: string }) => t.id === "font-display",
+    );
+    expect(displayFonts).toHaveLength(1);
+    expect(displayFonts[0].primaryFamily).toBe("Fraunces");
   });
 });
