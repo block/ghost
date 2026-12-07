@@ -201,6 +201,62 @@ function resolveSourcesFromConfig(outDir, flags) {
   return { packageDir, universalDir, config };
 }
 
+function canonicalPath(p) {
+  const resolved = path.resolve(p);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function findExistingSiteConfigPath(outDir) {
+  for (const name of ["site.config.yml", "site.config.yaml"]) {
+    const candidate = path.join(outDir, name);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function assertInitMatchesExistingConfig(
+  resolvedOut,
+  resolvedPkg,
+  resolvedUni,
+) {
+  const configPath = findExistingSiteConfigPath(resolvedOut);
+  if (!configPath) return;
+
+  const config = parseYaml(fs.readFileSync(configPath, "utf8")) ?? {};
+  const savedRawPkg = config?.source?.package ?? null;
+  if (savedRawPkg) {
+    const savedPkg = path.isAbsolute(savedRawPkg)
+      ? savedRawPkg
+      : path.resolve(resolvedOut, savedRawPkg);
+    if (canonicalPath(savedPkg) !== canonicalPath(resolvedPkg)) {
+      throw new Error(
+        `Existing site config at ${configPath} sets source.package to "${savedRawPkg}" (${savedPkg}), which does not match "${resolvedPkg}". Update source.package in ${configPath} or pass a different --out directory.`,
+      );
+    }
+  }
+
+  const savedRawUni = config?.source?.universal ?? null;
+  const savedUni = savedRawUni
+    ? path.isAbsolute(savedRawUni)
+      ? savedRawUni
+      : path.resolve(resolvedOut, savedRawUni)
+    : null;
+  const uniMismatch =
+    (savedUni === null) !== (resolvedUni === null) ||
+    (savedUni !== null &&
+      resolvedUni !== null &&
+      canonicalPath(savedUni) !== canonicalPath(resolvedUni));
+  if (uniMismatch) {
+    throw new Error(
+      `Existing site config at ${configPath} sets source.universal to ${savedRawUni ? `"${savedRawUni}" (${savedUni})` : "(unset)"}, which does not match ${resolvedUni ? `"${resolvedUni}"` : "(unset)"}. Update source.universal in ${configPath} or pass a different --out directory.`,
+    );
+  }
+}
+
 export async function runInit({
   packageDir,
   outDir,
@@ -210,6 +266,8 @@ export async function runInit({
   const resolvedOut = path.resolve(outDir);
   const resolvedPkg = path.resolve(packageDir);
   const resolvedUni = universalDir ? path.resolve(universalDir) : null;
+
+  assertInitMatchesExistingConfig(resolvedOut, resolvedPkg, resolvedUni);
 
   fs.mkdirSync(resolvedOut, { recursive: true });
   const createdConfig = writeDefaultSiteConfig(

@@ -1002,4 +1002,61 @@ describe("ghost-site compiler and CLI", () => {
       expect(secondBytes && Buffer.compare(firstBytes, secondBytes)).toBe(0);
     }
   });
+
+  it("rejects init on an existing output directory when --package or --universal mismatches site.config.yml", async () => {
+    const root = makeTempDir("ghost-site-init-mismatch-");
+    const pkgA = path.join(root, "pkg-a");
+    const pkgB = path.join(root, "pkg-b");
+    const uniDir = path.join(root, "universal");
+    const outDir = path.join(root, "site");
+
+    fs.mkdirSync(pkgA, { recursive: true });
+    fs.mkdirSync(pkgB, { recursive: true });
+    fs.mkdirSync(uniDir, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkgA, "manifest.yml"),
+      "schema: ghost.package/v1\nid: brand-a\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgA, "brand.md"),
+      "---\nfor: brand a\n---\n# Brand A\nPrimary `#111111`.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgB, "manifest.yml"),
+      "schema: ghost.package/v1\nid: brand-b\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgB, "brand.md"),
+      "---\nfor: brand b\n---\n# Brand B\nPrimary `#222222`.\n",
+    );
+
+    await runInit({ packageDir: pkgA, outDir });
+
+    // Customize theme/ so we can verify rejected init with --force-theme writes nothing
+    const themeCssPath = path.join(outDir, "theme/theme.css");
+    fs.appendFileSync(themeCssPath, "\n/* KEEP ME */\n");
+    const prevData = fs.readFileSync(
+      path.join(outDir, "generated/brand-data.json"),
+      "utf8",
+    );
+
+    await expect(
+      runInit({ packageDir: pkgB, outDir, forceTheme: true }),
+    ).rejects.toThrow(/site\.config\.yml.*source\.package/i);
+
+    await expect(
+      runInit({ packageDir: pkgA, outDir, universalDir: uniDir }),
+    ).rejects.toThrow(/site\.config\.yml.*source\.universal/i);
+
+    // Nothing was overwritten by the rejected init calls
+    expect(fs.readFileSync(themeCssPath, "utf8")).toContain("/* KEEP ME */");
+    expect(
+      fs.readFileSync(path.join(outDir, "generated/brand-data.json"), "utf8"),
+    ).toBe(prevData);
+
+    // Re-running init with the matching package succeeds cleanly
+    const repeat = await runInit({ packageDir: pkgA, outDir });
+    expect(repeat.brandData.packageMeta.id).toBe("brand-a");
+  });
 });
