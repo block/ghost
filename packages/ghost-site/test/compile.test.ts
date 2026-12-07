@@ -53,6 +53,49 @@ describe("ghost-site compiler and CLI", () => {
     expect(anyNode?.sourceUrl).toMatch(
       /^https:\/\/github\.com\/block\/ghost\/blob\/.+\/apps\/docs\/\.ghost\//,
     );
+
+    // Declared repo-relative stylesheets (apps/docs/src/styles/marked-doc.css, etc.)
+    // are resolved inside the repository root and merged into one default direction.
+    expect(result.brandData.tokens.sources).toContain(
+      "apps/docs/src/styles/marked-doc.css",
+    );
+    expect(result.brandData.tokens.directions).toHaveLength(1);
+    expect(result.brandData.tokens.directions[0].id).toBe("default");
+
+    // Render starter-theme and verify the palette swatches and monospace specimen render.
+    const { document } = await renderStarterTheme(result.brandData);
+    const swatchCards = document.querySelectorAll("article.swatch-card");
+    expect(swatchCards.length).toBeGreaterThan(0);
+    const swatchText = swatchCards.map((c) => c.textContent).join("\n");
+    expect(swatchText).toContain("#16150F");
+    expect(swatchText).toContain("#F4E97B");
+
+    const specimenCards = document.querySelectorAll(
+      "article.type-specimen-card",
+    );
+    expect(specimenCards.length).toBeGreaterThan(0);
+    const specimenText = specimenCards.map((c) => c.textContent).join("\n");
+    expect(specimenText).toMatch(/ui-monospace|SF Mono|monospace/i);
+
+    // Declared repo-relative stylesheet escaping repoRoot is ignored.
+    const outsideDir = makeTempDir("ghost-site-outside-css-");
+    const escapedCss = path.join(outsideDir, "escaped.css");
+    fs.writeFileSync(escapedCss, ":root { --escaped-token: #deadbe; }\n");
+    const relEscape = path
+      .relative(REPO_ROOT, escapedCss)
+      .split(path.sep)
+      .join("/");
+    const isolatedTokens = extractTokens({
+      packageDir: DOCS_GHOST_PKG,
+      repoRoot: REPO_ROOT,
+      nodes: [
+        {
+          id: "visual-system",
+          materials: [{ locator: relEscape, note: "" }],
+        },
+      ],
+    });
+    expect(JSON.stringify(isolatedTokens)).not.toContain("#deadbe");
   });
 
   it("compiles modern ghost.package/v1 paired cascade with universal standards, CSS tokens, and collapsed Skeleton", async () => {

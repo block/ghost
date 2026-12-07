@@ -11,6 +11,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  classifyMaterialLocator,
+  resolveLocalMaterialLocator,
+} from "../../ghost/dist/ghost-core/index.js";
+import {
   resolveContainedRealFile,
   resolveContainedRealPath,
 } from "./fs-safe.mjs";
@@ -309,13 +313,12 @@ function readCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
         );
         const realFont = resolveContainedRealFile(resolvedAbs, allowedRoot);
         if (!realFont) continue;
-        const relFromPkg = path
-          .relative(packageDir, resolvedAbs)
-          .split(path.sep)
-          .join("/");
+        const relInsidePkg = resolveContainedRealFile(resolvedAbs, packageDir)
+          ? path.relative(packageDir, resolvedAbs).split(path.sep).join("/")
+          : `repo/${path.relative(fs.realpathSync(allowedRoot), realFont).split(path.sep).join("/")}`;
         urls.push({
           rawUrl,
-          relFromPkg,
+          relFromPkg: relInsidePkg,
           resolvedAbs: realFont,
           allowedRoot,
         });
@@ -1337,7 +1340,57 @@ function resolveSemanticThemeVars(
   };
 }
 
-export function extractTokens({ packageDir, nodes, localFonts = [] }) {
+function discoverDeclaredCssFiles(packageDir, repoRoot, nodes) {
+  if (!Array.isArray(nodes) || nodes.length === 0) return [];
+  const effectiveRoot = repoRoot
+    ? path.resolve(repoRoot)
+    : path.resolve(packageDir);
+  const realRoot = resolveContainedRealPath(effectiveRoot, effectiveRoot);
+  if (!realRoot) return [];
+
+  const results = [];
+  const seenRealPaths = new Set();
+  const orderedNodes = [...nodes].sort((a, b) =>
+    String(a.id || "").localeCompare(String(b.id || "")),
+  );
+
+  for (const node of orderedNodes) {
+    for (const material of node.materials || []) {
+      const locator =
+        typeof material === "string"
+          ? material.trim()
+          : String(material?.locator || "").trim();
+      if (!locator || !/\.css$/i.test(locator)) continue;
+      if (classifyMaterialLocator(locator).kind !== "local") continue;
+
+      const resolved = resolveLocalMaterialLocator(locator, {
+        packageDir: path.resolve(packageDir),
+        repoRoot: realRoot,
+      });
+      const candidateAbs = path.resolve(realRoot, resolved.pattern);
+      const realFile = resolveContainedRealFile(candidateAbs, realRoot);
+      if (!realFile || seenRealPaths.has(realFile)) continue;
+      seenRealPaths.add(realFile);
+
+      results.push({
+        absPath: candidateAbs,
+        realPath: realFile,
+        relPath: path.relative(realRoot, realFile).split(path.sep).join("/"),
+        name: path.basename(realFile),
+        allowedRoot: realRoot,
+      });
+    }
+  }
+
+  return results;
+}
+
+export function extractTokens({
+  packageDir,
+  repoRoot = null,
+  nodes,
+  localFonts = [],
+}) {
   const sources = [];
   const cssFontFaces = [];
   const rawCssVars = [];
@@ -1348,10 +1401,23 @@ export function extractTokens({ packageDir, nodes, localFonts = [] }) {
   const typeWeights = [];
   let controls = {};
 
-  // Step 1: CSS token files (merged into one `default` direction with explicit first-wins precedence)
-  const cssFiles = discoverMaterialFiles(packageDir, /\.css$/i).filter((f) =>
-    /token|theme|brand|color|palette|var|style/i.test(f.relPath),
+  // Step 1: CSS token files (bundled materials first, then declared repo-relative stylesheets,
+  // merged into one `default` direction with explicit first-wins precedence)
+  const bundledCssFiles = discoverMaterialFiles(packageDir, /\.css$/i).filter(
+    (f) => /token|theme|brand|color|palette|var|style/i.test(f.relPath),
   );
+  const declaredCssFiles = discoverDeclaredCssFiles(
+    packageDir,
+    repoRoot,
+    nodes,
+  );
+  const cssFiles = [];
+  const seenCssRealPaths = new Set();
+  for (const fileInfo of [...bundledCssFiles, ...declaredCssFiles]) {
+    if (fileInfo.realPath && seenCssRealPaths.has(fileInfo.realPath)) continue;
+    if (fileInfo.realPath) seenCssRealPaths.add(fileInfo.realPath);
+    cssFiles.push(fileInfo);
+  }
   if (cssFiles.length > 0) {
     const mergedCss = mergeCssTokenFiles(cssFiles, packageDir);
     sources.push(...mergedCss.sources);

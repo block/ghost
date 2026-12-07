@@ -25,6 +25,7 @@ import {
 } from "../../ghost/dist/package.js";
 import { discoverLocalFonts, extractAssets } from "./extract-assets.mjs";
 import { extractTokens, humanizeKey } from "./extract-tokens.mjs";
+import { resolveContainedRealPath } from "./fs-safe.mjs";
 import { parseYaml } from "./yaml.mjs";
 
 const AVOID_KINDS = new Set(["anti-goal", "cliche"]);
@@ -197,18 +198,41 @@ function deriveNodeTitle(id, slug, parsedTitle) {
   return humanizeKey(slug || id);
 }
 
+function getCleanGitEnv() {
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.GIT_DIR;
+  delete cleanEnv.GIT_WORK_TREE;
+  delete cleanEnv.GIT_INDEX_FILE;
+  return cleanEnv;
+}
+
+function resolveAllowedRepoRoot(packageDir) {
+  const resolvedPkg = path.resolve(packageDir);
+  try {
+    const topLevel = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: resolvedPkg,
+      env: getCleanGitEnv(),
+      encoding: "utf8",
+      timeout: 1500,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (topLevel && resolveContainedRealPath(resolvedPkg, topLevel)) {
+      return fs.realpathSync(topLevel);
+    }
+  } catch {
+    // Not inside a git repository; restrict local material resolution to the package root.
+  }
+  return fs.realpathSync(resolvedPkg);
+}
+
 function resolveGitSourceBase(packageDir, overrideUrl = null) {
   if (overrideUrl && typeof overrideUrl === "string" && overrideUrl.trim()) {
     return overrideUrl.trim().replace(/\/+$/, "");
   }
   try {
-    const cleanEnv = { ...process.env };
-    delete cleanEnv.GIT_DIR;
-    delete cleanEnv.GIT_WORK_TREE;
-    delete cleanEnv.GIT_INDEX_FILE;
     const gitOpts = {
       cwd: packageDir,
-      env: cleanEnv,
+      env: getCleanGitEnv(),
       encoding: "utf8",
       timeout: 1500,
       stdio: ["ignore", "pipe", "ignore"],
@@ -611,10 +635,12 @@ export async function compilePackage({
 
   // Discover local fonts before token extraction so prose fallback knows bundled faces
   const localFonts = discoverLocalFonts(resolvedPkg, brandNodes);
+  const allowedRepoRoot = resolveAllowedRepoRoot(resolvedPkg);
 
   // Extract tokens (CSS -> JSON -> prose fallback + WCAG + semantic theme vars)
   const tokens = extractTokens({
     packageDir: resolvedPkg,
+    repoRoot: allowedRepoRoot,
     nodes: brandNodes,
     localFonts,
   });
