@@ -76,6 +76,7 @@ ranks the menu or selects guidance for the agent.
 - [Package format](./packages/ghost/src/skill-bundle/references/schema.md) — package layout, fields, checks, and command behavior
 - [context-control](./packages/context-control) — test whether agents select the right guidance
 - [steering-control](./packages/steering-control) — compare work made with and without **ghost**
+- [ghost-site](./packages/ghost-site) — compile a `.ghost/` package into a static brand guidelines site
 - [Contributing](./CONTRIBUTING.md) — develop and release the project
 
 ## License

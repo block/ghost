@@ -42,7 +42,7 @@ node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
 <site-dir>/
   index.html               # Redirects to ./theme/
   site.config.yml          # Human + AI owned: source paths, title, source_url, chapter order, hidden kinds, intros
-  generated/               # COMPILER OWNED: deleted and rebuilt on every `sync`
+  generated/               # COMPILER OWNED: rebuilt atomically on every `sync`
     brand-data.json        # Normalized brand model (ghost-site.brand-data/v1)
     brand-tokens.css       # Semantic --brand-* tokens, raw swatches, and @font-face rules
     assets/                # Copied local logos, fonts, icons, image examples, and HTML examples
@@ -53,6 +53,8 @@ node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
 ```
 
 `checks/` inside `.ghost/` is never compiled or published. Agent-only sections (`## Skeleton`, `## Open`, `## Check`) stay behind a collapsed disclosure, and `standard.*`, `shared.*`, and `--universal` nodes live in a dedicated **Standards** section.
+
+`sync` writes repeatable output: unchanged inputs produce byte-identical files in `generated/`, and each run stages into a sibling temp directory before swapping `generated/` so a failed sync keeps the previous build intact. Copied HTML examples are sanitized before writing, served with a `script-src 'none'` Content-Security-Policy header, and rendered inside `sandbox=""` iframes.
 
 ## `site.config.yml` Reference
 
