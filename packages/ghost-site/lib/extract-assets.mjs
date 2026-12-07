@@ -89,7 +89,10 @@ function walkMaterials(packageDir) {
   return files.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
-function copyAssetFile(realPath, assetRelPath, generatedDir) {
+export const HTML_EXAMPLE_CSP =
+  "default-src 'none'; style-src 'unsafe-inline' 'self' https: data:; font-src 'self' https: data:; img-src 'self' https: data:; script-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';";
+
+function resolveAssetDestination(assetRelPath, generatedDir) {
   const assetsRoot = path.resolve(generatedDir, "assets");
   const target = path.resolve(assetsRoot, assetRelPath);
   if (target !== assetsRoot && !target.startsWith(assetsRoot + path.sep)) {
@@ -97,6 +100,14 @@ function copyAssetFile(realPath, assetRelPath, generatedDir) {
       `Refusing to write asset outside generated/assets: ${assetRelPath}`,
     );
   }
+  return { assetsRoot, target };
+}
+
+function copyAssetFile(realPath, assetRelPath, generatedDir) {
+  const { assetsRoot, target } = resolveAssetDestination(
+    assetRelPath,
+    generatedDir,
+  );
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(realPath, target);
   const stat = fs.statSync(realPath);
@@ -107,6 +118,190 @@ function copyAssetFile(realPath, assetRelPath, generatedDir) {
   return {
     assetPath: `assets/${normalizedRel}`,
     sizeBytes: stat.size,
+  };
+}
+
+function stripControlAndWhitespace(str) {
+  let out = "";
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (code > 32 && code !== 127) {
+      out += str[i];
+    }
+  }
+  return out;
+}
+
+function isDangerousUri(rawValue) {
+  const decoded = decodeHtmlEntities(String(rawValue || ""));
+  const compact = stripControlAndWhitespace(decoded).toLowerCase();
+  if (
+    compact.startsWith("javascript:") ||
+    compact.startsWith("vbscript:") ||
+    compact.startsWith("livescript:")
+  ) {
+    return true;
+  }
+  if (compact.startsWith("data:")) {
+    if (
+      /^data:(?:image\/(?:png|jpeg|jpg|gif|webp|avif)|font\/(?:woff2|woff|ttf|otf));/i.test(
+        compact,
+      )
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function sanitizeCssText(css) {
+  return String(css || "")
+    .replace(/expression\s*\([^)]*\)/gi, "none")
+    .replace(/-moz-binding\s*:[^;}"']*/gi, "")
+    .replace(/\bbehavior\s*:[^;}"']*/gi, "")
+    .replace(/@import\s+(?:url\()?["']?([^"')]+)["']?\)?[^;]*;/gi, (m, u) =>
+      isDangerousUri(u) ? "" : m,
+    )
+    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, _q, u) =>
+      isDangerousUri(u) ? "none" : m,
+    );
+}
+
+const DANGEROUS_PAIRED_TAGS =
+  "script|iframe|frame|frameset|object|embed|applet|foreignobject|portal";
+
+function sanitizeOpeningTagAttributes(tagName, rawAttrs, selfClosing) {
+  const lowerTag = tagName.toLowerCase();
+  if (lowerTag === "meta" && /\bhttp-equiv\b/i.test(rawAttrs)) {
+    return "";
+  }
+  if (lowerTag === "base") {
+    return "";
+  }
+  if (lowerTag === "link") {
+    const relMatch = rawAttrs.match(
+      /\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+    );
+    const relVal = (
+      relMatch?.[1] ??
+      relMatch?.[2] ??
+      relMatch?.[3] ??
+      ""
+    ).toLowerCase();
+    if (!/\b(stylesheet|preconnect|icon)\b/.test(relVal)) {
+      return "";
+    }
+  }
+
+  let attrs = rawAttrs.replace(/\/\s*$/, "");
+  // Remove event-handler attributes (onclick, onload, onerror, etc.) and srcdoc/formaction
+  attrs = attrs.replace(
+    /[\s/]+(?:on[a-z0-9_-]*|srcdoc|formaction)\s*(?:=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi,
+    "",
+  );
+  // Neutralize dangerous URLs in URL-bearing attributes
+  attrs = attrs.replace(
+    /([\s/]+)(href|src|xlink:href|action|poster|data|background)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+    (full, _sep, attrName, dq, sq, uq) => {
+      const val = dq ?? sq ?? uq ?? "";
+      if (!isDangerousUri(val)) return full;
+      return attrName.toLowerCase() === "href" ? ' href="#"' : "";
+    },
+  );
+  // Sanitize inline style attributes
+  attrs = attrs.replace(
+    /[\s/]+style\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
+    (_full, dq, sq) => {
+      const val = dq ?? sq ?? "";
+      const safe = sanitizeCssText(val);
+      return ` style="${safe.replace(/"/g, "&quot;")}"`;
+    },
+  );
+
+  return `<${tagName}${attrs}${selfClosing ? " /" : ""}>`;
+}
+
+/**
+ * Sanitize an HTML example before writing it into `generated/assets/`.
+ * Strips active/executable elements, inline event handlers, dangerous URIs,
+ * and embeds a strict `script-src 'none'` CSP meta tag so opening the file
+ * directly on a static host cannot execute scripts on the guideline origin.
+ */
+export function sanitizeHtmlExample(raw) {
+  let out = String(raw || "");
+
+  // Strip HTML comments (prevents conditional comment and parser-differential tricks)
+  out = out.replace(/<!--[\s\S]*?-->/g, "");
+
+  // Iteratively strip dangerous paired and unclosed/void tags until fixed point
+  const pairedRe = new RegExp(
+    `<(${DANGEROUS_PAIRED_TAGS})(?:\\s[^>]*)?>[\\s\\S]*?<\\/\\1\\s*>`,
+    "gi",
+  );
+  const voidOrUnclosedRe = new RegExp(
+    `<\\/?(${DANGEROUS_PAIRED_TAGS})(?:\\s[^>]*)?\\/?>`,
+    "gi",
+  );
+  let prev = null;
+  while (prev !== out) {
+    prev = out;
+    out = out.replace(pairedRe, "");
+    out = out.replace(voidOrUnclosedRe, "");
+  }
+
+  // Sanitize <style> block contents
+  out = out.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi,
+    (_m, open, cssBody, close) => `${open}${sanitizeCssText(cssBody)}${close}`,
+  );
+
+  // Sanitize remaining opening tags and their attributes
+  out = out.replace(
+    /<([a-zA-Z][a-zA-Z0-9:-]*)([\s/][^>]*)?>/g,
+    (full, tagName, rawAttrs = "") => {
+      if (!rawAttrs && !/^(?:base|meta|link)$/i.test(tagName)) {
+        return full;
+      }
+      const isSelfClosing = /\/\s*$/.test(rawAttrs);
+      return sanitizeOpeningTagAttributes(tagName, rawAttrs, isSelfClosing);
+    },
+  );
+
+  // Inject strict CSP meta tag so direct static-host navigation also blocks scripts
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${HTML_EXAMPLE_CSP}" />`;
+  if (/<head(?:\s[^>]*)?>/i.test(out)) {
+    out = out.replace(/<head(?:\s[^>]*)?>/i, (m) => `${m}\n    ${cspMeta}`);
+  } else if (/<html(?:\s[^>]*)?>/i.test(out)) {
+    out = out.replace(
+      /<html(?:\s[^>]*)?>/i,
+      (m) => `${m}\n  <head>\n    ${cspMeta}\n  </head>`,
+    );
+  } else if (/^<!doctype[^>]*>/i.test(out)) {
+    out = out.replace(/^<!doctype[^>]*>/i, (m) => `${m}\n${cspMeta}`);
+  } else {
+    out = `${cspMeta}\n${out}`;
+  }
+
+  return out;
+}
+
+function writeSanitizedHtmlAsset(realPath, assetRelPath, generatedDir) {
+  const { assetsRoot, target } = resolveAssetDestination(
+    assetRelPath,
+    generatedDir,
+  );
+  const raw = fs.readFileSync(realPath, "utf8");
+  const sanitized = sanitizeHtmlExample(raw);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, sanitized, "utf8");
+  const normalizedRel = path
+    .relative(assetsRoot, target)
+    .split(path.sep)
+    .join("/");
+  return {
+    assetPath: `assets/${normalizedRel}`,
+    sizeBytes: Buffer.byteLength(sanitized, "utf8"),
   };
 }
 
@@ -686,8 +881,17 @@ export function extractAssets({
     if (seenLogoRel.has(f.relPath) || seenIconRel.has(f.relPath)) continue;
 
     if (HTML_EXTS.has(f.ext)) {
-      const copied = ensureCopied(f.absPath, f.relPath);
-      if (!copied) continue;
+      const realHtmlPath = resolveContainedRealFile(f.absPath, packageDir);
+      if (!realHtmlPath) continue;
+      const relFromMaterials = f.relPath.startsWith("materials/")
+        ? f.relPath.slice("materials/".length)
+        : f.relPath;
+      const copied = writeSanitizedHtmlAsset(
+        realHtmlPath,
+        relFromMaterials,
+        generatedDir,
+      );
+      copiedMap.set(f.relPath, copied.assetPath);
       const stem = path.basename(f.name, f.ext);
       const dirMatch = stem
         .toLowerCase()

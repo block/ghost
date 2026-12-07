@@ -14,6 +14,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compilePackage } from "./lib/compile.mjs";
+import { HTML_EXAMPLE_CSP } from "./lib/extract-assets.mjs";
 import { resolveContainedRealPath } from "./lib/fs-safe.mjs";
 import { formatYamlScalar, parseYaml } from "./lib/yaml.mjs";
 
@@ -314,10 +315,22 @@ export function startServer({ outDir, port = 4173, host = "127.0.0.1" }) {
 
     const ext = path.extname(filePath).toLowerCase();
     const mime = MIME_TYPES[ext] || "application/octet-stream";
-    res.writeHead(200, {
+    const headers = {
       "Content-Type": mime,
       "Cache-Control": "no-cache",
-    });
+      "X-Content-Type-Options": "nosniff",
+    };
+    const relServed = path
+      .relative(rootDir, absTarget)
+      .split(path.sep)
+      .join("/");
+    if (
+      (ext === ".html" || ext === ".htm") &&
+      relServed.startsWith("generated/assets/")
+    ) {
+      headers["Content-Security-Policy"] = HTML_EXAMPLE_CSP;
+    }
+    res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
   });
 

@@ -699,4 +699,97 @@ describe("ghost-site compiler and CLI", () => {
       await new Promise((resolve) => server.close(resolve));
     }
   });
+
+  it("sanitizes HTML examples before copying and sandboxes preview iframes without allow-same-origin", async () => {
+    const pkgDir = makeTempDir("ghost-site-html-sanitize-pkg-");
+    const outDir = makeTempDir("ghost-site-html-sanitize-out-");
+    fs.mkdirSync(path.join(pkgDir, "materials", "examples"), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: sanitize-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Sanitize Brand\nAccent `#1b4965`.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "examples", "card.html"),
+      [
+        "<!doctype html>",
+        "<html>",
+        "  <head>",
+        "    <title>Brand Card Example</title>",
+        '    <base href="https://evil.example/" />',
+        '    <meta http-equiv="refresh" content="0;url=https://evil.example/" />',
+        "    <style>.card { color: #1b4965; width: expression(alert(1)); background: url(javascript:alert(2)); }</style>",
+        "    <script>alert('xss')</script>",
+        "  </head>",
+        '  <body onload="alert(3)">',
+        '    <div class="card" onclick="steal()" style="color:#1b4965;behavior:url(x.htc)">Hello Brand</div>',
+        '    <a href="jav&#x09;ascript:alert(4)">Bad link</a>',
+        '    <img src="data:text/html,<script>alert(5)</script>" onerror="alert(6)" />',
+        "    <svg/onload=alert(8)></svg>",
+        '    <iframe src="https://evil.example/" srcdoc="<script>alert(7)</script>"></iframe>',
+        '    <object data="https://evil.example/a.swf"></object>',
+        "  </body>",
+        "</html>",
+      ].join("\n"),
+    );
+
+    const result = await runInit({ packageDir: pkgDir, outDir });
+    const writtenPath = path.join(
+      outDir,
+      "generated/assets/examples/card.html",
+    );
+    expect(fs.existsSync(writtenPath)).toBe(true);
+    const sanitized = fs.readFileSync(writtenPath, "utf8");
+
+    // Executable/active content stripped
+    expect(sanitized).not.toMatch(/<script\b/i);
+    expect(sanitized).not.toMatch(/<iframe\b/i);
+    expect(sanitized).not.toMatch(/<object\b/i);
+    expect(sanitized).not.toMatch(/<base\b/i);
+    expect(sanitized).not.toMatch(/http-equiv="refresh"/i);
+    expect(sanitized).not.toMatch(/\bon(?:load|click|error)=/i);
+    expect(sanitized).not.toMatch(/javascript:/i);
+    expect(sanitized).not.toMatch(/data:text\/html/i);
+    expect(sanitized).not.toMatch(/expression\s*\(/i);
+    expect(sanitized).not.toMatch(/behavior\s*:/i);
+
+    // Strict CSP meta tag injected and benign content preserved
+    expect(sanitized).toContain('http-equiv="Content-Security-Policy"');
+    expect(sanitized).toContain("script-src 'none'");
+    expect(sanitized).toContain("Hello Brand");
+    expect(sanitized).toContain("color: #1b4965");
+
+    // Embedded preview iframes do not grant allow-same-origin
+    const { document } = await renderStarterTheme(result.brandData);
+    const iframes = document.querySelectorAll("iframe");
+    expect(iframes.length).toBeGreaterThan(0);
+    for (const iframe of iframes) {
+      expect(iframe.getAttribute("sandbox")).toBe("");
+    }
+
+    // Local preview server also sends CSP header for HTML examples under generated/assets/
+    const { server, port } = await startServer({ outDir, port: 0 });
+    try {
+      const res = await fetch(
+        `http://127.0.0.1:${port}/generated/assets/examples/card.html`,
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-security-policy")).toContain(
+        "script-src 'none'",
+      );
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
 });

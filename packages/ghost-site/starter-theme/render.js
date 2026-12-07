@@ -393,7 +393,7 @@ function createModalController() {
       el("iframe", {
         src: assetUrl(example.assetPath),
         title: example.title,
-        sandbox: "allow-same-origin",
+        sandbox: "",
       }),
     );
     if (!dialog.open) dialog.showModal();
@@ -796,7 +796,7 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
       className: "home-exemplar-iframe",
       src: assetUrl(activeExample.assetPath),
       title: activeExample.title,
-      sandbox: "allow-same-origin",
+      sandbox: "",
       tabindex: "-1",
       "aria-hidden": "true",
     });
@@ -2434,7 +2434,7 @@ function buildExamplesSection(examples, modal) {
         className: "example-iframe",
         src: assetUrl(ex.assetPath),
         title: ex.title,
-        sandbox: "allow-same-origin",
+        sandbox: "",
         loading: "lazy",
       });
 
