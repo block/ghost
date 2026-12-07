@@ -439,9 +439,28 @@ function deriveTagline(coverNodes, siteConfig) {
   return "Brand Guidelines";
 }
 
-function cleanGeneratedDir(generatedDir) {
-  fs.rmSync(generatedDir, { recursive: true, force: true });
-  fs.mkdirSync(generatedDir, { recursive: true });
+function swapDirectoryAtomically(stagingDir, targetDir) {
+  const backupDir = fs.existsSync(targetDir)
+    ? `${targetDir}.backup-${process.pid}-${Date.now()}`
+    : null;
+  if (backupDir) {
+    fs.renameSync(targetDir, backupDir);
+  }
+  try {
+    fs.renameSync(stagingDir, targetDir);
+  } catch (err) {
+    if (backupDir && fs.existsSync(backupDir) && !fs.existsSync(targetDir)) {
+      try {
+        fs.renameSync(backupDir, targetDir);
+      } catch {
+        // Best-effort restore of previous generated directory
+      }
+    }
+    throw err;
+  }
+  if (backupDir) {
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  }
 }
 
 function buildTokensCss({ tokens, assets, manifest }) {
@@ -629,222 +648,242 @@ export async function compilePackage({
 
   const allNodes = [...brandNodes, ...universalNodes];
 
-  // Clean & recreate generated/ (NEVER touches theme/ or site.config.yml)
+  // Stage all generated output into a sibling temp directory and swap into
+  // generated/ only after every read, extraction, and write succeeds.
+  // (NEVER touches theme/ or site.config.yml.)
+  fs.mkdirSync(resolvedOut, { recursive: true });
   const generatedDir = path.join(resolvedOut, "generated");
-  cleanGeneratedDir(generatedDir);
+  const stagingDir = fs.mkdtempSync(
+    path.join(resolvedOut, ".generated-staging-"),
+  );
 
-  // Discover local fonts before token extraction so prose fallback knows bundled faces
-  const localFonts = discoverLocalFonts(resolvedPkg, brandNodes);
-  const allowedRepoRoot = resolveAllowedRepoRoot(resolvedPkg);
+  try {
+    // Discover local fonts before token extraction so prose fallback knows bundled faces
+    const localFonts = discoverLocalFonts(resolvedPkg, brandNodes);
+    const allowedRepoRoot = resolveAllowedRepoRoot(resolvedPkg);
 
-  // Extract tokens (CSS -> JSON -> prose fallback + WCAG + semantic theme vars)
-  const tokens = extractTokens({
-    packageDir: resolvedPkg,
-    repoRoot: allowedRepoRoot,
-    nodes: brandNodes,
-    localFonts,
-  });
-
-  // Extract & copy local assets (fonts, logos, image examples, HTML examples)
-  const assets = extractAssets({
-    packageDir: resolvedPkg,
-    generatedDir,
-    nodes: brandNodes,
-    localFonts,
-    cssFontFaces: tokens.cssFontFaces,
-  });
-
-  // Identify cover / core automatic root nodes
-  const rootIds = new Set();
-  if (manifest.cover) rootIds.add(manifest.cover);
-  for (const c of manifest.core) rootIds.add(c);
-  if (rootIds.size === 0) {
-    // Fallback: if brand.md or index.md exists without manifest declaration
-    const fallbackRoot = brandNodes.find(
-      (n) => n.id === "brand" || n.id === "index",
-    );
-    if (fallbackRoot) rootIds.add(fallbackRoot.id);
-  }
-
-  const coverNodes = brandNodes.filter((n) => rootIds.has(n.id));
-  const nonCoverBrandNodes = brandNodes.filter((n) => !rootIds.has(n.id));
-
-  // Route nodes into chapters, avoid, and standards
-  const avoidNodes = [];
-  const standardNodes = [];
-  const chapterNodesByKind = new Map();
-
-  for (const node of nonCoverBrandNodes) {
-    const kindKey = (node.kind || "general").toLowerCase();
-    if (hiddenKinds.has(kindKey)) continue;
-
-    if (AVOID_KINDS.has(kindKey)) {
-      avoidNodes.push(node);
-    } else if (STANDARD_KINDS.has(kindKey)) {
-      standardNodes.push(node);
-    } else {
-      if (!chapterNodesByKind.has(kindKey)) chapterNodesByKind.set(kindKey, []);
-      chapterNodesByKind.get(kindKey).push(node);
-    }
-  }
-
-  // Paired --universal nodes always go to standards (unless already covered in brand)
-  const brandNodeIds = new Set(brandNodes.map((n) => n.id));
-  for (const uNode of universalNodes) {
-    if (!brandNodeIds.has(uNode.id)) {
-      standardNodes.push(uNode);
-    }
-  }
-
-  // Build target index & backlinks for `requires:` cross-links
-  const targetIndex = new Map();
-  for (const n of coverNodes)
-    targetIndex.set(n.id, {
-      title: n.title,
-      section: "overview",
-      kind: n.kind,
+    // Extract tokens (CSS -> JSON -> prose fallback + WCAG + semantic theme vars)
+    const tokens = extractTokens({
+      packageDir: resolvedPkg,
+      repoRoot: allowedRepoRoot,
+      nodes: brandNodes,
+      localFonts,
     });
-  for (const list of chapterNodesByKind.values()) {
-    for (const n of list)
+
+    // Extract & copy local assets (fonts, logos, image examples, HTML examples)
+    const assets = extractAssets({
+      packageDir: resolvedPkg,
+      generatedDir: stagingDir,
+      nodes: brandNodes,
+      localFonts,
+      cssFontFaces: tokens.cssFontFaces,
+    });
+
+    // Identify cover / core automatic root nodes
+    const rootIds = new Set();
+    if (manifest.cover) rootIds.add(manifest.cover);
+    for (const c of manifest.core) rootIds.add(c);
+    if (rootIds.size === 0) {
+      // Fallback: if brand.md or index.md exists without manifest declaration
+      const fallbackRoot = brandNodes.find(
+        (n) => n.id === "brand" || n.id === "index",
+      );
+      if (fallbackRoot) rootIds.add(fallbackRoot.id);
+    }
+
+    const coverNodes = brandNodes.filter((n) => rootIds.has(n.id));
+    const nonCoverBrandNodes = brandNodes.filter((n) => !rootIds.has(n.id));
+
+    // Route nodes into chapters, avoid, and standards
+    const avoidNodes = [];
+    const standardNodes = [];
+    const chapterNodesByKind = new Map();
+
+    for (const node of nonCoverBrandNodes) {
+      const kindKey = (node.kind || "general").toLowerCase();
+      if (hiddenKinds.has(kindKey)) continue;
+
+      if (AVOID_KINDS.has(kindKey)) {
+        avoidNodes.push(node);
+      } else if (STANDARD_KINDS.has(kindKey)) {
+        standardNodes.push(node);
+      } else {
+        if (!chapterNodesByKind.has(kindKey))
+          chapterNodesByKind.set(kindKey, []);
+        chapterNodesByKind.get(kindKey).push(node);
+      }
+    }
+
+    // Paired --universal nodes always go to standards (unless already covered in brand)
+    const brandNodeIds = new Set(brandNodes.map((n) => n.id));
+    for (const uNode of universalNodes) {
+      if (!brandNodeIds.has(uNode.id)) {
+        standardNodes.push(uNode);
+      }
+    }
+
+    // Build target index & backlinks for `requires:` cross-links
+    const targetIndex = new Map();
+    for (const n of coverNodes)
       targetIndex.set(n.id, {
         title: n.title,
-        section: "chapters",
+        section: "overview",
         kind: n.kind,
       });
-  }
-  for (const n of avoidNodes)
-    targetIndex.set(n.id, { title: n.title, section: "avoid", kind: n.kind });
-  for (const n of standardNodes)
-    targetIndex.set(n.id, {
-      title: n.title,
-      section: "standards",
-      kind: n.kind,
+    for (const list of chapterNodesByKind.values()) {
+      for (const n of list)
+        targetIndex.set(n.id, {
+          title: n.title,
+          section: "chapters",
+          kind: n.kind,
+        });
+    }
+    for (const n of avoidNodes)
+      targetIndex.set(n.id, { title: n.title, section: "avoid", kind: n.kind });
+    for (const n of standardNodes)
+      targetIndex.set(n.id, {
+        title: n.title,
+        section: "standards",
+        kind: n.kind,
+      });
+
+    const backlinksMap = new Map();
+    for (const n of allNodes) {
+      for (const reqId of n.requires) {
+        if (!backlinksMap.has(reqId)) backlinksMap.set(reqId, []);
+        backlinksMap.get(reqId).push(n.id);
+      }
+    }
+
+    // Determine chapter group ordering: siteConfig.chapterOrder -> glossary.kindOrder -> alphabetical
+    const preferredOrder = [
+      ...(Array.isArray(siteConfig.chapterOrder)
+        ? siteConfig.chapterOrder.map((k) => String(k).toLowerCase())
+        : []),
+      ...glossary.kindOrder.map((k) => k.toLowerCase()),
+    ];
+    const orderedKinds = [...chapterNodesByKind.keys()].sort((a, b) => {
+      const idxA = preferredOrder.indexOf(a);
+      const idxB = preferredOrder.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
     });
 
-  const backlinksMap = new Map();
-  for (const n of allNodes) {
-    for (const reqId of n.requires) {
-      if (!backlinksMap.has(reqId)) backlinksMap.set(reqId, []);
-      backlinksMap.get(reqId).push(n.id);
-    }
-  }
+    const introsConfig = siteConfig.intros || {};
+    const serialize = (n) =>
+      serializeNode(
+        n,
+        assets.copiedFiles,
+        targetIndex,
+        backlinksMap,
+        introsConfig,
+      );
 
-  // Determine chapter group ordering: siteConfig.chapterOrder -> glossary.kindOrder -> alphabetical
-  const preferredOrder = [
-    ...(Array.isArray(siteConfig.chapterOrder)
-      ? siteConfig.chapterOrder.map((k) => String(k).toLowerCase())
-      : []),
-    ...glossary.kindOrder.map((k) => k.toLowerCase()),
-  ];
-  const orderedKinds = [...chapterNodesByKind.keys()].sort((a, b) => {
-    const idxA = preferredOrder.indexOf(a);
-    const idxB = preferredOrder.indexOf(b);
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-    if (idxA !== -1) return -1;
-    if (idxB !== -1) return 1;
-    return a.localeCompare(b);
-  });
+    const chapterGroups = orderedKinds.map((kindKey) => ({
+      kind: kindKey,
+      label: humanizeKey(kindKey),
+      description: glossary.descriptions[kindKey] || "",
+      humanIntro: introsConfig[`kind:${kindKey}`] || null,
+      nodes: chapterNodesByKind.get(kindKey).map(serialize),
+    }));
 
-  const introsConfig = siteConfig.intros || {};
-  const serialize = (n) =>
-    serializeNode(
-      n,
-      assets.copiedFiles,
-      targetIndex,
-      backlinksMap,
-      introsConfig,
+    const serializedCover = coverNodes.map(serialize);
+    const fallbackNotes = serializedCover.flatMap((n) => n.sections.fallback);
+
+    const brandData = {
+      schema: "ghost-site.brand-data/v1",
+      generatedAt: new Date().toISOString(),
+      packageMeta: {
+        id: manifest.id,
+        schema: manifest.schema,
+        mode: manifest.mode,
+        version: manifest.version,
+        universalConstraint: manifest.universal,
+        universalPackageId,
+        cover: manifest.cover,
+        core: manifest.core,
+        nodeCount: brandNodes.length,
+        universalNodeCount: universalNodes.length,
+        glossaryKinds: glossary.kindOrder,
+      },
+      overview: {
+        title: deriveBrandTitle(manifest, coverNodes, siteConfig),
+        tagline: deriveTagline(coverNodes, siteConfig),
+        humanIntro: introsConfig.overview || null,
+        nodes: serializedCover,
+        fallbackNotes,
+      },
+      tokens: {
+        sources: tokens.sources,
+        directions: tokens.directions,
+        excludedColors: tokens.excludedColors,
+        typography: tokens.typography,
+        typeScale: tokens.typeScale,
+        typeWeights: tokens.typeWeights,
+        controls: tokens.controls,
+        googleFonts: tokens.googleFonts,
+        themeVars: tokens.themeVars,
+      },
+      assets: {
+        fonts: assets.fonts,
+        logos: assets.logos,
+        icons: assets.icons,
+        examples: assets.examples,
+      },
+      chapters: chapterGroups,
+      avoid: {
+        label: "What to Avoid",
+        description:
+          glossary.descriptions["anti-goal"] ||
+          glossary.descriptions.cliche ||
+          "Rejected defaults, neighboring styles, and off-brand patterns to escape.",
+        humanIntro: introsConfig.avoid || null,
+        nodes: avoidNodes.map(serialize),
+      },
+      standards: {
+        label: "Standards",
+        description:
+          glossary.descriptions.standard ||
+          glossary.descriptions.shared ||
+          "Cross-brand obligations and defaults that apply alongside brand-specific rules.",
+        humanIntro: introsConfig.standards || null,
+        nodes: standardNodes.map(serialize),
+      },
+      config: {
+        title: siteConfig.title || null,
+        subtitle: siteConfig.subtitle || null,
+        hiddenKinds: [...hiddenKinds],
+      },
+    };
+
+    // Write staged generated/brand-data.json
+    const stagedDataPath = path.join(stagingDir, "brand-data.json");
+    fs.writeFileSync(
+      stagedDataPath,
+      `${JSON.stringify(brandData, null, 2)}\n`,
+      "utf8",
     );
 
-  const chapterGroups = orderedKinds.map((kindKey) => ({
-    kind: kindKey,
-    label: humanizeKey(kindKey),
-    description: glossary.descriptions[kindKey] || "",
-    humanIntro: introsConfig[`kind:${kindKey}`] || null,
-    nodes: chapterNodesByKind.get(kindKey).map(serialize),
-  }));
+    // Write staged generated/brand-tokens.css
+    const cssText = buildTokensCss({ tokens, assets, manifest });
+    const stagedCssPath = path.join(stagingDir, "brand-tokens.css");
+    fs.writeFileSync(stagedCssPath, cssText, "utf8");
 
-  const serializedCover = coverNodes.map(serialize);
-  const fallbackNotes = serializedCover.flatMap((n) => n.sections.fallback);
+    // Promote staged build into generated/ only after all reads and writes succeed
+    swapDirectoryAtomically(stagingDir, generatedDir);
 
-  const brandData = {
-    schema: "ghost-site.brand-data/v1",
-    generatedAt: new Date().toISOString(),
-    packageMeta: {
-      id: manifest.id,
-      schema: manifest.schema,
-      mode: manifest.mode,
-      version: manifest.version,
-      universalConstraint: manifest.universal,
-      universalPackageId,
-      cover: manifest.cover,
-      core: manifest.core,
-      nodeCount: brandNodes.length,
-      universalNodeCount: universalNodes.length,
-      glossaryKinds: glossary.kindOrder,
-    },
-    overview: {
-      title: deriveBrandTitle(manifest, coverNodes, siteConfig),
-      tagline: deriveTagline(coverNodes, siteConfig),
-      humanIntro: introsConfig.overview || null,
-      nodes: serializedCover,
-      fallbackNotes,
-    },
-    tokens: {
-      sources: tokens.sources,
-      directions: tokens.directions,
-      excludedColors: tokens.excludedColors,
-      typography: tokens.typography,
-      typeScale: tokens.typeScale,
-      typeWeights: tokens.typeWeights,
-      controls: tokens.controls,
-      googleFonts: tokens.googleFonts,
-      themeVars: tokens.themeVars,
-    },
-    assets: {
-      fonts: assets.fonts,
-      logos: assets.logos,
-      icons: assets.icons,
-      examples: assets.examples,
-    },
-    chapters: chapterGroups,
-    avoid: {
-      label: "What to Avoid",
-      description:
-        glossary.descriptions["anti-goal"] ||
-        glossary.descriptions.cliche ||
-        "Rejected defaults, neighboring styles, and off-brand patterns to escape.",
-      humanIntro: introsConfig.avoid || null,
-      nodes: avoidNodes.map(serialize),
-    },
-    standards: {
-      label: "Standards",
-      description:
-        glossary.descriptions.standard ||
-        glossary.descriptions.shared ||
-        "Cross-brand obligations and defaults that apply alongside brand-specific rules.",
-      humanIntro: introsConfig.standards || null,
-      nodes: standardNodes.map(serialize),
-    },
-    config: {
-      title: siteConfig.title || null,
-      subtitle: siteConfig.subtitle || null,
-      hiddenKinds: [...hiddenKinds],
-    },
-  };
-
-  // Write generated/brand-data.json
-  const dataPath = path.join(generatedDir, "brand-data.json");
-  fs.writeFileSync(dataPath, `${JSON.stringify(brandData, null, 2)}\n`, "utf8");
-
-  // Write generated/brand-tokens.css
-  const cssText = buildTokensCss({ tokens, assets, manifest });
-  const cssPath = path.join(generatedDir, "brand-tokens.css");
-  fs.writeFileSync(cssPath, cssText, "utf8");
-
-  return {
-    dataPath,
-    cssPath,
-    generatedDir,
-    brandData,
-  };
+    return {
+      dataPath: path.join(generatedDir, "brand-data.json"),
+      cssPath: path.join(generatedDir, "brand-tokens.css"),
+      generatedDir,
+      brandData,
+    };
+  } catch (err) {
+    if (fs.existsSync(stagingDir)) {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    }
+    throw err;
+  }
 }

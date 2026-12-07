@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runInit, runSync, startServer } from "../ghost-site.mjs";
 import { compilePackage } from "../lib/compile.mjs";
 import { extractAssets } from "../lib/extract-assets.mjs";
@@ -903,5 +903,61 @@ describe("ghost-site compiler and CLI", () => {
     );
     expect(displayFonts).toHaveLength(1);
     expect(displayFonts[0].primaryFamily).toBe("Fraunces");
+  });
+
+  it("stages generated output and preserves previous generated/ files if sync fails mid-build", async () => {
+    const pkgDir = makeTempDir("ghost-site-atomic-pkg-");
+    const outDir = makeTempDir("ghost-site-atomic-out-");
+    fs.mkdirSync(path.join(pkgDir, "materials", "logos"), { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: atomic-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Atomic Brand\nPrimary color `#123456`.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "logos", "mark.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#123456"/></svg>',
+    );
+
+    await runInit({ packageDir: pkgDir, outDir });
+
+    const dataPath = path.join(outDir, "generated/brand-data.json");
+    const cssPath = path.join(outDir, "generated/brand-tokens.css");
+    const logoPath = path.join(outDir, "generated/assets/logos/mark.svg");
+    const prevData = fs.readFileSync(dataPath, "utf8");
+    const prevCss = fs.readFileSync(cssPath, "utf8");
+    const prevLogo = fs.readFileSync(logoPath, "utf8");
+
+    // Simulate an asset read/copy failure during a subsequent sync
+    const copySpy = vi.spyOn(fs, "copyFileSync").mockImplementationOnce(() => {
+      throw new Error("Simulated asset copy failure");
+    });
+    try {
+      await expect(runSync({ outDir })).rejects.toThrow(
+        "Simulated asset copy failure",
+      );
+    } finally {
+      copySpy.mockRestore();
+    }
+
+    // Previous generated output remains completely intact and no staging dirs remain
+    expect(fs.readFileSync(dataPath, "utf8")).toBe(prevData);
+    expect(fs.readFileSync(cssPath, "utf8")).toBe(prevCss);
+    expect(fs.readFileSync(logoPath, "utf8")).toBe(prevLogo);
+    const outEntries = fs.readdirSync(outDir);
+    expect(outEntries.some((e) => e.startsWith(".generated-staging-"))).toBe(
+      false,
+    );
+    expect(outEntries.some((e) => e.startsWith("generated.backup-"))).toBe(
+      false,
+    );
   });
 });
