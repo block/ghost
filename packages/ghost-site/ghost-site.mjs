@@ -14,6 +14,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compilePackage } from "./lib/compile.mjs";
+import { resolveContainedRealPath } from "./lib/fs-safe.mjs";
 import { formatYamlScalar, parseYaml } from "./lib/yaml.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -281,18 +282,33 @@ export function startServer({ outDir, port = 4173, host = "127.0.0.1" }) {
       return;
     }
 
-    const filePath = absTarget;
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    let entryExists = false;
+    try {
+      fs.lstatSync(absTarget);
+      entryExists = true;
+    } catch {
+      entryExists = false;
+    }
+
+    if (!entryExists) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not Found");
+      return;
+    }
+
+    const realTarget = resolveContainedRealPath(absTarget, rootDir);
+    if (!realTarget) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Forbidden");
+      return;
+    }
+
+    const filePath = realTarget;
+    if (fs.statSync(filePath).isDirectory()) {
       res.writeHead(302, {
         Location: `${reqUrl.pathname.replace(/\/?$/, "/")}`,
       });
       res.end();
-      return;
-    }
-
-    if (!fs.existsSync(filePath)) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Not Found");
       return;
     }
 

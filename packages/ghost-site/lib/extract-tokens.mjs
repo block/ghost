@@ -10,6 +10,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import {
+  resolveContainedRealFile,
+  resolveContainedRealPath,
+} from "./fs-safe.mjs";
 
 const KNOWN_GOOGLE_FONTS = new Set([
   "Libre Baskerville",
@@ -237,17 +241,39 @@ function inferTypeRole(keyPath, stack, description = "") {
 
 function discoverMaterialFiles(packageDir, extRegex) {
   const materialsDir = path.join(packageDir, "materials");
-  if (!fs.existsSync(materialsDir)) return [];
+  const realMaterialsDir = resolveContainedRealPath(materialsDir, packageDir);
+  if (!realMaterialsDir) return [];
+  try {
+    if (!fs.statSync(realMaterialsDir).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+
   const results = [];
+  const visitedDirs = new Set([realMaterialsDir]);
+
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".")) continue;
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
+      const realFull = resolveContainedRealPath(full, packageDir);
+      if (!realFull) continue;
+
+      let stat;
+      try {
+        stat = fs.statSync(realFull);
+      } catch {
+        continue;
+      }
+
+      if (stat.isDirectory()) {
+        if (visitedDirs.has(realFull)) continue;
+        visitedDirs.add(realFull);
         walk(full);
-      } else if (extRegex.test(entry.name)) {
+      } else if (stat.isFile() && extRegex.test(entry.name)) {
         results.push({
           absPath: full,
+          realPath: realFull,
           relPath: path.relative(packageDir, full).split(path.sep).join("/"),
           name: entry.name,
         });
@@ -258,8 +284,20 @@ function discoverMaterialFiles(packageDir, extRegex) {
   return results.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
-function parseCssTokenFile(fileInfo, packageDir) {
-  const css = fs.readFileSync(fileInfo.absPath, "utf8");
+function parseCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
+  const realFile = resolveContainedRealFile(fileInfo.absPath, allowedRoot);
+  if (!realFile) {
+    return {
+      fontFaces: [],
+      rawVars: [],
+      swatches: [],
+      typography: [],
+      typeScale: [],
+      typeWeights: [],
+      ctaRadius: null,
+    };
+  }
+  const css = fs.readFileSync(realFile, "utf8");
   const fontFaces = [];
   const rawVars = [];
   const swatches = [];
@@ -282,11 +320,13 @@ function parseCssTokenFile(fileInfo, packageDir) {
           path.dirname(fileInfo.absPath),
           rawUrl,
         );
+        const realFont = resolveContainedRealFile(resolvedAbs, allowedRoot);
+        if (!realFont) continue;
         const relFromPkg = path
           .relative(packageDir, resolvedAbs)
           .split(path.sep)
           .join("/");
-        urls.push({ rawUrl, relFromPkg, resolvedAbs });
+        urls.push({ rawUrl, relFromPkg, resolvedAbs: realFont });
       }
     }
     fontFaces.push({
@@ -806,10 +846,12 @@ function collectTypeScaleAndWeightsFromJson(json, typography) {
   return { typeScale, typeWeights };
 }
 
-function parseJsonTokenFile(fileInfo) {
+function parseJsonTokenFile(fileInfo, allowedRoot) {
+  const realFile = resolveContainedRealFile(fileInfo.absPath, allowedRoot);
+  if (!realFile) return null;
   let json;
   try {
-    json = JSON.parse(fs.readFileSync(fileInfo.absPath, "utf8"));
+    json = JSON.parse(fs.readFileSync(realFile, "utf8"));
   } catch {
     return null;
   }
@@ -1286,7 +1328,7 @@ export function extractTokens({ packageDir, nodes, localFonts = [] }) {
     /token|brand|color|palette|theme/i.test(f.relPath),
   );
   for (const fileInfo of jsonFiles) {
-    const parsed = parseJsonTokenFile(fileInfo);
+    const parsed = parseJsonTokenFile(fileInfo, packageDir);
     if (!parsed) continue;
     if (
       parsed.directions.length > 0 ||

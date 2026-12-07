@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runInit, runSync, startServer } from "../ghost-site.mjs";
 import { compilePackage } from "../lib/compile.mjs";
+import { extractAssets } from "../lib/extract-assets.mjs";
+import { extractTokens } from "../lib/extract-tokens.mjs";
 import { renderStarterTheme } from "./render-harness.js";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -513,6 +515,186 @@ describe("ghost-site compiler and CLI", () => {
 
       const traversalRes = await fetch(`${baseUrl}/..%2f..%2fetc/passwd`);
       expect([403, 404]).toContain(traversalRes.status);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("blocks symlinks that escape the allowed package root during compile, extraction, and serve", async () => {
+    const rootDir = makeTempDir("ghost-site-symlink-");
+    const secretDir = path.join(rootDir, "outside-secret");
+    const pkgDir = path.join(rootDir, "pkg");
+    const outDir = path.join(rootDir, "site");
+    const directGenDir = path.join(rootDir, "direct-generated");
+
+    fs.mkdirSync(secretDir, { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials", "logos"), { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials", "examples"), {
+      recursive: true,
+    });
+    fs.mkdirSync(path.join(pkgDir, "materials", "asset-cache"), {
+      recursive: true,
+    });
+    fs.mkdirSync(directGenDir, { recursive: true });
+
+    // Files outside the package root that must never be read, tokenized, or copied.
+    const secretLogo = path.join(secretDir, "secret-logo.svg");
+    const secretHtml = path.join(secretDir, "secret-example.html");
+    const secretCss = path.join(secretDir, "secret-tokens.css");
+    const secretJson = path.join(secretDir, "secret-tokens.json");
+    const secretFont = path.join(secretDir, "secret.woff2");
+    const secretServe = path.join(secretDir, "secret-serve.txt");
+    fs.writeFileSync(
+      secretLogo,
+      '<svg xmlns="http://www.w3.org/2000/svg"><text>SECRET_LOGO</text></svg>',
+    );
+    fs.writeFileSync(
+      secretHtml,
+      "<!doctype html><html><title>SECRET_HTML</title><body>SECRET_BODY</body></html>",
+    );
+    fs.writeFileSync(secretCss, ":root { --secret-color: #123456; }\n");
+    fs.writeFileSync(
+      secretJson,
+      JSON.stringify({ palette: { secret: "#654321" } }),
+    );
+    fs.writeFileSync(secretFont, "SECRET_FONT_BYTES");
+    fs.writeFileSync(secretServe, "TOP_SECRET_FILE_CONTENT");
+
+    // Legitimate in-package file + symlink to it (should still work).
+    const realLogo = path.join(pkgDir, "materials", "logos", "brand-mark.svg");
+    fs.writeFileSync(
+      realLogo,
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#111111"/></svg>',
+    );
+    fs.symlinkSync(
+      realLogo,
+      path.join(pkgDir, "materials", "logos", "brand-mark-alias.svg"),
+    );
+
+    // Escaping symlinks (file symlinks + directory symlink + CSS @font-face url + manifest entry).
+    fs.symlinkSync(
+      secretLogo,
+      path.join(pkgDir, "materials", "logos", "escaped-logo.svg"),
+    );
+    fs.symlinkSync(
+      secretHtml,
+      path.join(pkgDir, "materials", "examples", "escaped-example.html"),
+    );
+    fs.symlinkSync(
+      secretCss,
+      path.join(pkgDir, "materials", "tokens-escaped.css"),
+    );
+    fs.symlinkSync(
+      secretJson,
+      path.join(pkgDir, "materials", "tokens-escaped.json"),
+    );
+    fs.symlinkSync(
+      secretFont,
+      path.join(pkgDir, "materials", "escaped-font.woff2"),
+    );
+    fs.symlinkSync(secretDir, path.join(pkgDir, "materials", "escaped-dir"));
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "tokens.css"),
+      [
+        "@font-face {",
+        '  font-family: "LeakedFont";',
+        '  src: url("./escaped-font.woff2") format("woff2");',
+        "}",
+        ":root { --safe-accent: #aa2200; }",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "asset-cache", "manifest.yml"),
+      [
+        "assets:",
+        "  - title: Escaped Logo",
+        "    kind: logo",
+        "    file: ../logos/escaped-logo.svg",
+      ].join("\n"),
+    );
+
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: symlink-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Symlink Brand\nSafe color `#aa2200`.\n",
+    );
+
+    // 1. Direct token & asset extractors check realpath containment before reading or copying.
+    const tokens = extractTokens({ packageDir: pkgDir, nodes: [] });
+    const tokenSerialized = JSON.stringify(tokens);
+    expect(tokenSerialized).not.toContain("#123456");
+    expect(tokenSerialized).not.toContain("#654321");
+    expect(tokenSerialized).toContain("#aa2200");
+    // Escaping @font-face url was excluded.
+    expect(tokens.cssFontFaces[0]?.urls).toEqual([]);
+
+    const assets = extractAssets({
+      packageDir: pkgDir,
+      generatedDir: directGenDir,
+      nodes: [],
+      localFonts: [],
+      cssFontFaces: tokens.cssFontFaces,
+    });
+    const assetSerialized = JSON.stringify(assets);
+    expect(assetSerialized).not.toContain("SECRET_LOGO");
+    expect(assetSerialized).not.toContain("SECRET_HTML");
+    expect(
+      fs.existsSync(path.join(directGenDir, "assets/logos/escaped-logo.svg")),
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(directGenDir, "assets/examples/escaped-example.html"),
+      ),
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(directGenDir, "assets/escaped-dir/secret-logo.svg"),
+      ),
+    ).toBe(false);
+    expect(
+      fs.existsSync(path.join(directGenDir, "assets/escaped-font.woff2")),
+    ).toBe(false);
+    // In-package logo and in-package symlink remain copied.
+    expect(
+      fs.existsSync(path.join(directGenDir, "assets/logos/brand-mark.svg")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(directGenDir, "assets/logos/brand-mark-alias.svg"),
+      ),
+    ).toBe(true);
+
+    // 2. Full compile rejects packages containing escaping symlinks via ghost's loader.
+    await expect(runInit({ packageDir: pkgDir, outDir })).rejects.toThrow(
+      /invalid symlinks/i,
+    );
+
+    // 3. After removing escaping symlinks, compile succeeds and startServer blocks escaping symlinks.
+    fs.unlinkSync(path.join(pkgDir, "materials", "logos", "escaped-logo.svg"));
+    fs.unlinkSync(
+      path.join(pkgDir, "materials", "examples", "escaped-example.html"),
+    );
+    fs.unlinkSync(path.join(pkgDir, "materials", "tokens-escaped.css"));
+    fs.unlinkSync(path.join(pkgDir, "materials", "tokens-escaped.json"));
+    fs.unlinkSync(path.join(pkgDir, "materials", "escaped-font.woff2"));
+    fs.unlinkSync(path.join(pkgDir, "materials", "escaped-dir"));
+
+    await runInit({ packageDir: pkgDir, outDir });
+
+    fs.symlinkSync(secretServe, path.join(outDir, "leaked.txt"));
+    const { server, port } = await startServer({ outDir, port: 0 });
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/leaked.txt`);
+      expect(res.status).toBe(403);
+      expect(await res.text()).not.toContain("TOP_SECRET_FILE_CONTENT");
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

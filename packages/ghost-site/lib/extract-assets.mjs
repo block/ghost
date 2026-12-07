@@ -14,6 +14,10 @@ import {
   normalizeHex,
   relativeLuminance,
 } from "./extract-tokens.mjs";
+import {
+  resolveContainedRealFile,
+  resolveContainedRealPath,
+} from "./fs-safe.mjs";
 import { parseYaml } from "./yaml.mjs";
 
 const FONT_EXTS = new Map([
@@ -37,17 +41,39 @@ const EXAMPLE_DIR_RE =
 
 function walkMaterials(packageDir) {
   const materialsDir = path.join(packageDir, "materials");
-  if (!fs.existsSync(materialsDir)) return [];
+  const realMaterialsDir = resolveContainedRealPath(materialsDir, packageDir);
+  if (!realMaterialsDir) return [];
+  try {
+    if (!fs.statSync(realMaterialsDir).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+
   const files = [];
+  const visitedDirs = new Set([realMaterialsDir]);
+
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".")) continue;
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
+      const realFull = resolveContainedRealPath(full, packageDir);
+      if (!realFull) continue;
+
+      let stat;
+      try {
+        stat = fs.statSync(realFull);
+      } catch {
+        continue;
+      }
+
+      if (stat.isDirectory()) {
+        if (visitedDirs.has(realFull)) continue;
+        visitedDirs.add(realFull);
         walk(full);
-      } else {
+      } else if (stat.isFile()) {
         files.push({
           absPath: full,
+          realPath: realFull,
           relPath: path.relative(packageDir, full).split(path.sep).join("/"),
           relFromMaterials: path
             .relative(materialsDir, full)
@@ -63,22 +89,23 @@ function walkMaterials(packageDir) {
   return files.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
-function isInsideDir(candidate, rootDir) {
-  const resolvedRoot = path.resolve(rootDir);
-  const resolvedCand = path.resolve(candidate);
-  return (
-    resolvedCand === resolvedRoot ||
-    resolvedCand.startsWith(resolvedRoot + path.sep)
-  );
-}
-
-function copyAssetFile(absPath, assetRelPath, generatedDir) {
-  const target = path.join(generatedDir, "assets", assetRelPath);
+function copyAssetFile(realPath, assetRelPath, generatedDir) {
+  const assetsRoot = path.resolve(generatedDir, "assets");
+  const target = path.resolve(assetsRoot, assetRelPath);
+  if (target !== assetsRoot && !target.startsWith(assetsRoot + path.sep)) {
+    throw new Error(
+      `Refusing to write asset outside generated/assets: ${assetRelPath}`,
+    );
+  }
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.copyFileSync(absPath, target);
-  const stat = fs.statSync(absPath);
+  fs.copyFileSync(realPath, target);
+  const stat = fs.statSync(realPath);
+  const normalizedRel = path
+    .relative(assetsRoot, target)
+    .split(path.sep)
+    .join("/");
   return {
-    assetPath: `assets/${assetRelPath}`,
+    assetPath: `assets/${normalizedRel}`,
     sizeBytes: stat.size,
   };
 }
@@ -117,9 +144,11 @@ function extractFontProseHints(nodes) {
   return hints;
 }
 
-function inferSvgColorway(absPath) {
+function inferSvgColorway(absPath, allowedRoot) {
   try {
-    const svg = fs.readFileSync(absPath, "utf8");
+    const realPath = resolveContainedRealFile(absPath, allowedRoot);
+    if (!realPath) return { colorway: "unknown", previewGround: "light" };
+    const svg = fs.readFileSync(realPath, "utf8");
     const hexes = [];
     const attrRe = /(?:fill|stroke)\s*=\s*["'](#[0-9a-fA-F]{3,6})["']/gi;
     for (const m of svg.matchAll(attrRe)) {
@@ -141,7 +170,7 @@ function inferSvgColorway(absPath) {
   }
 }
 
-function inferLogoPresentation(fileInfo, meta = {}) {
+function inferLogoPresentation(fileInfo, meta = {}, allowedRoot = null) {
   const combined =
     `${fileInfo.relPath} ${meta.variant || ""} ${meta.title || ""}`.toLowerCase();
   if (/white-on-black|on-black|on-dark|dark-bg/.test(combined)) {
@@ -160,8 +189,8 @@ function inferLogoPresentation(fileInfo, meta = {}) {
   if (/(?:^|[-_/])(black|dark|oxblood|ink)(?:[-_/.]|$)/.test(combined)) {
     return { colorway: "dark", previewGround: "light" };
   }
-  if (fileInfo.ext === ".svg") {
-    return inferSvgColorway(fileInfo.absPath);
+  if (fileInfo.ext === ".svg" && allowedRoot) {
+    return inferSvgColorway(fileInfo.absPath, allowedRoot);
   }
   return { colorway: "unknown", previewGround: "light" };
 }
@@ -188,9 +217,15 @@ function decodeHtmlEntities(str) {
     );
 }
 
-function inferHtmlTitle(absPath, fallbackName) {
+function inferHtmlTitle(absPath, fallbackName, allowedRoot) {
   try {
-    const html = fs.readFileSync(absPath, "utf8");
+    const realPath = resolveContainedRealFile(absPath, allowedRoot);
+    if (!realPath) {
+      return humanizeKey(
+        path.basename(fallbackName, path.extname(fallbackName)),
+      );
+    }
+    const html = fs.readFileSync(realPath, "utf8");
     const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     if (match?.[1].trim()) {
       return decodeHtmlEntities(match[1].replace(/\s+/g, " ").trim());
@@ -206,16 +241,19 @@ function discoverAssetCacheManifests(allFiles, packageDir) {
   for (const f of allFiles) {
     if (f.name !== "manifest.yml" && f.name !== "manifest.yaml") continue;
     try {
-      const parsed = parseYaml(fs.readFileSync(f.absPath, "utf8"));
+      const realManifest = resolveContainedRealFile(f.absPath, packageDir);
+      if (!realManifest) continue;
+      const parsed = parseYaml(fs.readFileSync(realManifest, "utf8"));
       if (!parsed || !Array.isArray(parsed.assets)) continue;
-      const manifestDir = path.dirname(f.absPath);
+      const manifestDir = path.dirname(realManifest);
       for (const item of parsed.assets) {
         const localFile = item.file || item.path || item.local_path;
         if (!localFile) continue;
         const abs = path.resolve(manifestDir, localFile);
-        if (!isInsideDir(abs, packageDir) || !fs.existsSync(abs)) continue;
+        const realAsset = resolveContainedRealFile(abs, packageDir);
+        if (!realAsset) continue;
         const relPath = path
-          .relative(packageDir, abs)
+          .relative(fs.realpathSync(packageDir), realAsset)
           .split(path.sep)
           .join("/");
         entries.set(relPath, {
@@ -305,13 +343,15 @@ function sanitizeInlineSvg(raw) {
   };
 }
 
-function discoverIconConfig(allFiles) {
+function discoverIconConfig(allFiles, packageDir) {
   for (const f of allFiles) {
     if (f.ext !== ".json") continue;
     const lower = f.relFromMaterials.toLowerCase();
     if (!/(?:^|\/)icons\.json$/.test(lower)) continue;
     try {
-      const parsed = JSON.parse(fs.readFileSync(f.absPath, "utf8"));
+      const realPath = resolveContainedRealFile(f.absPath, packageDir);
+      if (!realPath) continue;
+      const parsed = JSON.parse(fs.readFileSync(realPath, "utf8"));
       if (parsed && typeof parsed === "object") {
         return { ...parsed, sourcePath: f.relPath };
       }
@@ -377,17 +417,17 @@ export function extractAssets({
   const manifestLogos = discoverAssetCacheManifests(allFiles, packageDir);
   const copiedMap = new Map(); // package relPath -> assetPath (`assets/...`)
 
-  function ensureCopied(absPath, relPath) {
-    if (!isInsideDir(absPath, packageDir) || !fs.existsSync(absPath))
-      return null;
+  function ensureCopied(absPath, relPath, allowedRoot = packageDir) {
+    const realPath = resolveContainedRealFile(absPath, allowedRoot);
+    if (!realPath) return null;
     const relFromMaterials = relPath.startsWith("materials/")
       ? relPath.slice("materials/".length)
       : relPath;
     if (copiedMap.has(relPath)) {
-      const stat = fs.statSync(absPath);
+      const stat = fs.statSync(realPath);
       return { assetPath: copiedMap.get(relPath), sizeBytes: stat.size };
     }
-    const copied = copyAssetFile(absPath, relFromMaterials, generatedDir);
+    const copied = copyAssetFile(realPath, relFromMaterials, generatedDir);
     copiedMap.set(relPath, copied.assetPath);
     return copied;
   }
@@ -434,7 +474,11 @@ export function extractAssets({
   for (const ff of cssFontFaces) {
     let rewritten = ff.rawBlock;
     for (const u of ff.urls) {
-      const copied = ensureCopied(u.resolvedAbs, u.relFromPkg);
+      const copied = ensureCopied(
+        u.resolvedAbs,
+        u.relFromPkg,
+        u.allowedRoot || packageDir,
+      );
       if (copied) {
         rewritten = rewritten.split(u.rawUrl).join(`./${copied.assetPath}`);
       }
@@ -443,7 +487,7 @@ export function extractAssets({
   }
 
   // 3. Collect icons (SVG files under icons/ or manifest kind: icon, plus optional icons.json metadata)
-  const iconConfig = discoverIconConfig(allFiles);
+  const iconConfig = discoverIconConfig(allFiles, packageDir);
   const iconRawItems = [];
   const seenIconRel = new Set();
 
@@ -457,7 +501,9 @@ export function extractAssets({
       !LOGO_PATH_RE.test(f.relFromMaterials);
     if (!isManifestIcon && !inIconsDir) continue;
 
-    const raw = fs.readFileSync(f.absPath, "utf8");
+    const realIconPath = resolveContainedRealFile(f.absPath, packageDir);
+    if (!realIconPath) continue;
+    const raw = fs.readFileSync(realIconPath, "utf8");
     const parsedSvg = sanitizeInlineSvg(raw);
     if (!parsedSvg) continue;
 
@@ -601,7 +647,11 @@ export function extractAssets({
     const copied = ensureCopied(f.absPath, f.relPath);
     if (!copied) continue;
 
-    const presentation = inferLogoPresentation(f, manifestMeta || {});
+    const presentation = inferLogoPresentation(
+      f,
+      manifestMeta || {},
+      packageDir,
+    );
     const stem = path.basename(f.name, f.ext);
 
     logos.push({
@@ -645,7 +695,7 @@ export function extractAssets({
       htmlExamples.push({
         id: f.relFromMaterials.replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase(),
         type: "html",
-        title: inferHtmlTitle(f.absPath, f.name),
+        title: inferHtmlTitle(f.absPath, f.name, packageDir),
         filename: f.name,
         category: inferExampleCategory(f.relFromMaterials),
         directionHint: dirMatch ? dirMatch[1] : null,
