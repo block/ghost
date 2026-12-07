@@ -794,7 +794,6 @@ export async function compilePackage({
 
     const brandData = {
       schema: "ghost-site.brand-data/v1",
-      generatedAt: new Date().toISOString(),
       packageMeta: {
         id: manifest.id,
         schema: manifest.schema,

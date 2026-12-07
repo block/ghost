@@ -960,4 +960,46 @@ describe("ghost-site compiler and CLI", () => {
       false,
     );
   });
+
+  it("produces byte-identical generated output across repeated syncs with the same inputs", async () => {
+    const outDir = makeTempDir("ghost-site-deterministic-");
+    await runInit({ packageDir: DOCS_GHOST_PKG, outDir });
+
+    const snapshotDir = (dir: string, root = dir): Map<string, Buffer> => {
+      const entries = new Map<string, Buffer>();
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          for (const [k, v] of snapshotDir(full, root)) {
+            entries.set(k, v);
+          }
+        } else {
+          const rel = path.relative(root, full).split(path.sep).join("/");
+          entries.set(rel, fs.readFileSync(full));
+        }
+      }
+      return entries;
+    };
+
+    const generatedDir = path.join(outDir, "generated");
+    await runSync({ outDir });
+    const firstRun = snapshotDir(generatedDir);
+    const firstJson = JSON.parse(
+      firstRun.get("brand-data.json")?.toString("utf8") || "{}",
+    );
+    expect("generatedAt" in firstJson).toBe(false);
+
+    // Wait briefly so any wall-clock timestamp would differ
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    await runSync({ outDir });
+    const secondRun = snapshotDir(generatedDir);
+
+    expect([...secondRun.keys()].sort()).toEqual([...firstRun.keys()].sort());
+    for (const [relPath, firstBytes] of firstRun.entries()) {
+      const secondBytes = secondRun.get(relPath);
+      expect(secondBytes).toBeDefined();
+      expect(secondBytes && Buffer.compare(firstBytes, secondBytes)).toBe(0);
+    }
+  });
 });
