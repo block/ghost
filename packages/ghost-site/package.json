@@ -7,6 +7,9 @@
   "bin": {
     "ghost-site": "./ghost-site.mjs"
   },
+  "dependencies": {
+    "yaml": "^2.8.3"
+  },
   "scripts": {
     "test": "cd ../.. && vitest run packages/ghost-site/test"
   }

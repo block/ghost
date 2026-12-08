@@ -1206,4 +1206,57 @@ describe("ghost-site compiler and CLI", () => {
     const repeat = await runInit({ packageDir: pkgA, outDir });
     expect(repeat.brandData.packageMeta.id).toBe("brand-a");
   });
+
+  it("parses full YAML site.config.yml including multiline intros with blank lines/headings and unindented lists", async () => {
+    const pkgDir = makeTempDir("ghost-site-yaml-pkg-");
+    const outDir = makeTempDir("ghost-site-yaml-out-");
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      ["schema: ghost.package/v1", "id: yaml-brand", "core:", "  - brand"].join(
+        "\n",
+      ),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# YAML Brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "foundation.voice.md"),
+      "---\nfor: writing copy\n---\n# Voice\nStay clear.\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "context.email.md"),
+      "---\nfor: writing email\n---\n# Email\nStay brief.\n",
+    );
+
+    await runInit({ packageDir: pkgDir, outDir });
+    const relPkg = path.relative(outDir, pkgDir).split(path.sep).join("/");
+    fs.writeFileSync(
+      path.join(outDir, "site.config.yml"),
+      [
+        "source:",
+        `  package: ${JSON.stringify(relPkg)}`,
+        "chapterOrder:",
+        "- context",
+        "- foundation",
+        "intros:",
+        "  overview: |-",
+        "    # Welcome",
+        "",
+        "    First paragraph.",
+        "",
+        "    Second paragraph.",
+      ].join("\n"),
+    );
+
+    const synced = await runSync({ outDir });
+    expect(synced.brandData.chapters.map((c) => c.kind)).toEqual([
+      "context",
+      "foundation",
+    ]);
+    expect(synced.brandData.overview.humanIntro).toBe(
+      "# Welcome\n\nFirst paragraph.\n\nSecond paragraph.",
+    );
+  });
 });
