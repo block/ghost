@@ -78,7 +78,7 @@ Never hardcode brand values inside `theme/`:
   the direction switcher setting `document.documentElement.dataset.direction` so
   `[data-direction="..."]` overrides in `generated/brand-tokens.css` keep working.
 - **Safety:** Escape raw HTML when rendering markdown from `brand-data.json` and
-  render HTML examples inside `<iframe sandbox="allow-same-origin">`.
+  render HTML examples inside `<iframe sandbox="">`.
 
 ### 4. Verify that customization survives `sync`
 
