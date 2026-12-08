@@ -1877,9 +1877,10 @@ function buildIconsSection(icons) {
   const gridStage = el("div", { className: "icon-grid-stage" });
   const gridEl = el("div", { className: "icon-grid" });
   gridStage.append(gridEl);
+  let renderedFilledVariant = state.fill >= 0.5;
 
   function renderIconGlyph(item, targetContainer, isHero) {
-    targetContainer.innerHTML = "";
+    targetContainer.replaceChildren();
     if (isVariableFont) {
       const span = el("span", {
         className: "icon-font-glyph",
@@ -1909,6 +1910,7 @@ function buildIconsSection(icons) {
       (0.84 + ((state.opticalSize - 20) / 28) * 0.24).toFixed(3),
     );
     const variation = `'FILL' ${state.fill}, 'wght' ${state.weight}, 'GRAD' ${state.grade}, 'opsz' ${state.opticalSize}`;
+    const nextFilledVariant = state.fill >= 0.5;
 
     const targets = [heroGraphicWrap, gridStage];
     for (const node of targets) {
@@ -1917,11 +1919,16 @@ function buildIconsSection(icons) {
       node.style.setProperty("--icon-grid-size", `${gridPx}px`);
       node.style.setProperty("--icon-hero-scale", String(heroScale));
       node.style.setProperty("--icon-variation", variation);
-      node.dataset.filled = state.fill >= 0.5 ? "true" : "false";
+      node.dataset.filled = nextFilledVariant ? "true" : "false";
     }
 
-    // Re-render paired outline/filled SVG variants if needed
-    if (!isVariableFont && icons.supports?.pairedFill) {
+    // Re-render paired outline/filled SVG variants only when the selected variant changes
+    if (
+      !isVariableFont &&
+      icons.supports?.pairedFill &&
+      nextFilledVariant !== renderedFilledVariant
+    ) {
+      renderedFilledVariant = nextFilledVariant;
       renderIconGlyph(items[activeIndex], heroGraphicWrap, true);
       items.forEach((item, idx) => {
         if (item.filledSvg && gridItems[idx]) {
