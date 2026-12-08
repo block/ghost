@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { isAbsolute, relative, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   assembleCatalog,
@@ -66,8 +67,23 @@ async function loadOnePackage(
 ): Promise<LoadedGhostPackage> {
   let manifestRaw: string;
   try {
-    manifestRaw = await readFile(paths.manifest, "utf-8");
+    const [realRoot, realManifest] = await Promise.all([
+      realpath(paths.packageDir),
+      realpath(paths.manifest),
+    ]);
+    const relManifest = relative(realRoot, realManifest);
+    if (
+      relManifest === ".." ||
+      relManifest.startsWith(`..${sep}`) ||
+      isAbsolute(relManifest)
+    ) {
+      throw new UsageError(
+        `Package manifest "${paths.manifest}" resolves outside the package root "${paths.packageDir}".`,
+      );
+    }
+    manifestRaw = await readFile(realManifest, "utf-8");
   } catch (err) {
+    if (err instanceof UsageError) throw err;
     // A missing package is a usage error (run `ghost init`), not a crash.
     if (isMissingPathError(err)) {
       throw new UsageError(

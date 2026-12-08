@@ -25,7 +25,10 @@ import {
 } from "../../ghost/dist/package.js";
 import { discoverLocalFonts, extractAssets } from "./extract-assets.mjs";
 import { extractTokens, humanizeKey } from "./extract-tokens.mjs";
-import { resolveContainedRealPath } from "./fs-safe.mjs";
+import {
+  resolveContainedRealFile,
+  resolveContainedRealPath,
+} from "./fs-safe.mjs";
 import { parseYaml } from "./yaml.mjs";
 
 const AVOID_KINDS = new Set(["anti-goal", "cliche"]);
@@ -41,10 +44,22 @@ const FALLBACK_HEADING_RE =
 
 function readGlossary(packageDir) {
   const glossaryPath = path.join(packageDir, "glossary.md");
-  if (!fs.existsSync(glossaryPath)) {
+  let lstat;
+  try {
+    lstat = fs.lstatSync(glossaryPath);
+  } catch {
     return { kindOrder: [], descriptions: {} };
   }
-  const parsed = parseGlossary(fs.readFileSync(glossaryPath, "utf8"));
+  const realGlossary = resolveContainedRealFile(glossaryPath, packageDir);
+  if (!realGlossary) {
+    if (lstat.isSymbolicLink() || lstat.isFile()) {
+      throw new Error(
+        `Refusing to read glossary.md resolving outside package root: ${packageDir}`,
+      );
+    }
+    return { kindOrder: [], descriptions: {} };
+  }
+  const parsed = parseGlossary(fs.readFileSync(realGlossary, "utf8"));
   if (!parsed.glossary) {
     throw new Error(
       `Invalid glossary.md in ${packageDir}: ${parsed.errors.join("; ")}`,

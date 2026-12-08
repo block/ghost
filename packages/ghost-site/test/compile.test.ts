@@ -720,6 +720,31 @@ describe("ghost-site compiler and CLI", () => {
       /invalid symlinks/i,
     );
 
+    // 2b. Legacy packages (without version/universal/core) also refuse escaping guidance symlinks.
+    const legacyPkgDir = path.join(rootDir, "legacy-symlink-pkg");
+    const legacyOutDir = makeTempDir("ghost-site-legacy-symlink-out-");
+    fs.mkdirSync(legacyPkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(legacyPkgDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: legacy-symlink-brand\ncover: brand\n",
+    );
+    fs.writeFileSync(
+      path.join(legacyPkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Legacy Safe\n",
+    );
+    const outsideGuidance = path.join(secretDir, "outside-guidance.md");
+    fs.writeFileSync(
+      outsideGuidance,
+      "---\nfor: secret\n---\n# Secret\nDO_NOT_PUBLISH_LEGACY_SECRET\n",
+    );
+    fs.symlinkSync(outsideGuidance, path.join(legacyPkgDir, "leaked.md"));
+    await expect(
+      runInit({ packageDir: legacyPkgDir, outDir: legacyOutDir }),
+    ).rejects.toThrow(/resolves outside the package root/i);
+    expect(
+      fs.existsSync(path.join(legacyOutDir, "generated/brand-data.json")),
+    ).toBe(false);
+
     // 3. After removing escaping symlinks, compile succeeds and startServer blocks escaping symlinks.
     fs.unlinkSync(path.join(pkgDir, "materials", "logos", "escaped-logo.svg"));
     fs.unlinkSync(
