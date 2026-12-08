@@ -99,9 +99,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: pnpm
+      - name: Install dependencies and build ghost
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @design-intelligence/ghost build
       - name: Sync generated brand data from .ghost/
         run: node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
       - name: Commit updated generated/ files
