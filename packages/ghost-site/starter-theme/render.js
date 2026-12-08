@@ -2221,12 +2221,29 @@ function buildContrastRows(contrasts) {
   );
 }
 
-function jumpToNode(nodeId) {
+let clearActiveSearchFilter = null;
+
+function isUnmodifiedPrimaryClick(event) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function revealNodeTarget(nodeId) {
   const target = document.getElementById(slugId("node", nodeId));
-  if (!target) return;
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!target) return null;
+  if (target.classList.contains("is-hidden-by-filter")) {
+    clearActiveSearchFilter?.();
+    target.classList.remove("is-hidden-by-filter");
+  }
   target.classList.add("is-target-flash");
   setTimeout(() => target.classList.remove("is-target-flash"), 1600);
+  return target;
 }
 
 function createGhostSourceLink(node, modal) {
@@ -2309,8 +2326,8 @@ function buildNodeArticle(node, options = {}) {
             href: `#${slugId("node", req.id)}`,
             text: req.title,
             onClick: (e) => {
-              e.preventDefault();
-              jumpToNode(req.id);
+              if (!isUnmodifiedPrimaryClick(e)) return;
+              revealNodeTarget(req.id);
             },
           }),
         );
@@ -2325,8 +2342,8 @@ function buildNodeArticle(node, options = {}) {
             href: `#${slugId("node", ref.id)}`,
             text: ref.title,
             onClick: (e) => {
-              e.preventDefault();
-              jumpToNode(ref.id);
+              if (!isUnmodifiedPrimaryClick(e)) return;
+              revealNodeTarget(ref.id);
             },
           }),
         );
@@ -3010,6 +3027,21 @@ async function boot() {
     searchBannerText.textContent = `Showing ${shown} of ${filterableArticles.length} guideline sections matching “${rawQuery.trim()}”.`;
     searchBanner.hidden = false;
   }
+
+  clearActiveSearchFilter = () => {
+    searchInput.value = "";
+    applySearch("");
+  };
+
+  window.addEventListener?.("hashchange", () => {
+    const hashId = window.location?.hash?.slice(1);
+    if (!hashId) return;
+    const target = document.getElementById(hashId);
+    if (target?.classList.contains("is-hidden-by-filter")) {
+      clearActiveSearchFilter?.();
+      target.classList.remove("is-hidden-by-filter");
+    }
+  });
 
   searchInput.addEventListener("input", () => applySearch(searchInput.value));
   document.addEventListener("keydown", (e) => {
