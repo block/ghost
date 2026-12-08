@@ -42,7 +42,7 @@ node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
 <site-dir>/
   index.html               # Redirects to ./theme/
   site.config.yml          # Human + AI owned: source paths, title, source_url, chapter order, hidden kinds, intros
-  generated/               # COMPILER OWNED: rebuilt atomically on every `sync`
+  generated/               # COMPILER OWNED: staged and replaced on every `sync`
     brand-data.json        # Normalized brand model (ghost-site.brand-data/v1)
     brand-tokens.css       # Semantic --brand-* tokens, raw swatches, and @font-face rules
     assets/                # Copied local logos, fonts, icons, image examples, and HTML examples
@@ -54,7 +54,7 @@ node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
 
 `checks/` inside `.ghost/` is never compiled or published. Agent-only sections (`## Skeleton`, `## Open`, `## Check`) stay behind a collapsed disclosure, and `standard.*`, `shared.*`, and `--universal` nodes live in a dedicated **Standards** section.
 
-`sync` writes repeatable output: unchanged inputs produce byte-identical files in `generated/`, and each run stages into a sibling temp directory before swapping `generated/` so a failed sync keeps the previous build intact. Copied HTML examples are sanitized before writing, served with a `script-src 'none'` Content-Security-Policy header, and rendered inside `sandbox=""` iframes.
+`sync` writes repeatable output: unchanged inputs produce byte-identical files in `generated/`. Each run builds into a sibling temporary directory, then moves the old `generated/` aside before installing the new one, so build errors leave the previous output intact (the replacement itself takes two steps). Copied HTML examples are sanitized before writing and include a `script-src 'none'` Content-Security-Policy `<meta>` tag; `ghost-site serve` also adds the matching HTTP header, and the starter theme renders them inside `sandbox=""` iframes.
 
 ## `site.config.yml` Reference
 
@@ -80,7 +80,7 @@ intros:
 
 ## Automatic CI Sync (GitHub Actions)
 
-Keep a hosted guidelines site synced whenever `.ghost/` changes on `main`:
+Keep `brand-site/generated/` synced in the repository whenever `.ghost/` changes on `main`:
 
 ```yaml
 name: Sync Brand Guidelines Site
@@ -100,9 +100,9 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: pnpm
@@ -121,7 +121,7 @@ jobs:
           git push
 ```
 
-Because `brand-site/` is pure static HTML, CSS, JS, and JSON, it deploys directly to GitHub Pages, Cloudflare Pages, Netlify, or any static host with no build step.
+This example updates `brand-site/generated/` in the repository. Because pushes made with the default `GITHUB_TOKEN` do not trigger a branch-based GitHub Pages build, publishing to GitHub Pages requires a separate deployment step (for example, uploading `brand-site/` with `actions/upload-pages-artifact` and deploying with `actions/deploy-pages`, as in `.github/workflows/deploy-pages.yml`). Because `brand-site/` is pure static HTML, CSS, JS, and JSON, any static host can also deploy it directly with no build step.
 
 ## Customizing the Design with AI
 
