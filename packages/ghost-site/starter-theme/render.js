@@ -2890,7 +2890,7 @@ async function boot() {
       onClick: () => {
         searchInput.value = "";
         applySearch("");
-        searchInput.focus();
+        if (!sidebar.inert) searchInput.focus();
       },
     }),
   ]);
@@ -2901,24 +2901,48 @@ async function boot() {
   const sidebar = document.getElementById("site-sidebar");
   const backdrop = document.getElementById("sidebar-backdrop");
   const navToggle = document.getElementById("nav-toggle");
+  const mobileDrawerQuery = window.matchMedia?.("(max-width: 960px)") ?? null;
 
-  function closeDrawer() {
+  function isMobileDrawer() {
+    return Boolean(mobileDrawerQuery?.matches);
+  }
+
+  function syncDrawerState() {
+    if (!isMobileDrawer()) {
+      sidebar.classList.remove("is-open");
+      backdrop.hidden = true;
+      navToggle.setAttribute("aria-expanded", "false");
+      sidebar.inert = false;
+      return;
+    }
+    sidebar.inert = !sidebar.classList.contains("is-open");
+  }
+
+  function closeDrawer(options) {
     sidebar.classList.remove("is-open");
     backdrop.hidden = true;
     navToggle.setAttribute("aria-expanded", "false");
+    syncDrawerState();
+    if (options?.restoreFocus === true) {
+      navToggle.focus();
+    }
   }
 
   function openDrawer() {
+    sidebar.inert = false;
     sidebar.classList.add("is-open");
     backdrop.hidden = false;
     navToggle.setAttribute("aria-expanded", "true");
   }
 
+  syncDrawerState();
+  mobileDrawerQuery?.addEventListener?.("change", syncDrawerState);
+
   navToggle.addEventListener("click", () => {
     if (sidebar.classList.contains("is-open")) closeDrawer();
     else openDrawer();
   });
-  backdrop.addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", () => closeDrawer());
 
   function addNavGroup(label, items) {
     if (items.length === 0) return;
@@ -2930,7 +2954,7 @@ async function boot() {
           {
             className: "nav-link",
             href: `#${item.id}`,
-            onClick: closeDrawer,
+            onClick: () => closeDrawer(),
           },
           [
             el("span", { text: item.label }),
@@ -2989,15 +3013,20 @@ async function boot() {
 
   searchInput.addEventListener("input", () => applySearch(searchInput.value));
   document.addEventListener("keydown", (e) => {
-    if (
-      e.key === "/" &&
-      document.activeElement?.tagName !== "INPUT" &&
-      document.activeElement?.tagName !== "TEXTAREA"
-    ) {
+    const active = document.activeElement;
+    const isEditable =
+      active?.tagName === "INPUT" ||
+      active?.tagName === "TEXTAREA" ||
+      active?.tagName === "SELECT" ||
+      active?.isContentEditable;
+    if (e.key === "/" && !isEditable) {
       e.preventDefault();
+      if (isMobileDrawer() && !sidebar.classList.contains("is-open")) {
+        openDrawer();
+      }
       searchInput.focus();
     } else if (e.key === "Escape" && sidebar.classList.contains("is-open")) {
-      closeDrawer();
+      closeDrawer({ restoreFocus: true });
     }
   });
 
