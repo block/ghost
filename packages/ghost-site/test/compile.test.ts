@@ -8,7 +8,11 @@ import {
   compilePackage,
   normalizeGitRemoteToWebBase,
 } from "../lib/compile.mjs";
-import { extractAssets } from "../lib/extract-assets.mjs";
+import {
+  extractAssets,
+  sanitizeHtmlExample,
+  sanitizeSvgDocument,
+} from "../lib/extract-assets.mjs";
 import { extractTokens } from "../lib/extract-tokens.mjs";
 import { renderStarterTheme } from "./render-harness.js";
 
@@ -1077,6 +1081,10 @@ describe("ghost-site compiler and CLI", () => {
       path.join(pkgDir, "materials", "logos", "mark.svg"),
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#123456"/></svg>',
     );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "logos", "mark.png"),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
 
     await runInit({ packageDir: pkgDir, outDir });
 
@@ -1413,5 +1421,111 @@ describe("ghost-site compiler and CLI", () => {
       )
       .find((n: { id: string }) => n.id === "foundation.color");
     expect(colorNode?.sourceUrl).toBeNull();
+  });
+
+  it("parses HTML examples with parse5 so quoted '>' attributes and fake <head> tags cannot bypass sanitization or CSP placement", () => {
+    const bypassPayload =
+      '<!doctype html><html><body><textarea><head></textarea><img title=">" onerror="window.__xss=1" src=x><template><script>window.__tpl=1</script><img title=">" onerror="window.__tpl2=1"></template><svg><style>body{display:none}</style><script>window.__svg=1</script><path d="M0 0h10v10z"/></svg></body></html>';
+    const sanitized = sanitizeHtmlExample(bypassPayload);
+
+    expect(sanitized).not.toMatch(/onerror/i);
+    expect(sanitized).not.toMatch(/<script/i);
+    expect(sanitized).not.toMatch(/window\.__xss/i);
+    expect(sanitized).not.toMatch(/window\.__tpl/i);
+    expect(sanitized).not.toMatch(/window\.__svg/i);
+    // Embedded <svg> <style> is stripped
+    expect(sanitized).not.toContain("display:none");
+    // Real <head> gets the CSP meta tag first, before <body>
+    expect(sanitized).toMatch(
+      /<head><meta http-equiv="Content-Security-Policy" content="[^"]*script-src 'none'[^"]*">/i,
+    );
+    expect(sanitized.indexOf("Content-Security-Policy")).toBeLessThan(
+      sanitized.indexOf("<body>"),
+    );
+  });
+
+  it("sanitizes all copied SVG assets, strips <style> and unsafe inline style properties, and serves SVGs with CSP", async () => {
+    const pkgDir = makeTempDir("ghost-site-svg-sanitize-pkg-");
+    const outDir = makeTempDir("ghost-site-svg-sanitize-out-");
+    fs.mkdirSync(path.join(pkgDir, "materials/logos"), { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials/icons"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: svg-sanitize-brand\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# SVG Sanitize Brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials/logos/mark.svg"),
+      [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svg=1">',
+        "  <style>body { background: red !important; }</style>",
+        "  <script>window.__svgScript = 1;</script>",
+        '  <a href="javascript:alert(1)"><rect width="24" height="24"/></a>',
+        '  <path title=">" onclick="alert(2)" style="fill: #1b4965; position: fixed; inset: 0; z-index: 9999; stroke-width: 2" d="M2 2h20v20H2z"/>',
+        "</svg>",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials/icons/star.svg"),
+      [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">',
+        "  <style>body { display: none !important; }</style>",
+        '  <path style="fill: none; stroke: #111111; position: fixed; z-index: 9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/>',
+        "</svg>",
+      ].join("\n"),
+    );
+
+    const directSvg = sanitizeSvgDocument(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>body{display:none}</style><script>alert(1)</script><use href="https://evil.test/x.svg#a"/><use href="#local-grad"/><path d="M0 0h10" style="fill:#123456;position:fixed;background:url(https://evil.test/p)"/></svg>',
+    );
+    expect(directSvg).not.toBeNull();
+    expect(directSvg).not.toContain("<style");
+    expect(directSvg).not.toContain("<script");
+    expect(directSvg).not.toContain("evil.test");
+    expect(directSvg).not.toContain("position");
+    expect(directSvg).toContain('href="#local-grad"');
+    expect(directSvg).toContain("fill: #123456");
+
+    const result = await runInit({ packageDir: pkgDir, outDir });
+
+    const copiedLogo = fs.readFileSync(
+      path.join(outDir, "generated/assets/logos/mark.svg"),
+      "utf8",
+    );
+    expect(copiedLogo).not.toMatch(
+      /<script|<style|onload|onclick|javascript:/i,
+    );
+    expect(copiedLogo).not.toContain("position");
+    expect(copiedLogo).not.toContain("z-index");
+    expect(copiedLogo).toContain("fill: #1b4965");
+    expect(copiedLogo).toContain('d="M2 2h20v20H2z"');
+
+    const copiedIcon = fs.readFileSync(
+      path.join(outDir, "generated/assets/icons/star.svg"),
+      "utf8",
+    );
+    expect(copiedIcon).not.toMatch(/<style|position|z-index/i);
+
+    const inlineIcon = result.brandData.assets.icons.items[0]?.svg || "";
+    expect(inlineIcon).not.toMatch(/<style|position|z-index/i);
+    expect(inlineIcon).toContain("d=");
+
+    const { server, port } = await startServer({ outDir, port: 0 });
+    try {
+      const res = await fetch(
+        `http://127.0.0.1:${port}/generated/assets/logos/mark.svg`,
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-security-policy")).toContain(
+        "script-src 'none'",
+      );
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

@@ -1788,6 +1788,117 @@ function buildTypographySection(tokens, assets) {
   );
 }
 
+const ALLOWED_SVG_ELEMENTS = new Set([
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "title",
+  "desc",
+  "clippath",
+  "mask",
+  "pattern",
+  "switch",
+  "path",
+  "circle",
+  "ellipse",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+  "filter",
+  "feblend",
+  "fecolormatrix",
+  "fecomponenttransfer",
+  "fecomposite",
+  "feconvolvematrix",
+  "fediffuselighting",
+  "fedisplacementmap",
+  "fedistantlight",
+  "fedropshadow",
+  "feflood",
+  "fefunca",
+  "fefuncb",
+  "fefuncg",
+  "fefuncr",
+  "fegaussianblur",
+  "femerge",
+  "femergenode",
+  "femorphology",
+  "feoffset",
+  "fepointlight",
+  "fespecularlighting",
+  "fespotlight",
+  "fetile",
+  "feturbulence",
+  "text",
+  "tspan",
+  "textpath",
+  "use",
+]);
+
+const SAFE_SVG_STYLE_PROPS = new Set([
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "opacity",
+  "stop-color",
+  "stop-opacity",
+  "color",
+  "visibility",
+  "clip-rule",
+  "mix-blend-mode",
+  "isolation",
+  "vector-effect",
+  "paint-order",
+  "shape-rendering",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "letter-spacing",
+  "text-anchor",
+  "dominant-baseline",
+]);
+
+function hasOnlyLocalSvgUrls(value) {
+  const str = String(value || "");
+  if (!/url\s*\(/i.test(str)) return true;
+  const matches = str.match(/url\s*\([^)]*\)/gi);
+  if (!matches) return false;
+  return matches.every((m) => /^url\(\s*#[a-zA-Z0-9_-]+\s*\)$/i.test(m.trim()));
+}
+
+function sanitizeSvgStyleValue(rawStyle) {
+  const safe = [];
+  for (const part of String(rawStyle || "").split(";")) {
+    const colon = part.indexOf(":");
+    if (colon === -1) continue;
+    const prop = part.slice(0, colon).trim().toLowerCase();
+    const val = part.slice(colon + 1).trim();
+    if (!prop || !val || !SAFE_SVG_STYLE_PROPS.has(prop)) continue;
+    if (
+      /[{}]|\/\*|@import|expression\s*\(|javascript:|vbscript:|data:/i.test(val)
+    ) {
+      continue;
+    }
+    if (!hasOnlyLocalSvgUrls(val)) continue;
+    safe.push(`${prop}: ${val}`);
+  }
+  return safe.join("; ");
+}
+
 function parseSafeSvgElement(svgMarkup) {
   if (!svgMarkup) return null;
   try {
@@ -1799,21 +1910,39 @@ function parseSafeSvgElement(svgMarkup) {
     const svg = doc.documentElement;
     if (!svg || svg.nodeName.toLowerCase() !== "svg") return null;
 
-    // Strip any unsafe elements or event attributes defensively
-    for (const bad of svg.querySelectorAll(
-      "script, foreignObject, iframe, object, embed",
-    )) {
-      bad.remove();
+    // Enforce strict SVG element allowlist (strips <script>, <style>, <foreignObject>, SMIL, etc.)
+    for (const node of [...svg.querySelectorAll("*")]) {
+      if (!ALLOWED_SVG_ELEMENTS.has(node.tagName.toLowerCase())) {
+        node.remove();
+      }
     }
     const drawableCount = svg.querySelectorAll(
       "path, circle, rect, ellipse, polygon, line, polyline",
     ).length;
     for (const node of [svg, ...svg.querySelectorAll("*")]) {
       for (const attr of [...node.attributes]) {
+        const lowerName = attr.name.toLowerCase();
         if (
-          /^on/i.test(attr.name) ||
-          (/href$/i.test(attr.name) && /^\s*javascript:/i.test(attr.value))
+          /^on/i.test(lowerName) ||
+          lowerName === "xml:base" ||
+          lowerName === "xlink:actuate"
         ) {
+          node.removeAttribute(attr.name);
+          continue;
+        }
+        if (lowerName === "href" || lowerName === "xlink:href") {
+          if (!/^#[a-zA-Z0-9_-]+$/.test(attr.value.trim())) {
+            node.removeAttribute(attr.name);
+          }
+          continue;
+        }
+        if (lowerName === "style") {
+          const safeStyle = sanitizeSvgStyleValue(attr.value);
+          if (safeStyle) node.setAttribute(attr.name, safeStyle);
+          else node.removeAttribute(attr.name);
+          continue;
+        }
+        if (!hasOnlyLocalSvgUrls(attr.value)) {
           node.removeAttribute(attr.name);
         }
       }

@@ -10,6 +10,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  parse as parseHtml,
+  parseFragment as parseHtmlFragment,
+  serialize as serializeHtml,
+} from "parse5";
+import {
   humanizeKey,
   normalizeHex,
   relativeLuminance,
@@ -30,6 +35,11 @@ const FONT_EXTS = new Map([
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 const EXAMPLE_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 const HTML_EXTS = new Set([".html", ".htm", ".xhtml"]);
+const SVG_EXTS = new Set([".svg"]);
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
+const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
 
 const LOGO_PATH_RE =
   /(?:^|\/)(?:logo|logos|marks?|wordmarks?|crests?|jewels?)(?:\/|$)/i;
@@ -57,9 +67,16 @@ function isHtmlAssetPath(filePath) {
   return HTML_EXTS.has(path.extname(String(filePath || "")).toLowerCase());
 }
 
+function isSvgAssetPath(filePath) {
+  return SVG_EXTS.has(path.extname(String(filePath || "")).toLowerCase());
+}
+
 function copyAssetFile(realPath, assetRelPath, generatedDir) {
   if (isHtmlAssetPath(realPath) || isHtmlAssetPath(assetRelPath)) {
     return writeSanitizedHtmlAsset(realPath, assetRelPath, generatedDir);
+  }
+  if (isSvgAssetPath(realPath) || isSvgAssetPath(assetRelPath)) {
+    return writeSanitizedSvgAsset(realPath, assetRelPath, generatedDir);
   }
   const { assetsRoot, target } = resolveAssetDestination(
     assetRelPath,
@@ -125,122 +142,473 @@ function sanitizeCssText(css) {
     );
 }
 
-const DANGEROUS_PAIRED_TAGS =
-  "script|iframe|frame|frameset|object|embed|applet|foreignobject|portal";
+const DANGEROUS_HTML_TAGS = new Set([
+  "script",
+  "noscript",
+  "iframe",
+  "frame",
+  "frameset",
+  "object",
+  "embed",
+  "applet",
+  "foreignobject",
+  "portal",
+  "base",
+  "math",
+]);
 
-function sanitizeOpeningTagAttributes(tagName, rawAttrs, selfClosing) {
-  const lowerTag = tagName.toLowerCase();
-  if (lowerTag === "meta" && /\bhttp-equiv\b/i.test(rawAttrs)) {
-    return "";
+const HTML_URL_ATTRS = new Set([
+  "href",
+  "src",
+  "xlink:href",
+  "action",
+  "poster",
+  "data",
+  "background",
+  "cite",
+  "longdesc",
+]);
+
+const ALLOWED_SVG_ELEMENTS = new Set([
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "title",
+  "desc",
+  "clippath",
+  "mask",
+  "pattern",
+  "switch",
+  "path",
+  "circle",
+  "ellipse",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+  "filter",
+  "feblend",
+  "fecolormatrix",
+  "fecomponenttransfer",
+  "fecomposite",
+  "feconvolvematrix",
+  "fediffuselighting",
+  "fedisplacementmap",
+  "fedistantlight",
+  "fedropshadow",
+  "feflood",
+  "fefunca",
+  "fefuncb",
+  "fefuncg",
+  "fefuncr",
+  "fegaussianblur",
+  "femerge",
+  "femergenode",
+  "femorphology",
+  "feoffset",
+  "fepointlight",
+  "fespecularlighting",
+  "fespotlight",
+  "fetile",
+  "feturbulence",
+  "text",
+  "tspan",
+  "textpath",
+  "use",
+]);
+
+const SAFE_SVG_STYLE_PROPS = new Set([
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "opacity",
+  "stop-color",
+  "stop-opacity",
+  "color",
+  "visibility",
+  "clip-rule",
+  "mix-blend-mode",
+  "isolation",
+  "vector-effect",
+  "paint-order",
+  "shape-rendering",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "letter-spacing",
+  "text-anchor",
+  "dominant-baseline",
+]);
+
+const LOCAL_FRAGMENT_RE = /^#[a-zA-Z0-9_-]+$/;
+const LOCAL_URL_FUNC_RE = /^url\(\s*#[a-zA-Z0-9_-]+\s*\)$/i;
+
+function getFullAttrName(attr) {
+  return attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
+}
+
+function hasOnlySafeLocalUrls(value) {
+  const str = String(value || "");
+  if (!/url\s*\(/i.test(str)) return true;
+  const matches = str.match(/url\s*\([^)]*\)/gi);
+  if (!matches) return false;
+  return matches.every((m) => LOCAL_URL_FUNC_RE.test(m.trim()));
+}
+
+function sanitizeSvgStyleAttr(rawStyle) {
+  const safeDecls = [];
+  for (const part of String(rawStyle || "").split(";")) {
+    const colon = part.indexOf(":");
+    if (colon === -1) continue;
+    const prop = part.slice(0, colon).trim().toLowerCase();
+    const val = part.slice(colon + 1).trim();
+    if (!prop || !val || !SAFE_SVG_STYLE_PROPS.has(prop)) continue;
+    if (
+      /[{}]|\/\*|@import|expression\s*\(|javascript:|vbscript:|data:/i.test(val)
+    ) {
+      continue;
+    }
+    if (!hasOnlySafeLocalUrls(val)) continue;
+    safeDecls.push(`${prop}: ${val}`);
   }
-  if (lowerTag === "base") {
-    return "";
+  return safeDecls.join("; ");
+}
+
+function sanitizeSvgNode(node, state) {
+  if (!node?.tagName) return false;
+  const lowerTag = node.tagName.toLowerCase();
+  if (!ALLOWED_SVG_ELEMENTS.has(lowerTag)) return false;
+
+  const cleanAttrs = [];
+  for (const attr of node.attrs || []) {
+    const fullName = getFullAttrName(attr);
+    const lowerName = fullName.toLowerCase();
+    if (
+      lowerName.startsWith("on") ||
+      lowerName === "xml:base" ||
+      lowerName === "xlink:actuate"
+    ) {
+      continue;
+    }
+    if (lowerName === "xmlns" || lowerName.startsWith("xmlns:")) {
+      // Root <svg> namespaces are normalized explicitly during serialization.
+      continue;
+    }
+    if (lowerName === "href" || lowerName === "xlink:href") {
+      const trimmed = String(attr.value || "").trim();
+      if (!LOCAL_FRAGMENT_RE.test(trimmed)) continue;
+      if (lowerName === "xlink:href") state.usesXlink = true;
+      cleanAttrs.push({ ...attr, value: trimmed });
+      continue;
+    }
+    if (lowerName === "style") {
+      const safeStyle = sanitizeSvgStyleAttr(attr.value);
+      if (safeStyle) {
+        cleanAttrs.push({ ...attr, value: safeStyle });
+      }
+      continue;
+    }
+    if (!hasOnlySafeLocalUrls(attr.value)) {
+      continue;
+    }
+    if (isDangerousUri(attr.value)) {
+      continue;
+    }
+    cleanAttrs.push(attr);
   }
-  if (lowerTag === "link") {
-    const relMatch = rawAttrs.match(
-      /\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
-    );
-    const relVal = (
-      relMatch?.[1] ??
-      relMatch?.[2] ??
-      relMatch?.[3] ??
-      ""
-    ).toLowerCase();
-    if (!/\b(stylesheet|preconnect|icon)\b/.test(relVal)) {
-      return "";
+  node.attrs = cleanAttrs;
+
+  const nextChildren = [];
+  for (const child of node.childNodes || []) {
+    if (child.nodeName === "#text") {
+      nextChildren.push(child);
+    } else if (child.tagName) {
+      if (sanitizeSvgNode(child, state)) {
+        nextChildren.push(child);
+      }
     }
   }
+  node.childNodes = nextChildren;
+  return true;
+}
 
-  let attrs = rawAttrs.replace(/\/\s*$/, "");
-  // Remove event-handler attributes (onclick, onload, onerror, etc.) and srcdoc/formaction
-  attrs = attrs.replace(
-    /[\s/]+(?:on[a-z0-9_-]*|srcdoc|formaction)\s*(?:=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi,
-    "",
-  );
-  // Neutralize dangerous URLs in URL-bearing attributes
-  attrs = attrs.replace(
-    /([\s/]+)(href|src|xlink:href|action|poster|data|background)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (full, _sep, attrName, dq, sq, uq) => {
-      const val = dq ?? sq ?? uq ?? "";
-      if (!isDangerousUri(val)) return full;
-      return attrName.toLowerCase() === "href" ? ' href="#"' : "";
-    },
-  );
-  // Sanitize inline style attributes
-  attrs = attrs.replace(
-    /[\s/]+style\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
-    (_full, dq, sq) => {
-      const val = dq ?? sq ?? "";
-      const safe = sanitizeCssText(val);
-      return ` style="${safe.replace(/"/g, "&quot;")}"`;
-    },
-  );
+function escapeXmlText(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
-  return `<${tagName}${attrs}${selfClosing ? " /" : ""}>`;
+function escapeXmlAttr(str) {
+  return escapeXmlText(str).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function serializeSvgXmlNode(node, isRoot, usesXlink) {
+  if (node.nodeName === "#text") {
+    return escapeXmlText(node.value);
+  }
+  if (!node.tagName || !/^[a-zA-Z][a-zA-Z0-9:_-]*$/.test(node.tagName)) {
+    return "";
+  }
+  const attrParts = [];
+  if (isRoot) {
+    attrParts.push(`xmlns="${SVG_NS}"`);
+    if (usesXlink) {
+      attrParts.push(`xmlns:xlink="${XLINK_NS}"`);
+    }
+  }
+  for (const attr of node.attrs || []) {
+    const fullName = getFullAttrName(attr);
+    if (!/^[a-zA-Z][a-zA-Z0-9:_-]*$/.test(fullName)) continue;
+    attrParts.push(`${fullName}="${escapeXmlAttr(attr.value)}"`);
+  }
+  const open =
+    attrParts.length > 0
+      ? `<${node.tagName} ${attrParts.join(" ")}>`
+      : `<${node.tagName}>`;
+  const inner = (node.childNodes || [])
+    .map((child) => serializeSvgXmlNode(child, false, usesXlink))
+    .join("");
+  return `${open}${inner}</${node.tagName}>`;
+}
+
+/**
+ * Parse and sanitize an SVG document using parse5's foreign-content parser
+ * and re-serialize it as clean XML. Strips <script>, <style>, <foreignObject>,
+ * SMIL animation elements, event handlers, external references, and unsafe
+ * inline style declarations.
+ */
+export function sanitizeSvgDocument(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const frag = parseHtmlFragment(raw);
+  const findSvg = (nodes) => {
+    for (const node of nodes || []) {
+      if (node.tagName && node.tagName.toLowerCase() === "svg") return node;
+      const nested = findSvg(node.childNodes);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  const svgNode = findSvg(frag.childNodes);
+  if (!svgNode) return null;
+
+  const state = { usesXlink: false };
+  sanitizeSvgNode(svgNode, state);
+  return serializeSvgXmlNode(svgNode, true, state.usesXlink);
+}
+
+function sanitizeSrcset(rawSrcset) {
+  const safeParts = [];
+  for (const candidate of String(rawSrcset || "").split(",")) {
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    const [url] = trimmed.split(/\s+/, 1);
+    if (url && !isDangerousUri(url)) {
+      safeParts.push(trimmed);
+    }
+  }
+  return safeParts.join(", ");
+}
+
+function sanitizeHtmlChildList(nodes) {
+  const kept = [];
+  for (const node of nodes || []) {
+    if (node.nodeName === "#comment") continue;
+    if (node.nodeName === "#text" || node.nodeName === "#documentType") {
+      kept.push(node);
+      continue;
+    }
+    if (!node.tagName) continue;
+
+    const lowerTag = node.tagName.toLowerCase();
+    if (DANGEROUS_HTML_TAGS.has(lowerTag)) continue;
+
+    // Embedded <svg> subtrees inside HTML use the strict SVG allowlist sanitizer.
+    if (node.namespaceURI === SVG_NS || lowerTag === "svg") {
+      const svgState = { usesXlink: false };
+      if (sanitizeSvgNode(node, svgState)) {
+        if (lowerTag === "svg") {
+          node.attrs.unshift({
+            name: "xmlns",
+            value: SVG_NS,
+            prefix: "",
+            namespace: XMLNS_NS,
+          });
+          if (svgState.usesXlink) {
+            node.attrs.push({
+              name: "xlink",
+              value: XLINK_NS,
+              prefix: "xmlns",
+              namespace: XMLNS_NS,
+            });
+          }
+        }
+        kept.push(node);
+      }
+      continue;
+    }
+
+    if (lowerTag === "meta") {
+      const hasHttpEquiv = (node.attrs || []).some(
+        (a) => getFullAttrName(a).toLowerCase() === "http-equiv",
+      );
+      if (hasHttpEquiv) continue;
+    }
+
+    if (lowerTag === "link") {
+      const relAttr = (node.attrs || []).find(
+        (a) => getFullAttrName(a).toLowerCase() === "rel",
+      );
+      const hrefAttr = (node.attrs || []).find(
+        (a) => getFullAttrName(a).toLowerCase() === "href",
+      );
+      const relVal = String(relAttr?.value || "").toLowerCase();
+      if (
+        !/\b(stylesheet|preconnect|icon)\b/.test(relVal) ||
+        (hrefAttr && isDangerousUri(hrefAttr.value))
+      ) {
+        continue;
+      }
+    }
+
+    const cleanAttrs = [];
+    for (const attr of node.attrs || []) {
+      const fullName = getFullAttrName(attr);
+      const lowerName = fullName.toLowerCase();
+      if (
+        lowerName.startsWith("on") ||
+        lowerName === "srcdoc" ||
+        lowerName === "formaction" ||
+        lowerName === "ping" ||
+        lowerName === "xlink:actuate"
+      ) {
+        continue;
+      }
+      if (lowerName === "srcset") {
+        const safeSrcset = sanitizeSrcset(attr.value);
+        if (safeSrcset) cleanAttrs.push({ ...attr, value: safeSrcset });
+        continue;
+      }
+      if (HTML_URL_ATTRS.has(lowerName)) {
+        if (isDangerousUri(attr.value)) {
+          if (lowerName === "href") {
+            cleanAttrs.push({ ...attr, value: "#" });
+          }
+          continue;
+        }
+        cleanAttrs.push(attr);
+        continue;
+      }
+      if (lowerName === "style") {
+        const safeStyle = sanitizeCssText(attr.value);
+        if (safeStyle.trim()) {
+          cleanAttrs.push({ ...attr, value: safeStyle });
+        }
+        continue;
+      }
+      cleanAttrs.push(attr);
+    }
+    node.attrs = cleanAttrs;
+
+    if (lowerTag === "style") {
+      for (const child of node.childNodes || []) {
+        if (child.nodeName === "#text") {
+          child.value = sanitizeCssText(child.value);
+        }
+      }
+    } else {
+      node.childNodes = sanitizeHtmlChildList(node.childNodes);
+      if (node.content?.childNodes) {
+        node.content.childNodes = sanitizeHtmlChildList(
+          node.content.childNodes,
+        );
+      }
+    }
+
+    kept.push(node);
+  }
+  return kept;
 }
 
 /**
  * Sanitize an HTML example before writing it into `generated/assets/`.
- * Strips active/executable elements, inline event handlers, dangerous URIs,
- * and embeds a strict `script-src 'none'` CSP meta tag so opening the file
- * directly on a static host cannot execute scripts on the guideline origin.
+ * Parses and re-serializes with parse5, strips active/executable elements,
+ * inline event handlers, and dangerous URIs, and places a strict
+ * `script-src 'none'` CSP meta tag first inside the real `<head>` so opening
+ * the file directly on a static host cannot execute scripts.
  */
 export function sanitizeHtmlExample(raw) {
-  let out = String(raw || "");
+  const doc = parseHtml(String(raw || ""));
+  doc.childNodes = sanitizeHtmlChildList(doc.childNodes);
 
-  // Strip HTML comments (prevents conditional comment and parser-differential tricks)
-  out = out.replace(/<!--[\s\S]*?-->/g, "");
-
-  // Iteratively strip dangerous paired and unclosed/void tags until fixed point
-  const pairedRe = new RegExp(
-    `<(${DANGEROUS_PAIRED_TAGS})(?:\\s[^>]*)?>[\\s\\S]*?<\\/\\1\\s*>`,
-    "gi",
+  let htmlEl = doc.childNodes.find(
+    (n) => n.tagName && n.tagName.toLowerCase() === "html",
   );
-  const voidOrUnclosedRe = new RegExp(
-    `<\\/?(${DANGEROUS_PAIRED_TAGS})(?:\\s[^>]*)?\\/?>`,
-    "gi",
-  );
-  let prev = null;
-  while (prev !== out) {
-    prev = out;
-    out = out.replace(pairedRe, "");
-    out = out.replace(voidOrUnclosedRe, "");
+  if (!htmlEl) {
+    htmlEl = {
+      nodeName: "html",
+      tagName: "html",
+      attrs: [],
+      namespaceURI: HTML_NS,
+      childNodes: [],
+      parentNode: doc,
+    };
+    doc.childNodes.push(htmlEl);
   }
 
-  // Sanitize <style> block contents
-  out = out.replace(
-    /(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi,
-    (_m, open, cssBody, close) => `${open}${sanitizeCssText(cssBody)}${close}`,
+  let headEl = (htmlEl.childNodes || []).find(
+    (n) => n.tagName && n.tagName.toLowerCase() === "head",
   );
-
-  // Sanitize remaining opening tags and their attributes
-  out = out.replace(
-    /<([a-zA-Z][a-zA-Z0-9:-]*)([\s/][^>]*)?>/g,
-    (full, tagName, rawAttrs = "") => {
-      if (!rawAttrs && !/^(?:base|meta|link)$/i.test(tagName)) {
-        return full;
-      }
-      const isSelfClosing = /\/\s*$/.test(rawAttrs);
-      return sanitizeOpeningTagAttributes(tagName, rawAttrs, isSelfClosing);
-    },
-  );
-
-  // Inject strict CSP meta tag so direct static-host navigation also blocks scripts
-  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${HTML_EXAMPLE_CSP}" />`;
-  if (/<head(?:\s[^>]*)?>/i.test(out)) {
-    out = out.replace(/<head(?:\s[^>]*)?>/i, (m) => `${m}\n    ${cspMeta}`);
-  } else if (/<html(?:\s[^>]*)?>/i.test(out)) {
-    out = out.replace(
-      /<html(?:\s[^>]*)?>/i,
-      (m) => `${m}\n  <head>\n    ${cspMeta}\n  </head>`,
-    );
-  } else if (/^<!doctype[^>]*>/i.test(out)) {
-    out = out.replace(/^<!doctype[^>]*>/i, (m) => `${m}\n${cspMeta}`);
-  } else {
-    out = `${cspMeta}\n${out}`;
+  if (!headEl) {
+    headEl = {
+      nodeName: "head",
+      tagName: "head",
+      attrs: [],
+      namespaceURI: HTML_NS,
+      childNodes: [],
+      parentNode: htmlEl,
+    };
+    htmlEl.childNodes.unshift(headEl);
   }
 
-  return out;
+  const cspMeta = {
+    nodeName: "meta",
+    tagName: "meta",
+    attrs: [
+      { name: "http-equiv", value: "Content-Security-Policy" },
+      { name: "content", value: HTML_EXAMPLE_CSP },
+    ],
+    namespaceURI: HTML_NS,
+    childNodes: [],
+    parentNode: headEl,
+  };
+  headEl.childNodes.unshift(cspMeta);
+
+  const hasDoctype = doc.childNodes.some((n) => n.nodeName === "#documentType");
+  if (!hasDoctype) {
+    doc.childNodes.unshift({
+      nodeName: "#documentType",
+      name: "html",
+      publicId: "",
+      systemId: "",
+      parentNode: doc,
+    });
+  }
+
+  return serializeHtml(doc);
 }
 
 function writeSanitizedHtmlAsset(realPath, assetRelPath, generatedDir) {
@@ -250,6 +618,27 @@ function writeSanitizedHtmlAsset(realPath, assetRelPath, generatedDir) {
   );
   const raw = fs.readFileSync(realPath, "utf8");
   const sanitized = sanitizeHtmlExample(raw);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, sanitized, "utf8");
+  const normalizedRel = path
+    .relative(assetsRoot, target)
+    .split(path.sep)
+    .join("/");
+  return {
+    assetPath: `assets/${normalizedRel}`,
+    sizeBytes: Buffer.byteLength(sanitized, "utf8"),
+  };
+}
+
+function writeSanitizedSvgAsset(realPath, assetRelPath, generatedDir) {
+  const { assetsRoot, target } = resolveAssetDestination(
+    assetRelPath,
+    generatedDir,
+  );
+  const raw = fs.readFileSync(realPath, "utf8");
+  const sanitized =
+    sanitizeSvgDocument(raw) ??
+    `<svg xmlns="${SVG_NS}" viewBox="0 0 24 24"></svg>`;
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, sanitized, "utf8");
   const normalizedRel = path
@@ -428,23 +817,8 @@ function discoverAssetCacheManifests(allFiles, packageDir) {
 }
 
 function sanitizeInlineSvg(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  let s = raw
-    .replace(/<\?xml[\s\S]*?\?>/gi, "")
-    .replace(/<!DOCTYPE[\s\S]*?>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(
-      /<(script|foreignObject|iframe|object|embed)\b[\s\S]*?<\/\1>/gi,
-      "",
-    )
-    .replace(/<(script|foreignObject|iframe|object|embed)\b[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(?:href|xlink:href)\s*=\s*["']\s*javascript:[^"']*["']/gi, "")
-    .trim();
-
-  const svgMatch = s.match(/<svg\b[\s\S]*?<\/svg>/i);
-  if (!svgMatch) return null;
-  s = svgMatch[0];
+  let s = sanitizeSvgDocument(raw);
+  if (!s) return null;
 
   // Detect whether the icon uses stroke geometry and extract default stroke-width
   const hasStroke =

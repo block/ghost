@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -596,6 +597,153 @@ describe.skipIf(SHOULD_SKIP)("ghost-site real browser smoke test", () => {
       await browser.close();
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
+    }
+  }, 30_000);
+
+  it("blocks HTML parser-bypass XSS, SVG asset script execution, and inline SVG style leakage on a plain static host without CSP headers", async () => {
+    expect(CHROME_BIN).toBeTruthy();
+
+    const pkgDir = makeTempDir("ghost-site-static-xss-pkg-");
+    const outDir = makeTempDir("ghost-site-static-xss-out-");
+    const profileDir = makeTempDir("ghost-site-static-xss-profile-");
+
+    fs.mkdirSync(path.join(pkgDir, "materials/examples"), { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials/logos"), { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials/icons"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: static-xss-brand\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Static XSS Brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials/examples/bypass.html"),
+      '<!doctype html><html><body><textarea><head></textarea><img title=">" onerror="window.__htmlXss=1" src=x></body></html>',
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials/logos/mark.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svgXss=1"><script>window.__svgXss=2</script><style>body{background:rgb(255,0,0)!important}</style><path d="M2 2h20v20H2z"/></svg>',
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials/icons/star.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>body{background:rgb(255,0,0)!important}</style><path style="fill:none;stroke:currentColor;position:fixed;inset:0;z-index:9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>',
+    );
+
+    await runInit({ packageDir: pkgDir, outDir });
+
+    // Plain static HTTP server with NO Content-Security-Policy headers (simulates GitHub Pages)
+    const mimeByExt: Record<string, string> = {
+      ".html": "text/html; charset=utf-8",
+      ".svg": "image/svg+xml; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".js": "application/javascript; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
+    };
+    const plainServer = http.createServer((req, res) => {
+      let reqPath = decodeURIComponent(
+        new URL(req.url || "/", "http://127.0.0.1").pathname,
+      );
+      if (reqPath.endsWith("/")) reqPath += "index.html";
+      const filePath = path.join(outDir, reqPath);
+      if (!fs.existsSync(filePath)) {
+        res.writeHead(404);
+        res.end("Not Found");
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        "Content-Type": mimeByExt[ext] || "application/octet-stream",
+      });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    await new Promise<void>((resolve) =>
+      plainServer.listen(0, "127.0.0.1", () => resolve()),
+    );
+    const addr = plainServer.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+    const browser = await launchBrowser(CHROME_BIN as string, profileDir);
+
+    try {
+      const { cdp } = browser;
+
+      // 1. Open generated HTML example directly on plain static host (no CSP header)
+      await cdp.send("Page.navigate", {
+        url: `http://127.0.0.1:${port}/generated/assets/examples/bypass.html`,
+      });
+      await cdp.waitFor(`document.readyState === "complete"`);
+      await new Promise((r) => setTimeout(r, 150));
+
+      const htmlResult = await cdp.evaluate<{
+        xssRan: boolean;
+        firstHeadMetaHttpEquiv: string | null;
+        hasOnerrorAttr: boolean;
+      }>(`({
+        xssRan: Boolean(window.__htmlXss),
+        firstHeadMetaHttpEquiv: document.head?.firstElementChild?.getAttribute("http-equiv") ?? null,
+        hasOnerrorAttr: Boolean(document.querySelector("img")?.hasAttribute("onerror")),
+      })`);
+      expect(htmlResult).toEqual({
+        xssRan: false,
+        firstHeadMetaHttpEquiv: "Content-Security-Policy",
+        hasOnerrorAttr: false,
+      });
+
+      // 2. Open generated logo SVG directly on plain static host (no CSP header)
+      await cdp.send("Page.navigate", {
+        url: `http://127.0.0.1:${port}/generated/assets/logos/mark.svg`,
+      });
+      await cdp.waitFor(
+        `document.documentElement?.tagName?.toLowerCase() === "svg"`,
+      );
+      await new Promise((r) => setTimeout(r, 150));
+
+      const svgResult = await cdp.evaluate<{
+        xssRan: boolean;
+        hasDangerousChild: boolean;
+        hasPath: boolean;
+      }>(`({
+        xssRan: Boolean(window.__svgXss),
+        hasDangerousChild: Boolean(document.querySelector("script, style")),
+        hasPath: Boolean(document.querySelector("path")),
+      })`);
+      expect(svgResult).toEqual({
+        xssRan: false,
+        hasDangerousChild: false,
+        hasPath: true,
+      });
+
+      // 3. Open guideline theme and verify inline SVG <style> / unsafe style cannot restyle document
+      await cdp.send("Page.navigate", {
+        url: `http://127.0.0.1:${port}/theme/`,
+      });
+      await cdp.waitFor(
+        `Boolean(document.querySelector(".icon-hero-graphic svg"))`,
+      );
+
+      const themeResult = await cdp.evaluate<{
+        bodyBg: string;
+        hasSvgStyleTag: boolean;
+        heroPathPosition: string;
+      }>(`(() => {
+        const heroSvg = document.querySelector(".icon-hero-graphic svg");
+        const pathEl = heroSvg?.querySelector("path");
+        return {
+          bodyBg: getComputedStyle(document.body).backgroundColor,
+          hasSvgStyleTag: Boolean(heroSvg?.querySelector("style")),
+          heroPathPosition: pathEl ? getComputedStyle(pathEl).position : "",
+        };
+      })()`);
+      expect(themeResult.bodyBg).not.toBe("rgb(255, 0, 0)");
+      expect(themeResult.hasSvgStyleTag).toBe(false);
+      expect(themeResult.heroPathPosition).not.toBe("fixed");
+      expect(cdp.pageErrors).toEqual([]);
+    } finally {
+      await browser.close();
+      plainServer.closeAllConnections?.();
+      await new Promise((resolve) => plainServer.close(resolve));
     }
   }, 30_000);
 });

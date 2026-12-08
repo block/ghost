@@ -8,6 +8,7 @@
     "ghost-site": "./ghost-site.mjs"
   },
   "dependencies": {
+    "parse5": "^7.3.0",
     "yaml": "^2.8.3"
   },
   "scripts": {
