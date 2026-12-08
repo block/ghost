@@ -1,5 +1,11 @@
 # @design-intelligence/ghost
 
+## 0.37.0
+
+### Minor Changes
+
+- [#326](https://github.com/block/ghost/pull/326) [`9302e78`](https://github.com/block/ghost/commit/9302e788f960a3b1905a54a768d696fcd7706454) Thanks [@nahiyankhan](https://github.com/nahiyankhan)! - Breaking: removes `ghost init --body vessel-light` and the `body` option of `initGhostPackage`; both always scaffold the starter package, so drop `body` from any calls.
+
 ## 0.36.0
 
 ### Minor Changes

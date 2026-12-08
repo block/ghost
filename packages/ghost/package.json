@@ -1,6 +1,6 @@
 {
   "name": "@design-intelligence/ghost",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "A brand context router for agents. Your agent selects the guidance; ghost delivers it.",
   "license": "Apache-2.0",
   "engines": {
