@@ -512,7 +512,7 @@ function createModalController() {
     currentIdx = -1;
     titleEl.textContent = node.title;
     subEl.textContent = node.sourceFile || `${node.id}.md`;
-    if (node.sourceUrl) {
+    if (node.sourceUrl && isSafeUrl(node.sourceUrl)) {
       openRaw.href = node.sourceUrl;
       openRaw.hidden = false;
     } else {
@@ -551,7 +551,7 @@ function createModalController() {
     const coverNode = overview.nodes?.[0] || null;
     titleEl.textContent = overview.title;
     subEl.textContent = coverNode?.sourceFile || "Brand Overview";
-    if (coverNode?.sourceUrl) {
+    if (coverNode?.sourceUrl && isSafeUrl(coverNode.sourceUrl)) {
       openRaw.href = coverNode.sourceUrl;
       openRaw.hidden = false;
     } else {
@@ -2252,7 +2252,7 @@ function createGhostSourceLink(node, modal) {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5"/><path d="M10.5 4.5L14 8l-3.5 3.5"/><path d="M9 3L7 13"/></svg>',
   );
 
-  if (node.sourceUrl) {
+  if (node.sourceUrl && isSafeUrl(node.sourceUrl)) {
     return el(
       "a",
       {

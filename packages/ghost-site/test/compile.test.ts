@@ -1,9 +1,13 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runInit, runSync, startServer } from "../ghost-site.mjs";
-import { compilePackage } from "../lib/compile.mjs";
+import {
+  compilePackage,
+  normalizeGitRemoteToWebBase,
+} from "../lib/compile.mjs";
 import { extractAssets } from "../lib/extract-assets.mjs";
 import { extractTokens } from "../lib/extract-tokens.mjs";
 import { renderStarterTheme } from "./render-harness.js";
@@ -1317,5 +1321,97 @@ describe("ghost-site compiler and CLI", () => {
     );
     expect(paragraphs).toContain("Bad <code>cmd</code>");
     expect(paragraphs).not.toContain("javascript:");
+  });
+
+  it("strips credentials from git remotes and source_url overrides before writing brand-data.json", async () => {
+    expect(
+      normalizeGitRemoteToWebBase(
+        "https://user:example-secret-cred@github.com/acme/brand.git",
+      ),
+    ).toBe("https://github.com/acme/brand");
+    expect(
+      normalizeGitRemoteToWebBase(
+        "ssh://user:example-secret-cred@github.com/acme/brand.git",
+      ),
+    ).toBe("https://github.com/acme/brand");
+    expect(normalizeGitRemoteToWebBase("git@github.com:acme/brand.git")).toBe(
+      "https://github.com/acme/brand",
+    );
+
+    const repoDir = makeTempDir("ghost-site-cred-remote-repo-");
+    const pkgDir = path.join(repoDir, ".ghost");
+    const outDir = makeTempDir("ghost-site-cred-remote-out-");
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: cred-brand\ncore:\n  - brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Cred Brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "foundation.color.md"),
+      "---\nfor: color\n---\n# Color\n",
+    );
+
+    const cleanGitEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+    );
+    execFileSync("git", ["init", "-b", "main"], {
+      cwd: repoDir,
+      env: cleanGitEnv,
+    });
+    execFileSync(
+      "git",
+      [
+        "remote",
+        "add",
+        "origin",
+        "https://bot-user:example-secret-cred@github.com/acme/brand.git",
+      ],
+      { cwd: repoDir, env: cleanGitEnv },
+    );
+
+    await runInit({ packageDir: pkgDir, outDir });
+    const generatedJson = fs.readFileSync(
+      path.join(outDir, "generated/brand-data.json"),
+      "utf8",
+    );
+    expect(generatedJson).not.toContain("bot-user");
+    expect(generatedJson).not.toContain("example-secret-cred");
+    expect(generatedJson).toContain(
+      "https://github.com/acme/brand/blob/main/.ghost/foundation.color.md",
+    );
+
+    // Override with embedded credentials strips userinfo; javascript: override is rejected
+    const configPath = path.join(outDir, "site.config.yml");
+    const baseCfg = fs.readFileSync(configPath, "utf8");
+    fs.writeFileSync(
+      configPath,
+      `${baseCfg}\nsource_url: "https://bot:example-secret-cred@github.com/acme/custom/blob/main/.ghost"\n`,
+    );
+    await runSync({ outDir });
+    const afterOverride = fs.readFileSync(
+      path.join(outDir, "generated/brand-data.json"),
+      "utf8",
+    );
+    expect(afterOverride).not.toContain("example-secret-cred");
+    expect(afterOverride).toContain(
+      "https://github.com/acme/custom/blob/main/.ghost/foundation.color.md",
+    );
+
+    fs.writeFileSync(
+      configPath,
+      `${baseCfg}\nsource_url: "javascript:alert(1)"\n`,
+    );
+    const unsafeSync = await runSync({ outDir });
+    const colorNode = unsafeSync.brandData.chapters
+      .flatMap(
+        (c: { nodes: Array<{ id: string; sourceUrl: string | null }> }) =>
+          c.nodes,
+      )
+      .find((n: { id: string }) => n.id === "foundation.color");
+    expect(colorNode?.sourceUrl).toBeNull();
   });
 });

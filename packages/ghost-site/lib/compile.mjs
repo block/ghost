@@ -241,9 +241,57 @@ function resolveAllowedRepoRoot(packageDir) {
   return fs.realpathSync(resolvedPkg);
 }
 
+function sanitizeSourceOverrideUrl(overrideUrl) {
+  if (!overrideUrl || typeof overrideUrl !== "string") return null;
+  const trimmed = overrideUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    parsed.username = "";
+    parsed.password = "";
+    parsed.hash = "";
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeGitRemoteToWebBase(remoteRaw) {
+  const trimmed = String(remoteRaw || "").trim();
+  if (!trimmed) return null;
+
+  // HTTP(S) or ssh:// remotes: parse via URL and use .host only so embedded credentials are never included.
+  if (/^(?:https?|ssh):\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (!parsed.host) return null;
+      const cleanPath = parsed.pathname
+        .replace(/^\/+/, "")
+        .replace(/\/+$/, "")
+        .replace(/\.git$/i, "");
+      if (!cleanPath) return null;
+      return `https://${parsed.host}/${cleanPath}`;
+    } catch {
+      return null;
+    }
+  }
+
+  // SCP-style SSH remotes: git@host:owner/repo(.git)
+  const scpUrl = trimmed.match(/^[^@\s]+@([^:/\s]+):(.+?)(?:\.git)?$/i);
+  if (scpUrl) {
+    const cleanPath = scpUrl[2].replace(/^\/+/, "").replace(/\/+$/, "");
+    return cleanPath ? `https://${scpUrl[1]}/${cleanPath}` : null;
+  }
+
+  return null;
+}
+
 function resolveGitSourceBase(packageDir, overrideUrl = null) {
   if (overrideUrl && typeof overrideUrl === "string" && overrideUrl.trim()) {
-    return overrideUrl.trim().replace(/\/+$/, "");
+    return sanitizeSourceOverrideUrl(overrideUrl);
   }
   try {
     const gitOpts = {
@@ -275,21 +323,13 @@ function resolveGitSourceBase(packageDir, overrideUrl = null) {
       // fallback to main
     }
 
-    let webBase = null;
-    // Match ssh://...@host/owner/repo(.git), git@host:owner/repo(.git), https://host/owner/repo(.git)
-    const sshUrl = remoteRaw.match(
-      /^ssh:\/\/(?:[^@]+@)?([^/]+)\/(.+?)(?:\.git)?$/i,
-    );
-    const scpUrl = remoteRaw.match(/^[^@]+@([^:]+):(.+?)(?:\.git)?$/i);
-    const httpUrl = remoteRaw.match(/^https?:\/\/([^/]+)\/(.+?)(?:\.git)?$/i);
-    const matched = sshUrl || scpUrl || httpUrl;
-    if (matched) {
-      webBase = `https://${matched[1]}/${matched[2]}`;
-    }
+    const webBase = normalizeGitRemoteToWebBase(remoteRaw);
     if (!webBase) return null;
 
+    const realTopLevel = fs.realpathSync(topLevel);
+    const realPackageDir = fs.realpathSync(packageDir);
     const relPkg = path
-      .relative(topLevel, path.resolve(packageDir))
+      .relative(realTopLevel, realPackageDir)
       .split(path.sep)
       .join("/");
     return relPkg && !relPkg.startsWith("..")
