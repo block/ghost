@@ -192,62 +192,64 @@ describe("load diagnostics", () => {
     expect(JSON.parse(result.stdout).diagnostics).toEqual(packet.diagnostics);
   });
 
-  it.each([
-    "json",
-    "markdown",
-  ])("reports partial gather and pull diagnostics in %s without failing", async (format) => {
-    await addInvalidFiles();
-    const snapshot = await loadGhostSnapshot(paths());
-    const gather = await runCli(
-      ["gather", "Write an interface", "--format", format],
-      dir,
-    );
-    const pull = await runCli(
-      ["pull", "voice", "broken", "--no-events", "--format", format],
-      dir,
-    );
-    expect(gather.code).toBe(0);
-    expect(pull.code).toBe(0);
-    expect(pull.stderr).toContain("unknown node `broken`");
-    for (const result of [gather, pull]) {
-      if (format === "json") {
-        expect(JSON.parse(result.stdout).diagnostics).toEqual(snapshot.invalid);
-      } else {
-        expect(result.stdout).toContain("Warning:");
-        expect(result.stdout).toContain("broken.md");
-        expect(result.stdout).toContain("nested/bad.md");
-        expect(result.stdout).toContain("ghost validate");
-        expect(result.stdout).not.toContain("checks/broken.md");
+  it.each(["json", "markdown"])(
+    "reports partial gather and pull diagnostics in %s without failing",
+    async (format) => {
+      await addInvalidFiles();
+      const snapshot = await loadGhostSnapshot(paths());
+      const gather = await runCli(
+        ["gather", "Write an interface", "--format", format],
+        dir,
+      );
+      const pull = await runCli(
+        ["pull", "voice", "broken", "--no-events", "--format", format],
+        dir,
+      );
+      expect(gather.code).toBe(0);
+      expect(pull.code).toBe(0);
+      expect(pull.stderr).toContain("unknown node `broken`");
+      for (const result of [gather, pull]) {
+        if (format === "json") {
+          expect(JSON.parse(result.stdout).diagnostics).toEqual(
+            snapshot.invalid,
+          );
+        } else {
+          expect(result.stdout).toContain("Warning:");
+          expect(result.stdout).toContain("broken.md");
+          expect(result.stdout).toContain("nested/bad.md");
+          expect(result.stdout).toContain("ghost validate");
+          expect(result.stdout).not.toContain("checks/broken.md");
+        }
       }
-    }
-    if (format === "json") {
-      expect(JSON.parse(gather.stdout).contract.completeness.complete).toBe(
-        false,
-      );
-    } else {
-      expect(gather.stdout).not.toContain(
-        "This is the complete, unfiltered menu.",
-      );
-      expect(gather.stdout).toContain("incomplete");
-    }
-  });
+      if (format === "json") {
+        expect(JSON.parse(gather.stdout).contract.completeness.complete).toBe(
+          false,
+        );
+      } else {
+        expect(gather.stdout).not.toContain(
+          "This is the complete, unfiltered menu.",
+        );
+        expect(gather.stdout).toContain("incomplete");
+      }
+    },
+  );
 
-  it.each([
-    "json",
-    "markdown",
-  ])("keeps all-miss %s stdout empty and emits load diagnostics before exiting 2", async (format) => {
-    await addInvalidFiles();
-    const result = await runCli(["pull", "broken", "--format", format], dir);
-    expect(result.code).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("broken.md");
-    expect(result.stderr).toContain("nested/bad.md");
-    expect(result.stderr).toContain("ghost validate");
-    expect(result.stderr).not.toContain("checks/broken.md");
-    await expect(fs.stat(join(packageDir, ".events"))).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-  });
+  it.each(["json", "markdown"])(
+    "keeps all-miss %s stdout empty and emits load diagnostics before exiting 2",
+    async (format) => {
+      await addInvalidFiles();
+      const result = await runCli(["pull", "broken", "--format", format], dir);
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("broken.md");
+      expect(result.stderr).toContain("nested/bad.md");
+      expect(result.stderr).toContain("ghost validate");
+      expect(result.stderr).not.toContain("checks/broken.md");
+      await expect(fs.stat(join(packageDir, ".events"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    },
+  );
 
   it("preserves missing-package and dangling-cover failure exits", async () => {
     const missing = await runCli(
@@ -282,19 +284,18 @@ describe("load failures are not absence", () => {
     expect(result.stderr).toContain("ghost validate");
   });
 
-  it.each([
-    "EACCES",
-    "EIO",
-    "ENOTDIR",
-  ])("rejects %s when reading node or check directories", async (code) => {
-    const error = Object.assign(new Error(`filesystem ${code}`), { code });
-    for (const load of [loadNodeFiles, loadCheckFiles]) {
-      vi.mocked(fs.readdir).mockRejectedValueOnce(error);
-      await expect(load(packageDir)).rejects.toThrow(
-        /Check .*permissions.*retry/s,
-      );
-    }
-  });
+  it.each(["EACCES", "EIO", "ENOTDIR"])(
+    "rejects %s when reading node or check directories",
+    async (code) => {
+      const error = Object.assign(new Error(`filesystem ${code}`), { code });
+      for (const load of [loadNodeFiles, loadCheckFiles]) {
+        vi.mocked(fs.readdir).mockRejectedValueOnce(error);
+        await expect(load(packageDir)).rejects.toThrow(
+          /Check .*permissions.*retry/s,
+        );
+      }
+    },
+  );
 
   it("propagates a nested directory failure rather than returning a partial catalog", async () => {
     await fs.mkdir(join(packageDir, "nested"));

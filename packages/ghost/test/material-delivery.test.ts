@@ -48,41 +48,40 @@ describe("whole material content and explicit delivery outcomes", () => {
     return loadGhostSnapshot(resolveGhostPackage(packageDir, dir));
   }
 
-  it.each([
-    INLINE_BYTES - 1,
-    INLINE_BYTES,
-    INLINE_BYTES + 1,
-  ])("delivers complete referenced text or an explicit pointer at %i UTF-8 bytes", async (bytes) => {
-    const text = textBytes(bytes);
-    expect(Buffer.byteLength(text)).toBe(bytes);
-    expect(text.length).toBeLessThan(bytes);
-    await writeFile(join(dir, "reference.txt"), text);
-    await node("reference", ["reference.txt"]);
-    const packet = await pullGhostNodes(await snapshot(), {
-      ids: ["reference"],
-      repoRoot: dir,
-    });
-    const materials = packet.nodes[0].materials;
-    expect(materials).toHaveLength(1);
-    const delivered = materials?.[0];
-    if (bytes <= INLINE_BYTES) {
-      expect(delivered).toMatchObject({
-        locator: "reference.txt",
-        tier: "referenced",
-        inlined: text,
-        untrusted: true,
+  it.each([INLINE_BYTES - 1, INLINE_BYTES, INLINE_BYTES + 1])(
+    "delivers complete referenced text or an explicit pointer at %i UTF-8 bytes",
+    async (bytes) => {
+      const text = textBytes(bytes);
+      expect(Buffer.byteLength(text)).toBe(bytes);
+      expect(text.length).toBeLessThan(bytes);
+      await writeFile(join(dir, "reference.txt"), text);
+      await node("reference", ["reference.txt"]);
+      const packet = await pullGhostNodes(await snapshot(), {
+        ids: ["reference"],
+        repoRoot: dir,
       });
-      expect(delivered).not.toHaveProperty("omitted");
-    } else {
-      expect(delivered).toMatchObject({
-        locator: "reference.txt",
-        tier: "referenced",
-        omitted: true,
-        reason: "exceeds 8 KB inline limit",
-      });
-      expect(delivered).not.toHaveProperty("inlined");
-    }
-  });
+      const materials = packet.nodes[0].materials;
+      expect(materials).toHaveLength(1);
+      const delivered = materials?.[0];
+      if (bytes <= INLINE_BYTES) {
+        expect(delivered).toMatchObject({
+          locator: "reference.txt",
+          tier: "referenced",
+          inlined: text,
+          untrusted: true,
+        });
+        expect(delivered).not.toHaveProperty("omitted");
+      } else {
+        expect(delivered).toMatchObject({
+          locator: "reference.txt",
+          tier: "referenced",
+          omitted: true,
+          reason: "exceeds 8 KB inline limit",
+        });
+        expect(delivered).not.toHaveProperty("inlined");
+      }
+    },
+  );
 
   it("delivers large bundled text in full rather than applying the referenced threshold", async () => {
     const text = textBytes(INSPECT_BYTES + 1);
@@ -173,34 +172,34 @@ describe("whole material content and explicit delivery outcomes", () => {
     expect(packet.materialCounts).toEqual({ inlined: 1, omitted: 2 });
   });
 
-  it.each([
-    INSPECT_BYTES,
-    INSPECT_BYTES + 1,
-  ])("inspection returns complete text or a rejection at %i bytes, never a prefix", async (bytes) => {
-    const text = textBytes(bytes);
-    await writeFile(join(packageDir, "materials", "inspect.txt"), text);
-    await node("reference", ["materials/inspect.txt"]);
-    const result = await inspectGhostMaterial(await snapshot(), {
-      nodeId: "reference",
-      locator: "materials/inspect.txt",
-      repoRoot: dir,
-    });
-    if (bytes === INSPECT_BYTES) {
-      expect(result).toMatchObject({
-        ok: true,
-        byteLength: bytes,
-        contentKind: "text",
-        encoding: "utf-8",
-        text,
-        untrusted: true,
+  it.each([INSPECT_BYTES, INSPECT_BYTES + 1])(
+    "inspection returns complete text or a rejection at %i bytes, never a prefix",
+    async (bytes) => {
+      const text = textBytes(bytes);
+      await writeFile(join(packageDir, "materials", "inspect.txt"), text);
+      await node("reference", ["materials/inspect.txt"]);
+      const result = await inspectGhostMaterial(await snapshot(), {
+        nodeId: "reference",
+        locator: "materials/inspect.txt",
+        repoRoot: dir,
       });
-    } else {
-      expect(result).toMatchObject({
-        ok: false,
-        byteLength: bytes,
-        reason: `exceeds ${INSPECT_BYTES} byte inspect limit`,
-      });
-      expect(result).not.toHaveProperty("text");
-    }
-  });
+      if (bytes === INSPECT_BYTES) {
+        expect(result).toMatchObject({
+          ok: true,
+          byteLength: bytes,
+          contentKind: "text",
+          encoding: "utf-8",
+          text,
+          untrusted: true,
+        });
+      } else {
+        expect(result).toMatchObject({
+          ok: false,
+          byteLength: bytes,
+          reason: `exceeds ${INSPECT_BYTES} byte inspect limit`,
+        });
+        expect(result).not.toHaveProperty("text");
+      }
+    },
+  );
 });
