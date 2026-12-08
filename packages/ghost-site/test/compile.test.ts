@@ -1259,4 +1259,63 @@ describe("ghost-site compiler and CLI", () => {
       "# Welcome\n\nFirst paragraph.\n\nSecond paragraph.",
     );
   });
+
+  it("renders indented markdown headings without stalling and parses links with parentheses and inline code labels", async () => {
+    const pkgDir = makeTempDir("ghost-site-md-parser-pkg-");
+    const outDir = makeTempDir("ghost-site-md-parser-out-");
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: md-parser-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# MD Parser Brand\n",
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "foundation.links.md"),
+      [
+        "---",
+        "for: markdown rendering edge cases",
+        "---",
+        "# Links & Headings",
+        "",
+        "## Details",
+        "",
+        "  ### Indented Heading",
+        "",
+        "Read [Typography](https://en.wikipedia.org/wiki/Typography_(design)) and [Run `ghost gather`](https://example.com/cli_(v1)).",
+        "",
+        "Ignore unsafe [Bad `cmd`](javascript:alert(1)) links.",
+      ].join("\n"),
+    );
+
+    const result = await runInit({ packageDir: pkgDir, outDir });
+    const { document } = await renderStarterTheme(result.brandData);
+    const article = document.getElementById("node-foundation-links");
+    expect(article).not.toBeNull();
+    const h3s = article
+      ?.querySelectorAll("h3")
+      .map((node) => (node as unknown as { innerHTML?: string }).innerHTML);
+    const paragraphs = article
+      ?.querySelectorAll("p")
+      .map((node) => (node as unknown as { innerHTML?: string }).innerHTML)
+      .filter(Boolean)
+      .join("\n");
+
+    expect(h3s).toContain("Indented Heading");
+    expect(paragraphs).toContain(
+      '<a href="https://en.wikipedia.org/wiki/Typography_(design)" target="_blank" rel="noopener noreferrer">Typography</a>',
+    );
+    expect(paragraphs).toContain(
+      '<a href="https://example.com/cli_(v1)" target="_blank" rel="noopener noreferrer">Run <code>ghost gather</code></a>',
+    );
+    expect(paragraphs).toContain("Bad <code>cmd</code>");
+    expect(paragraphs).not.toContain("javascript:");
+  });
 });

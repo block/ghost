@@ -74,30 +74,131 @@ function isSafeUrl(url) {
   return false;
 }
 
-function renderInlineMarkdown(raw) {
-  // Split out inline code spans first so markdown syntax inside code isn't transformed
-  const parts = String(raw ?? "").split(/(`[^`]+`)/g);
-  return parts
-    .map((part) => {
-      if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
-        return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
+function renderInlineText(text) {
+  let safe = escapeHtml(text);
+  // Bold then italic
+  safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+  return safe;
+}
+
+function parseMarkdownLink(str, start) {
+  if (str[start] !== "[") return null;
+  let j = start + 1;
+  let bracketDepth = 0;
+  let inCode = false;
+  while (j < str.length) {
+    const ch = str[j];
+    if (ch === "`") {
+      inCode = !inCode;
+      j++;
+      continue;
+    }
+    if (!inCode) {
+      if (ch === "[") bracketDepth++;
+      else if (ch === "]") {
+        if (bracketDepth === 0) break;
+        bracketDepth--;
       }
-      let safe = escapeHtml(part);
-      // Safe links: [label](url)
-      safe = safe.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawUrl) => {
-        const decodedUrl = rawUrl.replace(/&amp;/g, "&");
-        if (!isSafeUrl(decodedUrl)) return label;
-        const external = /^https:\/\//i.test(decodedUrl)
-          ? ' target="_blank" rel="noopener noreferrer"'
-          : "";
-        return `<a href="${escapeHtml(decodedUrl)}"${external}>${label}</a>`;
-      });
-      // Bold then italic
-      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-      safe = safe.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
-      return safe;
-    })
-    .join("");
+    }
+    j++;
+  }
+  if (j >= str.length || str[j] !== "]" || str[j + 1] !== "(") return null;
+  const label = str.slice(start + 1, j);
+  if (!label) return null;
+
+  let k = j + 2;
+  let url = "";
+  if (str[k] === "<") {
+    const closeAngle = str.indexOf(">", k + 1);
+    if (closeAngle === -1 || str[closeAngle + 1] !== ")") return null;
+    url = str.slice(k + 1, closeAngle).trim();
+    return { label, url, nextIndex: closeAngle + 2 };
+  }
+
+  let parenDepth = 0;
+  while (k < str.length) {
+    const ch = str[k];
+    if (ch === "(") {
+      parenDepth++;
+    } else if (ch === ")") {
+      if (parenDepth === 0) {
+        url = str.slice(j + 2, k).trim();
+        return url ? { label, url, nextIndex: k + 1 } : null;
+      }
+      parenDepth--;
+    } else if (ch === "\n" || ch === "\r") {
+      return null;
+    }
+    k++;
+  }
+  return null;
+}
+
+function renderInlineMarkdown(raw, { allowLinks = true } = {}) {
+  const str = String(raw ?? "");
+  let out = "";
+  let buf = "";
+  let pos = 0;
+
+  const flushBuf = () => {
+    if (!buf) return;
+    out += renderInlineText(buf);
+    buf = "";
+  };
+
+  while (pos < str.length) {
+    if (str[pos] === "`") {
+      const end = str.indexOf("`", pos + 1);
+      if (end > pos + 1) {
+        flushBuf();
+        out += `<code>${escapeHtml(str.slice(pos + 1, end))}</code>`;
+        pos = end + 1;
+        continue;
+      }
+    }
+    if (allowLinks && str[pos] === "[") {
+      const link = parseMarkdownLink(str, pos);
+      if (link) {
+        flushBuf();
+        const labelHtml = renderInlineMarkdown(link.label, {
+          allowLinks: false,
+        });
+        if (!isSafeUrl(link.url)) {
+          out += labelHtml;
+        } else {
+          const external = /^https:\/\//i.test(link.url)
+            ? ' target="_blank" rel="noopener noreferrer"'
+            : "";
+          out += `<a href="${escapeHtml(link.url)}"${external}>${labelHtml}</a>`;
+        }
+        pos = link.nextIndex;
+        continue;
+      }
+    }
+    buf += str[pos];
+    pos++;
+  }
+  flushBuf();
+  return out;
+}
+
+const MD_FENCE_RE = /^\s*```/;
+const MD_HEADING_RE = /^\s*(#{3,5})\s+(.*)$/;
+const MD_QUOTE_RE = /^\s*>\s?/;
+const MD_UL_RE = /^\s*[-*]\s+/;
+const MD_OL_RE = /^\s*\d+\.\s+/;
+const MD_HR_RE = /^\s*---+\s*$/;
+
+function isMarkdownBlockStart(line) {
+  return (
+    MD_FENCE_RE.test(line) ||
+    MD_HEADING_RE.test(line) ||
+    MD_QUOTE_RE.test(line) ||
+    MD_UL_RE.test(line) ||
+    MD_OL_RE.test(line) ||
+    MD_HR_RE.test(line)
+  );
 }
 
 function renderMarkdownBlock(markdown) {
@@ -108,6 +209,7 @@ function renderMarkdownBlock(markdown) {
   let i = 0;
 
   while (i < lines.length) {
+    const loopStart = i;
     const line = lines[i];
     if (!line.trim()) {
       i++;
@@ -115,21 +217,21 @@ function renderMarkdownBlock(markdown) {
     }
 
     // Fenced code block
-    if (/^\s*```/.test(line)) {
+    if (MD_FENCE_RE.test(line)) {
       const codeLines = [];
       i++;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) {
+      while (i < lines.length && !MD_FENCE_RE.test(lines[i])) {
         codeLines.push(lines[i]);
         i++;
       }
-      i++; // skip closing fence
+      if (i < lines.length) i++; // skip closing fence
       const pre = el("pre", {}, el("code", { text: codeLines.join("\n") }));
       container.append(pre);
       continue;
     }
 
-    // Headings (### / ####)
-    const hMatch = line.match(/^(#{3,5})\s+(.*)$/);
+    // Headings (### / #### / #####)
+    const hMatch = line.match(MD_HEADING_RE);
     if (hMatch) {
       const tag = hMatch[1].length === 3 ? "h3" : "h4";
       const heading = el(tag);
@@ -197,10 +299,10 @@ function renderMarkdownBlock(markdown) {
     }
 
     // Blockquote
-    if (/^\s*>\s?/.test(line)) {
+    if (MD_QUOTE_RE.test(line)) {
       const quoteLines = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-        quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
+      while (i < lines.length && MD_QUOTE_RE.test(lines[i])) {
+        quoteLines.push(lines[i].replace(MD_QUOTE_RE, ""));
         i++;
       }
       const bq = el("blockquote");
@@ -210,15 +312,15 @@ function renderMarkdownBlock(markdown) {
     }
 
     // Unordered list
-    if (/^\s*[-*]\s+/.test(line)) {
+    if (MD_UL_RE.test(line)) {
       const ul = el("ul");
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-        let item = lines[i].replace(/^\s*[-*]\s+/, "");
+      while (i < lines.length && MD_UL_RE.test(lines[i])) {
+        let item = lines[i].replace(MD_UL_RE, "");
         i++;
         while (
           i < lines.length &&
           /^\s{2,}\S/.test(lines[i]) &&
-          !/^\s*[-*]\s+/.test(lines[i])
+          !MD_UL_RE.test(lines[i])
         ) {
           item += ` ${lines[i].trim()}`;
           i++;
@@ -232,15 +334,15 @@ function renderMarkdownBlock(markdown) {
     }
 
     // Ordered list
-    if (/^\s*\d+\.\s+/.test(line)) {
+    if (MD_OL_RE.test(line)) {
       const ol = el("ol");
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        let item = lines[i].replace(/^\s*\d+\.\s+/, "");
+      while (i < lines.length && MD_OL_RE.test(lines[i])) {
+        let item = lines[i].replace(MD_OL_RE, "");
         i++;
         while (
           i < lines.length &&
           /^\s{2,}\S/.test(lines[i]) &&
-          !/^\s*\d+\.\s+/.test(lines[i])
+          !MD_OL_RE.test(lines[i])
         ) {
           item += ` ${lines[i].trim()}`;
           i++;
@@ -254,7 +356,7 @@ function renderMarkdownBlock(markdown) {
     }
 
     // Horizontal rule
-    if (/^\s*---+\s*$/.test(line)) {
+    if (MD_HR_RE.test(line)) {
       i++;
       continue;
     }
@@ -264,7 +366,7 @@ function renderMarkdownBlock(markdown) {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^\s*(```|#{3,5}\s|[-*]\s|\d+\.\s|>\s?|---+\s*$)/.test(lines[i])
+      !isMarkdownBlockStart(lines[i])
     ) {
       paraLines.push(lines[i].trim());
       i++;
@@ -273,6 +375,12 @@ function renderMarkdownBlock(markdown) {
       const p = el("p");
       p.innerHTML = renderInlineMarkdown(paraLines.join(" "));
       container.append(p);
+    } else if (i === loopStart) {
+      // Defensive guarantee: every iteration must consume at least one line.
+      const p = el("p");
+      p.innerHTML = renderInlineMarkdown(lines[i].trim());
+      container.append(p);
+      i++;
     }
   }
 
