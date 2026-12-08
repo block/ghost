@@ -29,7 +29,7 @@ const FONT_EXTS = new Map([
 
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 const EXAMPLE_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
-const HTML_EXTS = new Set([".html", ".htm"]);
+const HTML_EXTS = new Set([".html", ".htm", ".xhtml"]);
 
 const LOGO_PATH_RE =
   /(?:^|\/)(?:logo|logos|marks?|wordmarks?|crests?|jewels?)(?:\/|$)/i;
@@ -103,7 +103,14 @@ function resolveAssetDestination(assetRelPath, generatedDir) {
   return { assetsRoot, target };
 }
 
+function isHtmlAssetPath(filePath) {
+  return HTML_EXTS.has(path.extname(String(filePath || "")).toLowerCase());
+}
+
 function copyAssetFile(realPath, assetRelPath, generatedDir) {
+  if (isHtmlAssetPath(realPath) || isHtmlAssetPath(assetRelPath)) {
+    return writeSanitizedHtmlAsset(realPath, assetRelPath, generatedDir);
+  }
   const { assetsRoot, target } = resolveAssetDestination(
     assetRelPath,
     generatedDir,
@@ -611,6 +618,7 @@ export function extractAssets({
   const allFiles = walkMaterials(packageDir);
   const manifestLogos = discoverAssetCacheManifests(allFiles, packageDir);
   const copiedMap = new Map(); // package relPath -> assetPath (`assets/...`)
+  const copiedMetaMap = new Map(); // package relPath -> { assetPath, sizeBytes }
 
   function ensureCopied(absPath, relPath, allowedRoot = packageDir) {
     const realPath = resolveContainedRealFile(absPath, allowedRoot);
@@ -618,12 +626,12 @@ export function extractAssets({
     const relFromMaterials = relPath.startsWith("materials/")
       ? relPath.slice("materials/".length)
       : relPath;
-    if (copiedMap.has(relPath)) {
-      const stat = fs.statSync(realPath);
-      return { assetPath: copiedMap.get(relPath), sizeBytes: stat.size };
+    if (copiedMetaMap.has(relPath)) {
+      return copiedMetaMap.get(relPath);
     }
     const copied = copyAssetFile(realPath, relFromMaterials, generatedDir);
     copiedMap.set(relPath, copied.assetPath);
+    copiedMetaMap.set(relPath, copied);
     return copied;
   }
 
@@ -669,8 +677,19 @@ export function extractAssets({
   for (const ff of cssFontFaces) {
     let rewritten = ff.rawBlock;
     for (const u of ff.urls) {
-      const copied = ensureCopied(
+      const realFont = resolveContainedRealFile(
         u.resolvedAbs,
+        u.allowedRoot || packageDir,
+      );
+      if (!realFont) continue;
+      if (
+        !FONT_EXTS.has(path.extname(realFont).toLowerCase()) ||
+        !FONT_EXTS.has(path.extname(u.relFromPkg).toLowerCase())
+      ) {
+        continue;
+      }
+      const copied = ensureCopied(
+        realFont,
         u.relFromPkg,
         u.allowedRoot || packageDir,
       );

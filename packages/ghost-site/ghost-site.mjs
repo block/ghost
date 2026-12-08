@@ -383,7 +383,7 @@ export function startServer({ outDir, port = 4173, host = "127.0.0.1" }) {
       .split(path.sep)
       .join("/");
     if (
-      (ext === ".html" || ext === ".htm") &&
+      (ext === ".html" || ext === ".htm" || ext === ".xhtml") &&
       relServed.startsWith("generated/assets/")
     ) {
       headers["Content-Security-Policy"] = HTML_EXAMPLE_CSP;

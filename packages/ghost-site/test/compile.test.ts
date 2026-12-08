@@ -837,6 +837,128 @@ describe("ghost-site compiler and CLI", () => {
     }
   });
 
+  it("limits CSS font copies to supported font formats and enforces HTML sanitization on all asset writes", async () => {
+    const pkgDir = makeTempDir("ghost-site-font-policy-pkg-");
+    const outDir = makeTempDir("ghost-site-font-policy-out-");
+    fs.mkdirSync(path.join(pkgDir, "materials", "fonts"), { recursive: true });
+    fs.mkdirSync(path.join(pkgDir, "materials", "logos"), { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "manifest.yml"),
+      [
+        "schema: ghost.package/v1",
+        "id: font-policy-brand",
+        "core:",
+        "  - brand",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Font Policy Brand\nPrimary `#223344`.\n",
+    );
+    // An HTML file outside materials/ referenced by CSS @font-face must never be copied as a font.
+    const rootHtmlPath = path.join(pkgDir, "evil.html");
+    fs.writeFileSync(
+      rootHtmlPath,
+      "<!doctype html><html><body><script>window.__pwn=1</script><p>Hi</p></body></html>",
+    );
+    // A non-font file inside materials/fonts/ referenced by CSS @font-face must also be ignored.
+    const fakeFontJs = path.join(pkgDir, "materials", "fonts", "not-a-font.js");
+    fs.writeFileSync(fakeFontJs, "alert(1);");
+    // An HTML file inside materials/ (even if listed in a logo manifest) must always be sanitized.
+    const materialsHtmlPath = path.join(
+      pkgDir,
+      "materials",
+      "fonts",
+      "payload.html",
+    );
+    fs.writeFileSync(
+      materialsHtmlPath,
+      "<!doctype html><html><body><script>window.__pwn=1</script><p>Safe</p></body></html>",
+    );
+    const validFontPath = path.join(
+      pkgDir,
+      "materials",
+      "fonts",
+      "brand.woff2",
+    );
+    fs.writeFileSync(validFontPath, Buffer.from("wOF2FAKEFONT"));
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "tokens.css"),
+      [
+        "@font-face {",
+        '  font-family: "PolicyFont";',
+        '  src: url("../evil.html") format("woff2"), url("./fonts/not-a-font.js") format("woff2"), url("./fonts/brand.woff2?v=1") format("woff2");',
+        "}",
+        ":root { --color-brand: #223344; }",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, "materials", "logos", "manifest.yml"),
+      [
+        "schema: ghost.asset-cache/v1",
+        "assets:",
+        "  - path: ../fonts/payload.html",
+        "    kind: logo",
+        "    title: Sneaky HTML",
+      ].join("\n"),
+    );
+
+    await runInit({ packageDir: pkgDir, outDir });
+    expect(
+      fs.existsSync(path.join(outDir, "generated/assets/fonts/brand.woff2")),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "generated/assets/evil.html"))).toBe(
+      false,
+    );
+    expect(
+      fs.existsSync(path.join(outDir, "generated/assets/fonts/not-a-font.js")),
+    ).toBe(false);
+    const tokensCss = fs.readFileSync(
+      path.join(outDir, "generated/brand-tokens.css"),
+      "utf8",
+    );
+    expect(tokensCss).toContain("./assets/fonts/brand.woff2");
+    expect(tokensCss).not.toContain("./assets/evil.html");
+    expect(tokensCss).not.toContain("./assets/fonts/not-a-font.js");
+
+    // Any HTML written into generated/assets/ is sanitized with strict CSP.
+    const copiedMaterialsHtml = path.join(
+      outDir,
+      "generated/assets/fonts/payload.html",
+    );
+    expect(fs.existsSync(copiedMaterialsHtml)).toBe(true);
+    const htmlContent = fs.readFileSync(copiedMaterialsHtml, "utf8");
+    expect(htmlContent).not.toMatch(/<script\b/i);
+    expect(htmlContent).toContain("script-src 'none'");
+
+    // Even if a forged cssFontFaces entry targets an HTML file directly, extractAssets refuses non-font extensions.
+    const directGenDir = makeTempDir("ghost-site-font-policy-direct-");
+    extractAssets({
+      packageDir: pkgDir,
+      generatedDir: directGenDir,
+      nodes: [],
+      localFonts: [],
+      cssFontFaces: [
+        {
+          source: "materials/tokens.css",
+          family: "Forged",
+          rawBlock: '@font-face { src: url("../evil.html"); }',
+          urls: [
+            {
+              rawUrl: "../evil.html",
+              relFromPkg: "evil.html",
+              resolvedAbs: rootHtmlPath,
+              allowedRoot: pkgDir,
+            },
+          ],
+        },
+      ],
+    });
+    expect(fs.existsSync(path.join(directGenDir, "assets/evil.html"))).toBe(
+      false,
+    );
+  });
+
   it("merges swatches from multiple CSS files into one default direction with first-wins precedence", async () => {
     const pkgDir = makeTempDir("ghost-site-css-merge-pkg-");
     const outDir = makeTempDir("ghost-site-css-merge-out-");

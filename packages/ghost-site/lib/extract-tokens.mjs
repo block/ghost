@@ -288,6 +288,8 @@ function discoverMaterialFiles(packageDir, extRegex) {
   return results.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
+const SUPPORTED_FONT_EXTS = new Set([".woff2", ".woff", ".ttf", ".otf"]);
+
 function readCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
   const realFile = resolveContainedRealFile(fileInfo.absPath, allowedRoot);
   if (!realFile) {
@@ -307,12 +309,16 @@ function readCssTokenFile(fileInfo, packageDir, allowedRoot = packageDir) {
     for (const uMatch of block.matchAll(urlRegex)) {
       const rawUrl = uMatch[2];
       if (!/^https?:|^data:/i.test(rawUrl)) {
+        const cleanUrl = rawUrl.split(/[?#]/, 1)[0];
+        if (!cleanUrl) continue;
         const resolvedAbs = path.resolve(
           path.dirname(fileInfo.absPath),
-          rawUrl,
+          cleanUrl,
         );
         const realFont = resolveContainedRealFile(resolvedAbs, allowedRoot);
         if (!realFont) continue;
+        const fontExt = path.extname(realFont).toLowerCase();
+        if (!SUPPORTED_FONT_EXTS.has(fontExt)) continue;
         const relInsidePkg = resolveContainedRealFile(resolvedAbs, packageDir)
           ? path.relative(packageDir, resolvedAbs).split(path.sep).join("/")
           : `repo/${path.relative(fs.realpathSync(allowedRoot), realFont).split(path.sep).join("/")}`;
