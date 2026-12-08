@@ -26,6 +26,7 @@ import {
 import { discoverLocalFonts, extractAssets } from "./extract-assets.mjs";
 import { extractTokens, humanizeKey } from "./extract-tokens.mjs";
 import {
+  discoverBundledMaterials,
   resolveContainedRealFile,
   resolveContainedRealPath,
 } from "./fs-safe.mjs";
@@ -673,8 +674,15 @@ export async function compilePackage({
   );
 
   try {
+    // Walk bundled materials once per sync and share across font, token, and asset extractors
+    const bundledMaterials = discoverBundledMaterials(resolvedPkg);
+
     // Discover local fonts before token extraction so prose fallback knows bundled faces
-    const localFonts = discoverLocalFonts(resolvedPkg, brandNodes);
+    const localFonts = discoverLocalFonts(
+      resolvedPkg,
+      brandNodes,
+      bundledMaterials,
+    );
     const allowedRepoRoot = resolveAllowedRepoRoot(resolvedPkg);
 
     // Extract tokens (CSS -> JSON -> prose fallback + WCAG + semantic theme vars)
@@ -683,6 +691,7 @@ export async function compilePackage({
       repoRoot: allowedRepoRoot,
       nodes: brandNodes,
       localFonts,
+      bundledMaterials,
     });
 
     // Extract & copy local assets (fonts, logos, image examples, HTML examples)
@@ -692,6 +701,7 @@ export async function compilePackage({
       nodes: brandNodes,
       localFonts,
       cssFontFaces: tokens.cssFontFaces,
+      bundledMaterials,
     });
 
     // Identify cover / core automatic root nodes

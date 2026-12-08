@@ -34,3 +34,58 @@ export function resolveContainedRealFile(candidatePath, allowedRoot) {
     return null;
   }
 }
+
+/**
+ * Walk `materials/` once with realpath containment and cycle protection,
+ * returning a deterministic sorted list of bundled material files shared by
+ * font, asset, CSS, and JSON extractors.
+ */
+export function discoverBundledMaterials(packageDir) {
+  const materialsDir = path.join(packageDir, "materials");
+  const realMaterialsDir = resolveContainedRealPath(materialsDir, packageDir);
+  if (!realMaterialsDir) return [];
+  try {
+    if (!fs.statSync(realMaterialsDir).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+
+  const files = [];
+  const visitedDirs = new Set([realMaterialsDir]);
+
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      const realFull = resolveContainedRealPath(full, packageDir);
+      if (!realFull) continue;
+
+      let stat;
+      try {
+        stat = fs.statSync(realFull);
+      } catch {
+        continue;
+      }
+
+      if (stat.isDirectory()) {
+        if (visitedDirs.has(realFull)) continue;
+        visitedDirs.add(realFull);
+        walk(full);
+      } else if (stat.isFile()) {
+        files.push({
+          absPath: full,
+          realPath: realFull,
+          relPath: path.relative(packageDir, full).split(path.sep).join("/"),
+          relFromMaterials: path
+            .relative(materialsDir, full)
+            .split(path.sep)
+            .join("/"),
+          name: entry.name,
+          ext: path.extname(entry.name).toLowerCase(),
+        });
+      }
+    }
+  }
+  walk(materialsDir);
+  return files.sort((a, b) => a.relPath.localeCompare(b.relPath));
+}

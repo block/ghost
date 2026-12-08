@@ -15,8 +15,8 @@ import {
   relativeLuminance,
 } from "./extract-tokens.mjs";
 import {
+  discoverBundledMaterials,
   resolveContainedRealFile,
-  resolveContainedRealPath,
 } from "./fs-safe.mjs";
 import { parseYaml } from "./yaml.mjs";
 
@@ -38,56 +38,6 @@ const LOGO_FILE_RE =
 const ICON_PATH_RE = /(?:^|\/)(?:icons?|symbols?|glyphs?)(?:\/|$)/i;
 const EXAMPLE_DIR_RE =
   /(?:^|\/)(?:examples|captures|exemplars|gallery|samples|applications|ref)(?:\/|$)/i;
-
-function walkMaterials(packageDir) {
-  const materialsDir = path.join(packageDir, "materials");
-  const realMaterialsDir = resolveContainedRealPath(materialsDir, packageDir);
-  if (!realMaterialsDir) return [];
-  try {
-    if (!fs.statSync(realMaterialsDir).isDirectory()) return [];
-  } catch {
-    return [];
-  }
-
-  const files = [];
-  const visitedDirs = new Set([realMaterialsDir]);
-
-  function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith(".")) continue;
-      const full = path.join(dir, entry.name);
-      const realFull = resolveContainedRealPath(full, packageDir);
-      if (!realFull) continue;
-
-      let stat;
-      try {
-        stat = fs.statSync(realFull);
-      } catch {
-        continue;
-      }
-
-      if (stat.isDirectory()) {
-        if (visitedDirs.has(realFull)) continue;
-        visitedDirs.add(realFull);
-        walk(full);
-      } else if (stat.isFile()) {
-        files.push({
-          absPath: full,
-          realPath: realFull,
-          relPath: path.relative(packageDir, full).split(path.sep).join("/"),
-          relFromMaterials: path
-            .relative(materialsDir, full)
-            .split(path.sep)
-            .join("/"),
-          name: entry.name,
-          ext: path.extname(entry.name).toLowerCase(),
-        });
-      }
-    }
-  }
-  walk(materialsDir);
-  return files.sort((a, b) => a.relPath.localeCompare(b.relPath));
-}
 
 export const HTML_EXAMPLE_CSP =
   "default-src 'none'; style-src 'unsafe-inline' 'self' https: data:; font-src 'self' https: data:; img-src 'self' https: data:; script-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';";
@@ -573,8 +523,12 @@ function inferIconCategory(relFromMaterials) {
   return "All Icons";
 }
 
-export function discoverLocalFonts(packageDir, nodes = []) {
-  const allFiles = walkMaterials(packageDir);
+export function discoverLocalFonts(
+  packageDir,
+  nodes = [],
+  bundledMaterials = null,
+) {
+  const allFiles = bundledMaterials ?? discoverBundledMaterials(packageDir);
   const proseHints = extractFontProseHints(nodes);
   const byFamily = new Map();
 
@@ -614,8 +568,9 @@ export function extractAssets({
   nodes,
   localFonts,
   cssFontFaces = [],
+  bundledMaterials = null,
 }) {
-  const allFiles = walkMaterials(packageDir);
+  const allFiles = bundledMaterials ?? discoverBundledMaterials(packageDir);
   const manifestLogos = discoverAssetCacheManifests(allFiles, packageDir);
   const copiedMap = new Map(); // package relPath -> assetPath (`assets/...`)
   const copiedMetaMap = new Map(); // package relPath -> { assetPath, sizeBytes }

@@ -15,6 +15,7 @@ import {
   resolveLocalMaterialLocator,
 } from "../../ghost/dist/ghost-core/index.js";
 import {
+  discoverBundledMaterials,
   resolveContainedRealFile,
   resolveContainedRealPath,
 } from "./fs-safe.mjs";
@@ -241,51 +242,6 @@ function inferTypeRole(keyPath, stack, description = "") {
     return "display";
   }
   return "other";
-}
-
-function discoverMaterialFiles(packageDir, extRegex) {
-  const materialsDir = path.join(packageDir, "materials");
-  const realMaterialsDir = resolveContainedRealPath(materialsDir, packageDir);
-  if (!realMaterialsDir) return [];
-  try {
-    if (!fs.statSync(realMaterialsDir).isDirectory()) return [];
-  } catch {
-    return [];
-  }
-
-  const results = [];
-  const visitedDirs = new Set([realMaterialsDir]);
-
-  function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith(".")) continue;
-      const full = path.join(dir, entry.name);
-      const realFull = resolveContainedRealPath(full, packageDir);
-      if (!realFull) continue;
-
-      let stat;
-      try {
-        stat = fs.statSync(realFull);
-      } catch {
-        continue;
-      }
-
-      if (stat.isDirectory()) {
-        if (visitedDirs.has(realFull)) continue;
-        visitedDirs.add(realFull);
-        walk(full);
-      } else if (stat.isFile() && extRegex.test(entry.name)) {
-        results.push({
-          absPath: full,
-          realPath: realFull,
-          relPath: path.relative(packageDir, full).split(path.sep).join("/"),
-          name: entry.name,
-        });
-      }
-    }
-  }
-  walk(materialsDir);
-  return results.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
 const SUPPORTED_FONT_EXTS = new Set([".woff2", ".woff", ".ttf", ".otf"]);
@@ -1396,7 +1352,10 @@ export function extractTokens({
   repoRoot = null,
   nodes,
   localFonts = [],
+  bundledMaterials = null,
 }) {
+  const materialFiles =
+    bundledMaterials ?? discoverBundledMaterials(packageDir);
   const sources = [];
   const cssFontFaces = [];
   const rawCssVars = [];
@@ -1409,8 +1368,10 @@ export function extractTokens({
 
   // Step 1: CSS token files (bundled materials first, then declared repo-relative stylesheets,
   // merged into one `default` direction with explicit first-wins precedence)
-  const bundledCssFiles = discoverMaterialFiles(packageDir, /\.css$/i).filter(
-    (f) => /token|theme|brand|color|palette|var|style/i.test(f.relPath),
+  const bundledCssFiles = materialFiles.filter(
+    (f) =>
+      f.ext === ".css" &&
+      /token|theme|brand|color|palette|var|style/i.test(f.relPath),
   );
   const declaredCssFiles = discoverDeclaredCssFiles(
     packageDir,
@@ -1445,8 +1406,9 @@ export function extractTokens({
   }
 
   // Step 2: JSON token files
-  const jsonFiles = discoverMaterialFiles(packageDir, /\.json$/i).filter((f) =>
-    /token|brand|color|palette|theme/i.test(f.relPath),
+  const jsonFiles = materialFiles.filter(
+    (f) =>
+      f.ext === ".json" && /token|brand|color|palette|theme/i.test(f.relPath),
   );
   for (const fileInfo of jsonFiles) {
     const parsed = parseJsonTokenFile(fileInfo, packageDir);
