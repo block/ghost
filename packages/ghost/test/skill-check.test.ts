@@ -169,61 +169,62 @@ describe("ghost skill check", () => {
     ["codex", ".codex"],
     ["opencode", ".opencode"],
     ["goose", ".agents"],
-  ])("shares install's explicit %s destination within a mocked home", async (agent, folder) => {
-    expect(
-      (await runCli(["skill", "install", "--agent", agent], dir)).code,
-    ).toBe(0);
-    const result = await runCli(["skill", "check", "--agent", agent], dir);
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain(
-      `Target: ${join(home, folder, "skills", "ghost")}`,
-    );
-  });
+  ])(
+    "shares install's explicit %s destination within a mocked home",
+    async (agent, folder) => {
+      expect(
+        (await runCli(["skill", "install", "--agent", agent], dir)).code,
+      ).toBe(0);
+      const result = await runCli(["skill", "check", "--agent", agent], dir);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain(
+        `Target: ${join(home, folder, "skills", "ghost")}`,
+      );
+    },
+  );
 
-  it.each([
-    ".claude",
-    ".cursor",
-  ])("shares install's detected/default %s destination", async (folder) => {
-    // An empty home falls back to Claude; a Cursor directory selects Cursor.
-    if (folder === ".cursor")
-      await mkdir(join(home, folder), { recursive: true });
-    expect((await runCli(["skill", "install"], dir)).code).toBe(0);
-    const result = await runCli(["skill", "check"], dir);
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain(
-      `Target: ${join(home, folder, "skills", "ghost")}`,
-    );
-  });
+  it.each([".claude", ".cursor"])(
+    "shares install's detected/default %s destination",
+    async (folder) => {
+      // An empty home falls back to Claude; a Cursor directory selects Cursor.
+      if (folder === ".cursor")
+        await mkdir(join(home, folder), { recursive: true });
+      expect((await runCli(["skill", "install"], dir)).code).toBe(0);
+      const result = await runCli(["skill", "check"], dir);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain(
+        `Target: ${join(home, folder, "skills", "ghost")}`,
+      );
+    },
+  );
 
-  it.each([
-    ["--force"],
-    ["--agent", "nope"],
-    ["--dest", ""],
-  ])("rejects invalid arguments %j with exit 2 and no writes", async (...args) => {
-    await install();
-    const before = await snapshotFiles(dest);
-    const result = await runCli([...checkArgs, ...args], dir);
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain(args[0]);
-    await expect(snapshotFiles(dest)).resolves.toEqual(before);
-  });
+  it.each([["--force"], ["--agent", "nope"], ["--dest", ""]])(
+    "rejects invalid arguments %j with exit 2 and no writes",
+    async (...args) => {
+      await install();
+      const before = await snapshotFiles(dest);
+      const result = await runCli([...checkArgs, ...args], dir);
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(args[0]);
+      await expect(snapshotFiles(dest)).resolves.toEqual(before);
+    },
+  );
 
-  it.each([
-    "readFile",
-    "stat",
-    "readdir",
-  ] as const)("surfaces %s permission/I/O errors instead of reporting mismatches", async (operation) => {
-    await install();
-    const denial = Object.assign(new Error("permission denied"), {
-      code: "EACCES",
-    });
-    const mock = vi.mocked({ readFile, stat, readdir }[operation]);
-    mock.mockRejectedValueOnce(denial);
-    const result = await runCli(checkArgs, dir);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("permission denied");
-    expect(result.stdout).not.toContain("Result:");
-  });
+  it.each(["readFile", "stat", "readdir"] as const)(
+    "surfaces %s permission/I/O errors instead of reporting mismatches",
+    async (operation) => {
+      await install();
+      const denial = Object.assign(new Error("permission denied"), {
+        code: "EACCES",
+      });
+      const mock = vi.mocked({ readFile, stat, readdir }[operation]);
+      mock.mockRejectedValueOnce(denial);
+      const result = await runCli(checkArgs, dir);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("permission denied");
+      expect(result.stdout).not.toContain("Result:");
+    },
+  );
 });
 
 async function snapshotFiles(root: string): Promise<Record<string, string>> {

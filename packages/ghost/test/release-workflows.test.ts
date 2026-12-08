@@ -80,16 +80,16 @@ describe("release workflow contract", () => {
     expectFailure("release.yml must grant 'id-token: write'");
   });
 
-  it.each([
-    "NPM_TOKEN",
-    "NODE_AUTH_TOKEN",
-  ])("rejects a legacy %s mapping without a secret reference", async (token) => {
-    await replaceRelease(
-      "          GITHUB_TOKEN:",
-      `          ${token}: legacy-token\n          GITHUB_TOKEN:`,
-    );
-    expectFailure("release.yml must remove legacy npm token mappings");
-  });
+  it.each(["NPM_TOKEN", "NODE_AUTH_TOKEN"])(
+    "rejects a legacy %s mapping without a secret reference",
+    async (token) => {
+      await replaceRelease(
+        "          GITHUB_TOKEN:",
+        `          ${token}: legacy-token\n          GITHUB_TOKEN:`,
+      );
+      expectFailure("release.yml must remove legacy npm token mappings");
+    },
+  );
 
   it.each([
     "secrets.NPM_TOKEN",

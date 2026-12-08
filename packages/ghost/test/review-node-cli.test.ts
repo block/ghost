@@ -120,27 +120,30 @@ describe("review explicit guidance CLI", () => {
     ["asset.layout", "missing", "also-missing"],
     ["asset.layout,voice"],
     ["voice#heading"],
-  ])("rejects exact unknown IDs before reading a diff file: %j", async (...ids) => {
-    const result = await runCli(
-      [
-        "review",
-        "--package",
-        packageDir,
-        "--diff",
-        "absent.diff",
-        ...ids.flatMap((id) => ["--node", id]),
-      ],
-      dir,
-    );
-    expect(result.code).toBe(2);
-    expect(result.stdout).toBe("");
-    for (const id of ids.filter((id) => id !== "asset.layout")) {
-      expect(result.stderr).toContain(id);
-    }
-    expect(result.stderr).toContain("ghost gather");
-    expect(result.stderr).toContain("same --package");
-    expect(result.stderr).not.toContain("ENOENT");
-  });
+  ])(
+    "rejects exact unknown IDs before reading a diff file: %j",
+    async (...ids) => {
+      const result = await runCli(
+        [
+          "review",
+          "--package",
+          packageDir,
+          "--diff",
+          "absent.diff",
+          ...ids.flatMap((id) => ["--node", id]),
+        ],
+        dir,
+      );
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe("");
+      for (const id of ids.filter((id) => id !== "asset.layout")) {
+        expect(result.stderr).toContain(id);
+      }
+      expect(result.stderr).toContain("ghost gather");
+      expect(result.stderr).toContain("same --package");
+      expect(result.stderr).not.toContain("ENOENT");
+    },
+  );
 
   it("rejects invalid IDs before stdin or git access", async () => {
     const stdinRead = vi.spyOn(process.stdin, "setEncoding");
@@ -160,32 +163,35 @@ describe("review explicit guidance CLI", () => {
   it.each([
     ["--node", "   "],
     ["--node", "voice", "--node"],
-  ])("rejects empty and bare repeated values before diff access: %j", async (...flags) => {
-    const result = await runCli(
-      ["review", "--diff", "absent.diff", ...flags],
-      dir,
-    );
-    expect(result.code).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("--node requires");
-    expect(result.stderr).not.toContain("ENOENT");
-  });
+  ])(
+    "rejects empty and bare repeated values before diff access: %j",
+    async (...flags) => {
+      const result = await runCli(
+        ["review", "--diff", "absent.diff", ...flags],
+        dir,
+      );
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("--node requires");
+      expect(result.stderr).not.toContain("ENOENT");
+    },
+  );
 
-  it.each([
-    "--node",
-    "--node=",
-  ])("reports missing values through the executable parser: %s", (flag) => {
-    const result = spawnSync(process.execPath, [bin, "review", flag], {
-      cwd: dir,
-      encoding: "utf8",
-      input: "",
-      timeout: 3000,
-    });
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("value is missing");
-    expect(result.stderr).toContain("--node <id>");
-  });
+  it.each(["--node", "--node="])(
+    "reports missing values through the executable parser: %s",
+    (flag) => {
+      const result = spawnSync(process.execPath, [bin, "review", flag], {
+        cwd: dir,
+        encoding: "utf8",
+        input: "",
+        timeout: 3000,
+      });
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("value is missing");
+      expect(result.stderr).toContain("--node <id>");
+    },
+  );
 
   it("retains the missing-checks guard but accepts an empty checks directory", async () => {
     await rm(join(packageDir, "checks"), { recursive: true });

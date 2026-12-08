@@ -288,38 +288,41 @@ it("emits directly openable paired-package materials from outside both packages"
 it.each([
   ["versioned", 'version: "0.36.0"'],
   ["core-only", "core: [mark]"],
-])("opens standalone %s materials from a sibling repo", async (name, declaration) => {
-  const locator = "materials/logo.svg";
-  const contents = `<svg id="${name}"/>`;
-  await put(
-    `${name}/manifest.yml`,
-    `schema: ghost.package/v1\nid: ${name}\n${declaration}\n`,
-  );
-  await put(
-    `${name}/mark.md`,
-    node([], "Use the logo.", `materials: [${locator}]\n`),
-  );
-  await put(`${name}/${locator}`, contents);
-  const caller = join(root, "caller");
-  await mkdir(caller);
-  execFileSync("git", ["init", "--quiet"], { cwd: caller });
+])(
+  "opens standalone %s materials from a sibling repo",
+  async (name, declaration) => {
+    const locator = "materials/logo.svg";
+    const contents = `<svg id="${name}"/>`;
+    await put(
+      `${name}/manifest.yml`,
+      `schema: ghost.package/v1\nid: ${name}\n${declaration}\n`,
+    );
+    await put(
+      `${name}/mark.md`,
+      node([], "Use the logo.", `materials: [${locator}]\n`),
+    );
+    await put(`${name}/${locator}`, contents);
+    const caller = join(root, "caller");
+    await mkdir(caller);
+    execFileSync("git", ["init", "--quiet"], { cwd: caller });
 
-  const args = ["pull", "mark", "--package", `../${name}`, "--no-events"];
-  const markdown = await runCli(args, caller);
-  const json = await runCli([...args, "--format", "json"], caller);
-  expect(markdown.code).toBe(0);
-  expect(json.code).toBe(0);
-  const { inspect } = JSON.parse(json.stdout).nodes[0].materials[0];
-  const printed = markdown.stdout.match(/View before making: `([^`]+)`/)?.[1];
-  expect(inspect).toBe(join(root, name, locator));
-  expect(printed).toBe(inspect);
-  expect(await readFile(inspect, "utf8")).toBe(contents);
+    const args = ["pull", "mark", "--package", `../${name}`, "--no-events"];
+    const markdown = await runCli(args, caller);
+    const json = await runCli([...args, "--format", "json"], caller);
+    expect(markdown.code).toBe(0);
+    expect(json.code).toBe(0);
+    const { inspect } = JSON.parse(json.stdout).nodes[0].materials[0];
+    const printed = markdown.stdout.match(/View before making: `([^`]+)`/)?.[1];
+    expect(inspect).toBe(join(root, name, locator));
+    expect(printed).toBe(inspect);
+    expect(await readFile(inspect, "utf8")).toBe(contents);
 
-  const raw = await runCli([...args, "--no-materials"], caller);
-  expect(raw.code).toBe(0);
-  expect(raw.stdout).toContain(`- Reference: \`${locator}\``);
-  expect(raw.stdout).not.toContain("Material package:");
-});
+    const raw = await runCli([...args, "--no-materials"], caller);
+    expect(raw.code).toBe(0);
+    expect(raw.stdout).toContain(`- Reference: \`${locator}\``);
+    expect(raw.stdout).not.toContain("Material package:");
+  },
+);
 
 it("requires an explicit universal source for paired fingerprints", async () => {
   const missing = await runCli(
@@ -340,15 +343,18 @@ it.each([
     'schema: ghost.package/v1\nid: fingerprint\nuniversal: "0.36.0"\ncore: [starter]\n',
     /must exist in the declaring package/,
   ],
-])("rejects invalid package graphs after changing %s", async (path, content, error) => {
-  await put(path, content);
-  const invalid = await runCli(
-    ["validate", ...brandArgs, "--format", "json"],
-    root,
-  );
-  expect(invalid.code).not.toBe(0);
-  expect(JSON.parse(invalid.stdout).issues[0].message).toMatch(error);
-});
+])(
+  "rejects invalid package graphs after changing %s",
+  async (path, content, error) => {
+    await put(path, content);
+    const invalid = await runCli(
+      ["validate", ...brandArgs, "--format", "json"],
+      root,
+    );
+    expect(invalid.code).not.toBe(0);
+    expect(JSON.parse(invalid.stdout).issues[0].message).toMatch(error);
+  },
+);
 
 it("uses any authored automatic policy, accepts identical text and identifies distinct sources", async () => {
   const authored = "## If no guidance applies\n\nAsk the owner.";
@@ -560,27 +566,27 @@ it("gathers both paired glossaries and keeps both descriptions for a shared kind
   expect(validate.code, validate.stdout).toBe(0);
 });
 
-it.each([
-  "---\nkinds: bogus\n---\n",
-  "---\nkinds: [\n---\n",
-])("rejects an invalid universal glossary in paired gather and validate", async (glossary) => {
-  await put("shared/glossary.md", glossary);
-  const args = [...brandArgs, "--format", "json"];
-  const validate = await runCli(["validate", ...args], root);
-  expect(validate.code).toBe(1);
-  expect(JSON.parse(validate.stdout).issues).toEqual([
-    expect.objectContaining({
-      rule: "glossary-invalid",
-      path: join(root, "shared/glossary.md"),
-    }),
-  ]);
+it.each(["---\nkinds: bogus\n---\n", "---\nkinds: [\n---\n"])(
+  "rejects an invalid universal glossary in paired gather and validate",
+  async (glossary) => {
+    await put("shared/glossary.md", glossary);
+    const args = [...brandArgs, "--format", "json"];
+    const validate = await runCli(["validate", ...args], root);
+    expect(validate.code).toBe(1);
+    expect(JSON.parse(validate.stdout).issues).toEqual([
+      expect.objectContaining({
+        rule: "glossary-invalid",
+        path: join(root, "shared/glossary.md"),
+      }),
+    ]);
 
-  const gather = await runCli(["gather", ...args, "--no-events"], root);
-  expect(gather.code).toBe(2);
-  expect(gather.stderr).toContain(
-    `Cannot load glossary "${join(root, "shared/glossary.md")}"`,
-  );
-});
+    const gather = await runCli(["gather", ...args, "--no-events"], root);
+    expect(gather.code).toBe(2);
+    expect(gather.stderr).toContain(
+      `Cannot load glossary "${join(root, "shared/glossary.md")}"`,
+    );
+  },
+);
 
 it("reports several graph errors in one validation and identifies malformed dependencies", async () => {
   await put("shared/parts/zebra.md", "---\nfor: A.\nfor: B.\n---\nBody.\n");
