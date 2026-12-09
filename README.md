@@ -4,7 +4,6 @@
 [![CI](https://github.com/block/ghost/actions/workflows/ci.yml/badge.svg)](https://github.com/block/ghost/actions/workflows/ci.yml)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-black.svg)](./LICENSE)
 
-![without ghost on left, with ghost on right](https://github.com/user-attachments/assets/83047373-a9ee-4a76-b0e5-1cb446c2b59c)
 
 Agents can make almost anything. The hard part is making it yours.
 
