@@ -1,5 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { YAMLParseError } from "yaml";
 import { type PlacedNode, parseNode } from "#ghost-core";
 import { isMissingPathError } from "../internal/fs.js";
@@ -49,8 +49,18 @@ export async function loadNodeFiles(
 ): Promise<LoadedNodeFiles> {
   const nodes: PlacedNode[] = [];
   const invalid: LoadedNodeFiles["invalid"] = [];
+  let packageRoot: string;
+  try {
+    packageRoot = await realpath(packageDir);
+  } catch (err) {
+    if (isMissingPathError(err)) return { nodes, invalid };
+    throw new Error(
+      `Cannot read node directory "${packageDir}": ${err instanceof Error ? err.message : String(err)}. Check the path and directory permissions, then retry.`,
+      { cause: err },
+    );
+  }
 
-  await walk(packageDir, "", true, nodes, invalid, legacy);
+  await walk(packageDir, packageRoot, "", true, nodes, invalid, legacy);
 
   // Deterministic order by id, mirroring the old sorted readdir.
   nodes.sort((a, b) => a.id.localeCompare(b.id));
@@ -58,8 +68,34 @@ export async function loadNodeFiles(
   return { nodes, invalid };
 }
 
+function isWithinRoot(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+async function resolveContainedFile(
+  packageRoot: string,
+  filePath: string,
+): Promise<string | null> {
+  try {
+    const resolved = await realpath(filePath);
+    return isWithinRoot(packageRoot, resolved) ? resolved : null;
+  } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      "code" in err &&
+      ["ENOENT", "ELOOP", "ENOTDIR"].includes(String(err.code))
+    ) {
+      return null;
+    }
+    throw err;
+  }
+}
+
 async function walk(
   packageDir: string,
+  packageRoot: string,
   relDir: string,
   isRoot: boolean,
   nodes: PlacedNode[],
@@ -86,12 +122,37 @@ async function walk(
     const relPath = relDir === "" ? entry.name : `${relDir}/${entry.name}`;
 
     if (entry.isDir) {
-      await walk(packageDir, relPath, false, nodes, invalid, legacy);
+      const realSubDir = await resolveContainedFile(
+        packageRoot,
+        join(packageDir, relPath),
+      );
+      if (!realSubDir) continue;
+      await walk(
+        packageDir,
+        packageRoot,
+        relPath,
+        false,
+        nodes,
+        invalid,
+        legacy,
+      );
       continue;
     }
     if (!entry.name.endsWith(".md")) continue;
 
-    const raw = await readFile(join(packageDir, relPath), "utf-8");
+    const realFilePath = await resolveContainedFile(
+      packageRoot,
+      join(packageDir, relPath),
+    );
+    if (!realFilePath) {
+      invalid.push({
+        file: relPath,
+        message: "Guidance file resolves outside the package root.",
+      });
+      continue;
+    }
+
+    const raw = await readFile(realFilePath, "utf-8");
     let parsed: ReturnType<typeof parseNode>;
     try {
       parsed = parseNode(raw, { legacy });

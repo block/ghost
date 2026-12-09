@@ -1,0 +1,17 @@
+{
+  "name": "@design-intelligence/ghost-site",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Zero-framework companion CLI that compiles any .ghost/ package into a static, auto-synced brand guidelines website.",
+  "bin": {
+    "ghost-site": "./ghost-site.mjs"
+  },
+  "dependencies": {
+    "parse5": "^7.3.0",
+    "yaml": "^2.8.3"
+  },
+  "scripts": {
+    "test": "cd ../.. && vitest run packages/ghost-site/test"
+  }
+}

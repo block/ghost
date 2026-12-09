@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -474,6 +474,29 @@ Replacement rule.
     expect(report.issues[0]).toMatchObject({
       rule: "package-artifact-missing",
       path: "manifest.yml",
+    });
+  });
+
+  it("rejects legacy guidance symlinks that resolve outside the package root", async () => {
+    const pkgDir = join(dir, ".ghost");
+    const outsidePath = join(dir, "outside-secret.md");
+    await writeManifest(pkgDir);
+    await writeFile(
+      join(pkgDir, "brand.md"),
+      "---\nfor: brand\n---\n# Safe Brand\n",
+    );
+    await writeFile(
+      outsidePath,
+      "---\nfor: leaked\n---\n# Outside Secret\nLEAKED_OUTSIDE_CONTENT\n",
+    );
+    await symlink(outsidePath, join(pkgDir, "leaked.md"));
+
+    const loaded = await loadGhostPackage(resolveGhostPackage(pkgDir));
+    expect(loaded.catalog.nodes.has("brand")).toBe(true);
+    expect(loaded.catalog.nodes.has("leaked")).toBe(false);
+    expect(loaded.invalid).toContainEqual({
+      file: "leaked.md",
+      message: "Guidance file resolves outside the package root.",
     });
   });
 });
