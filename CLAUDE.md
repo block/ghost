@@ -98,6 +98,7 @@ edits and checks.
 | `packages/ghost` | yes: `@design-intelligence/ghost` | The public package. Ships the `ghost` CLI, node authoring, corpus validation, gather/pull/stats, review packet assembly, and the unified skill bundle. Shared runtime lives in `packages/ghost/src/ghost-core`. |
 | `packages/context-control` | no | Selection evaluation bench: measures whether agents choose applicable guidance from the complete menu. |
 | `packages/steering-control` | no | Before/after evaluation harness: measures what handing an agent a `.ghost` package buys, as a deterministic `report.html`. |
+| `packages/ghost-site` | no | Optional companion site generator: compiles a `.ghost/` package into a static, auto-synced brand guidelines site. |
 | `apps/docs` | no | Public thesis site and development log. |
 
 ## CLI Commands

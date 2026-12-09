@@ -221,6 +221,7 @@ for creating and updating guidance.
 | [`packages/ghost`](https://github.com/block/ghost/tree/main/packages/ghost) | The public CLI and agent skill bundle. Install this. |
 | [`packages/context-control`](https://github.com/block/ghost/tree/main/packages/context-control) | Tests whether agents select the right guidance. |
 | [`packages/steering-control`](https://github.com/block/ghost/tree/main/packages/steering-control) | Compares work made with and without a ghost package. |
+| [`packages/ghost-site`](https://github.com/block/ghost/tree/main/packages/ghost-site) | Compiles a `.ghost/` package into a static brand guidelines site. |
 | [`apps/docs`](https://github.com/block/ghost/tree/main/apps/docs) | The project site and development log. |
 
 ## Contributing
