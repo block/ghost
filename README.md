@@ -1,5 +1,10 @@
 # ghost: brand intelligence for your agents
 
+[![npm version](https://img.shields.io/npm/v/@design-intelligence/ghost.svg)](https://www.npmjs.com/package/@design-intelligence/ghost)
+[![CI](https://github.com/block/ghost/actions/workflows/ci.yml/badge.svg)](https://github.com/block/ghost/actions/workflows/ci.yml)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-black.svg)](./LICENSE)
+
+
 Agents can make almost anything. The hard part is making it yours.
 
 **ghost** keeps your brand decisions alongside your code and assets. Before each task, it gives your agent the relevant guidance and materials.
