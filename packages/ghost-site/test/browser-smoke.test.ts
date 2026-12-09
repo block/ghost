@@ -14,16 +14,23 @@ function makeTempDir(prefix: string): string {
   return dir;
 }
 
-afterEach(() => {
+afterEach(async () => {
   while (TEMP_DIRS.length > 0) {
     const dir = TEMP_DIRS.pop();
-    if (dir && fs.existsSync(dir)) {
-      fs.rmSync(dir, {
-        recursive: true,
-        force: true,
-        maxRetries: 10,
-        retryDelay: 50,
-      });
+    if (!dir) continue;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        await fs.promises.rm(dir, { recursive: true, force: true });
+        break;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === "ENOENT") break;
+        if ((code === "ENOTEMPTY" || code === "EBUSY") && attempt < 19) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          continue;
+        }
+        throw err;
+      }
     }
   }
 });
@@ -111,6 +118,12 @@ class CdpSession {
         }
       }
     });
+    ws.addEventListener("close", () => {
+      for (const entry of this.pending.values()) {
+        entry.reject(new Error("CDP WebSocket closed"));
+      }
+      this.pending.clear();
+    });
   }
 
   static async connect(wsUrl: string): Promise<CdpSession> {
@@ -176,6 +189,7 @@ class CdpSession {
 }
 
 async function launchBrowser(chromeBin: string, profileDir: string) {
+  const useProcessGroup = process.platform !== "win32";
   const proc = spawn(
     chromeBin,
     [
@@ -189,8 +203,24 @@ async function launchBrowser(chromeBin: string, profileDir: string) {
       `--user-data-dir=${profileDir}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    { stdio: ["ignore", "ignore", "pipe"], detached: useProcessGroup },
   );
+
+  const signalBrowserTree = (signal: NodeJS.Signals) => {
+    if (useProcessGroup && proc.pid) {
+      try {
+        process.kill(-proc.pid, signal);
+        return;
+      } catch {
+        // Fall through to direct child kill when the group already exited.
+      }
+    }
+    try {
+      proc.kill(signal);
+    } catch {
+      // Already exited.
+    }
+  };
 
   const port = await new Promise<number>((resolve, reject) => {
     let stderr = "";
@@ -228,7 +258,7 @@ async function launchBrowser(chromeBin: string, profileDir: string) {
     (t) => t.type === "page" && t.webSocketDebuggerUrl,
   );
   if (!pageTarget?.webSocketDebuggerUrl) {
-    proc.kill("SIGKILL");
+    signalBrowserTree("SIGKILL");
     throw new Error("Could not find Chromium page target WebSocket URL");
   }
 
@@ -237,19 +267,45 @@ async function launchBrowser(chromeBin: string, profileDir: string) {
   await cdp.send("Runtime.enable");
 
   const close = async () => {
+    const exitPromise =
+      proc.exitCode !== null
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            proc.once("close", () => resolve());
+          });
+
+    await Promise.race([
+      cdp.send("Browser.close").catch(() => {}),
+      new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+    ]);
     cdp.close();
+
     if (proc.exitCode === null) {
-      proc.kill("SIGTERM");
-      await new Promise<void>((resolve) => {
-        const killTimer = setTimeout(() => {
-          proc.kill("SIGKILL");
-          resolve();
-        }, 3000);
-        proc.once("exit", () => {
-          clearTimeout(killTimer);
-          resolve();
-        });
-      });
+      await Promise.race([
+        exitPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
+    if (proc.exitCode === null) {
+      signalBrowserTree("SIGTERM");
+      await Promise.race([
+        exitPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
+    if (proc.exitCode === null) {
+      signalBrowserTree("SIGKILL");
+      await Promise.race([
+        exitPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+      ]);
+    }
+    if (useProcessGroup && proc.pid) {
+      try {
+        process.kill(-proc.pid, "SIGKILL");
+      } catch {
+        // Process group already exited.
+      }
     }
   };
 
