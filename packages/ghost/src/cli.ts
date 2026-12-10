@@ -1,4 +1,4 @@
-import { cac } from "cac";
+import { CAC } from "cac";
 import { registerChecksCommand } from "./commands/checks-command.js";
 import { formatGhostHelp } from "./commands/command-discovery.js";
 import { registerGatherCommand } from "./commands/gather-command.js";
@@ -15,8 +15,28 @@ export {
   getCommandDiscoveryMetadata,
 } from "./commands/command-discovery.js";
 
-export function buildCli(): ReturnType<typeof cac> {
-  const cli = cac("ghost");
+class GhostCli extends CAC {
+  override parse(argv: string[] = process.argv, options?: { run?: boolean }) {
+    // CAC only accepts a literal "-" option value in the equals form.
+    const diffIndex = argv.indexOf("--diff", 2);
+    const separator = argv.indexOf("--", 2);
+    if (
+      diffIndex !== -1 &&
+      (separator === -1 || diffIndex < separator) &&
+      argv[diffIndex + 1] === "-"
+    ) {
+      argv = [
+        ...argv.slice(0, diffIndex),
+        "--diff=-",
+        ...argv.slice(diffIndex + 2),
+      ];
+    }
+    return super.parse(argv, options);
+  }
+}
+
+export function buildCli(): CAC {
+  const cli = new GhostCli("ghost");
 
   registerPackageCommands(cli);
   registerGatherCommand(cli);

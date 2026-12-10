@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildCli } from "../src/cli.js";
 import { runCli } from "./cli-test-utils.js";
 
 const bin = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
@@ -113,6 +114,61 @@ describe("review explicit guidance CLI", () => {
     ).toEqual(["logo", "words"]);
     for (const check of packet.checks)
       expect(check).not.toHaveProperty("explicitVia");
+  });
+
+  it("reads the same stdin patch with either --diff spelling", () => {
+    const runReview = (...args: string[]) =>
+      spawnSync(process.execPath, [bin, ...args, "--format", "json"], {
+        cwd: dir,
+        encoding: "utf8",
+        input: diff,
+        timeout: 3000,
+      });
+    const equals = runReview("review", "--diff=-");
+    const spaced = runReview("review", "--diff", "-");
+    const beforeCommand = runReview("--diff", "-", "review");
+    expect(equals.status, equals.stderr).toBe(0);
+    for (const result of [spaced, beforeCommand]) {
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toBe(equals.stdout);
+    }
+    expect(JSON.parse(spaced.stdout).touchedFiles).toEqual([
+      "brand/logo.svg",
+      "new.html",
+    ]);
+  });
+
+  it("reads stdin through the exported CLI builder with a spaced value", async () => {
+    const result = await runCli(
+      ["review", "--diff", "-", "--format", "json"],
+      dir,
+      {
+        stdin: diff,
+      },
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toBe((await review()).stdout);
+  });
+
+  it("leaves the diff tokens after -- unchanged", () => {
+    const { options } = buildCli().parse(
+      ["node", "ghost", "review", "--", "--diff", "-"],
+      { run: false },
+    );
+    expect(options["--"]).toEqual(["--diff", "-"]);
+    expect(options.diff).toBeUndefined();
+  });
+
+  it("rejects --diff without a value", () => {
+    const result = spawnSync(process.execPath, [bin, "review", "--diff"], {
+      cwd: dir,
+      encoding: "utf8",
+      input: diff,
+      timeout: 3000,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("option `--diff <path>` value is missing");
   });
 
   it.each(["diff.mnemonicPrefix", "diff.noprefix"])(
