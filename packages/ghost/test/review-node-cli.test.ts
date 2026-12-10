@@ -115,6 +115,44 @@ describe("review explicit guidance CLI", () => {
       expect(check).not.toHaveProperty("explicitVia");
   });
 
+  it("reads the same stdin patch with either --diff spelling", () => {
+    const runReview = (...args: string[]) =>
+      spawnSync(process.execPath, [bin, ...args, "--format", "json"], {
+        cwd: dir,
+        encoding: "utf8",
+        input: diff,
+        timeout: 3000,
+      });
+    const equals = runReview("review", "--diff=-");
+    const spaced = runReview("review", "--diff", "-");
+    const beforeCommand = runReview("--diff", "-", "review");
+    expect(equals.status, equals.stderr).toBe(0);
+    for (const result of [spaced, beforeCommand]) {
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toBe(equals.stdout);
+    }
+    expect(JSON.parse(spaced.stdout).touchedFiles).toEqual([
+      "brand/logo.svg",
+      "new.html",
+    ]);
+  });
+
+  it.each([[], ["--", "--diff", "-"]])(
+    "rejects --diff without a value with trailing arguments %j",
+    (...trailing) => {
+      const result = spawnSync(
+        process.execPath,
+        [bin, "review", "--diff", ...trailing],
+        { cwd: dir, encoding: "utf8", input: diff, timeout: 3000 },
+      );
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(
+        "option `--diff <path>` value is missing",
+      );
+    },
+  );
+
   it.each(["diff.mnemonicPrefix", "diff.noprefix"])(
     "keeps changed and deleted materials in the review with %s",
     async (setting) => {
