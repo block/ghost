@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildCli } from "../src/cli.js";
 import { runCli } from "./cli-test-utils.js";
 
 const bin = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
@@ -137,21 +138,38 @@ describe("review explicit guidance CLI", () => {
     ]);
   });
 
-  it.each([[], ["--", "--diff", "-"]])(
-    "rejects --diff without a value with trailing arguments %j",
-    (...trailing) => {
-      const result = spawnSync(
-        process.execPath,
-        [bin, "review", "--diff", ...trailing],
-        { cwd: dir, encoding: "utf8", input: diff, timeout: 3000 },
-      );
-      expect(result.status).toBe(2);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).toContain(
-        "option `--diff <path>` value is missing",
-      );
-    },
-  );
+  it("reads stdin through the exported CLI builder with a spaced value", async () => {
+    const result = await runCli(
+      ["review", "--diff", "-", "--format", "json"],
+      dir,
+      {
+        stdin: diff,
+      },
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toBe((await review()).stdout);
+  });
+
+  it("leaves the diff tokens after -- unchanged", () => {
+    const { options } = buildCli().parse(
+      ["node", "ghost", "review", "--", "--diff", "-"],
+      { run: false },
+    );
+    expect(options["--"]).toEqual(["--diff", "-"]);
+    expect(options.diff).toBeUndefined();
+  });
+
+  it("rejects --diff without a value", () => {
+    const result = spawnSync(process.execPath, [bin, "review", "--diff"], {
+      cwd: dir,
+      encoding: "utf8",
+      input: diff,
+      timeout: 3000,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("option `--diff <path>` value is missing");
+  });
 
   it.each(["diff.mnemonicPrefix", "diff.noprefix"])(
     "keeps changed and deleted materials in the review with %s",

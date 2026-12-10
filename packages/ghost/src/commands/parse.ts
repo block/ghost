@@ -16,7 +16,7 @@ export async function parseCli(
 ): Promise<void> {
   try {
     assertSupportedRuntime();
-    const parsed = cli.parse(normalizeDiffStdin(argv), { run: false });
+    const parsed = cli.parse(argv, { run: false });
     assertKnownGlobalOptions(cli);
     const actionResult = cli.runMatchedCommand();
     if (isPromiseLike(actionResult)) await actionResult;
@@ -52,24 +52,6 @@ export async function parseCli(
     }
     await failFromError(err);
   }
-}
-
-function normalizeDiffStdin(argv: string[]): string[] {
-  // CAC only accepts a literal "-" option value in the equals form.
-  const diffIndex = argv.indexOf("--diff", 2);
-  const separator = argv.indexOf("--", 2);
-  if (
-    diffIndex !== -1 &&
-    (separator === -1 || diffIndex < separator) &&
-    argv[diffIndex + 1] === "-"
-  ) {
-    return [
-      ...argv.slice(0, diffIndex),
-      "--diff=-",
-      ...argv.slice(diffIndex + 2),
-    ];
-  }
-  return argv;
 }
 
 function removedOptionMessage(message: string): string | undefined {
