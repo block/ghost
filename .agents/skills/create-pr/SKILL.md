@@ -110,18 +110,15 @@ pnpm test
 pnpm check
 ```
 
-ghost-specific validation:
+ghost-specific validation uses the CLI built from this checkout, so an older
+`ghost` on `PATH` cannot reject a package that passes in CI. Set `base_ref` to
+the base branch from Step 1 so `ghost review` sees the same diff GitHub will
+show:
 
 ```bash
-ghost validate --package apps/docs/.ghost
-ghost review --base <base> --package apps/docs/.ghost
-```
-
-If `ghost` is not on `PATH`, build first and use the local CLI:
-
-```bash
+base_ref=origin/main  # the base branch from Step 1
 node packages/ghost/dist/bin.js validate --package apps/docs/.ghost
-node packages/ghost/dist/bin.js review --base <base> --package apps/docs/.ghost
+git diff "$base_ref"...HEAD | node packages/ghost/dist/bin.js review --diff=- --package apps/docs/.ghost
 ```
 
 This repo has no root `.ghost/` package; its checked-in package is
@@ -175,8 +172,8 @@ Use this body structure:
 **Changeset:** added | not needed because ...
 
 **ghost Review:**
-- `ghost validate --package apps/docs/.ghost`: result | not run because ...
-- `ghost review --base <base> --package apps/docs/.ghost`: result | not run because ...
+- `node packages/ghost/dist/bin.js validate --package apps/docs/.ghost`: result | not run because ...
+- `git diff "$base_ref"...HEAD | node packages/ghost/dist/bin.js review --diff=- --package apps/docs/.ghost`: result | not run because ...
 
 <details>
 <summary>File changes</summary>
