@@ -106,9 +106,11 @@ async function resolveDiff(options: {
     return readFile(resolve(process.cwd(), options.diff), "utf8");
   }
   const base = options.base ?? "HEAD";
-  const { stdout } = await execFileAsync("git", ["diff", base], {
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const { stdout } = await execFileAsync(
+    "git",
+    ["diff", "--src-prefix=a/", "--dst-prefix=b/", base],
+    { maxBuffer: 64 * 1024 * 1024 },
+  );
   return stdout;
 }
 
