@@ -96,14 +96,6 @@ One sentence, user-facing, present tense.
 Use `patch` for fixes and docs, `minor` for new commands, flags, exports, or
 public capabilities, and `major` for removed or renamed public behavior.
 
-If commands, flags, help text, or CLI summaries changed, run:
-
-```bash
-pnpm dump:cli-help
-```
-
-Include `apps/docs/src/generated/cli-manifest.json` if it changes.
-
 ## Step 5: Validate
 
 Choose validation based on the diff. Prefer running all relevant checks before
@@ -121,32 +113,29 @@ pnpm check
 ghost-specific validation:
 
 ```bash
-ghost check --base <base>
-ghost review --base <base> --include-memory
+ghost validate --package apps/docs/.ghost
+ghost review --base <base> --package apps/docs/.ghost
 ```
 
 If `ghost` is not on `PATH`, build first and use the local CLI:
 
 ```bash
-node packages/ghost/dist/bin.js check --base <base>
-node packages/ghost/dist/bin.js review --base <base> --include-memory
+node packages/ghost/dist/bin.js validate --package apps/docs/.ghost
+node packages/ghost/dist/bin.js review --base <base> --package apps/docs/.ghost
 ```
 
-Run `ghost check` for implementation or fingerprint changes that can affect a
-surface. Run `ghost review` when the change touches UI generation behavior,
-fingerprint semantics, review packets, composition rules, docs about ghost's
-surface model, or anything where advisory drift context would help reviewers.
+This repo has no root `.ghost/` package; its checked-in package is
+`apps/docs/.ghost`, which CI validates with the same command.
 
-For fingerprint edits, also run:
+Run `ghost validate` when the change touches a ghost package, such as its nodes,
+checks, manifest, or materials. It is the deterministic check: errors make it
+exit with code 1, while warnings alone do not. Run `ghost review` when the
+change touches UI generation behavior, package semantics, review packets,
+composition rules, docs about ghost's guidance model, or anything where advisory
+review context would help reviewers.
 
-```bash
-ghost lint .ghost
-ghost verify .ghost --root .
-```
-
-Only active deterministic `ghost check` failures block. Advisory
-`ghost review` findings should be summarized as review context, not treated as
-CI failures unless tied to an active check.
+`ghost review` is advisory and does no grading. Summarize its packet as review
+context, not as a CI failure. Only `ghost validate` errors block.
 
 ## Step 6: Optional Issue Tracking
 
@@ -186,8 +175,8 @@ Use this body structure:
 **Changeset:** added | not needed because ...
 
 **ghost Review:**
-- `ghost check --base <base>`: result | not run because ...
-- `ghost review --base <base> --include-memory`: result | not run because ...
+- `ghost validate --package apps/docs/.ghost`: result | not run because ...
+- `ghost review --base <base> --package apps/docs/.ghost`: result | not run because ...
 
 <details>
 <summary>File changes</summary>
