@@ -113,9 +113,11 @@ pnpm check
 ghost-specific validation uses the CLI built from this checkout, so an older
 `ghost` on `PATH` cannot reject a package that passes in CI. Set `base_ref` to
 the base branch from Step 1 so `ghost review` sees the same diff GitHub will
-show:
+show. `pipefail` makes the review step fail if `git diff` cannot resolve the
+base ref, instead of passing with no changed files:
 
 ```bash
+set -o pipefail
 base_ref=origin/main  # the base branch from Step 1
 node packages/ghost/dist/bin.js validate --package apps/docs/.ghost
 git diff "$base_ref"...HEAD | node packages/ghost/dist/bin.js review --diff=- --package apps/docs/.ghost
@@ -132,7 +134,7 @@ composition rules, docs about ghost's guidance model, or anything where advisory
 review context would help reviewers.
 
 `ghost review` is advisory and does no grading. Summarize its packet as review
-context, not as a CI failure. Only `ghost validate` errors block.
+context, not as a CI failure. `ghost validate` errors block.
 
 ## Step 6: Optional Issue Tracking
 
@@ -209,6 +211,13 @@ git push -u origin HEAD
 
 Create the PR with the generated title and body. Prefer `gh pr create --draft`
 unless the user explicitly asked for a ready PR and validation is complete.
+Pass the base branch from Step 1 without its remote prefix, so GitHub opens
+the PR against the branch ghost reviewed. For example, if Step 1 selected
+`origin/release`, use:
+
+```bash
+gh pr create --draft --base release
+```
 
 Use a body file or heredoc to preserve formatting. After creation, output the PR
 URL as a clickable link and mention any skipped validation, missing issue link,
