@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,6 +114,61 @@ describe("review explicit guidance CLI", () => {
     for (const check of packet.checks)
       expect(check).not.toHaveProperty("explicitVia");
   });
+
+  it.each(["diff.mnemonicPrefix", "diff.noprefix"])(
+    "keeps changed and deleted materials in the review with %s",
+    async (setting) => {
+      const git = (...args: string[]) =>
+        execFileSync("git", args, { cwd: dir });
+      git("init", "--quiet");
+      git("add", "--", "brand");
+      git(
+        "-c",
+        "user.name=ghost test",
+        "-c",
+        "user.email=ghost-test@example.com",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "commit",
+        "--quiet",
+        "--no-gpg-sign",
+        "-m",
+        "Add brand assets",
+      );
+      git(
+        "config",
+        "diff.mnemonicPrefix",
+        String(setting === "diff.mnemonicPrefix"),
+      );
+      git("config", "diff.noprefix", String(setting === "diff.noprefix"));
+      await rm(join(dir, "brand", "layout.svg"));
+      await writeFile(join(dir, "brand", "logo.svg"), "<svg>Updated</svg>");
+
+      const result = await runCli(["review", "--format", "json"], dir);
+      expect(result.code, result.stderr).toBe(0);
+      const packet = JSON.parse(result.stdout);
+      expect(packet.touchedFiles).toEqual([
+        "brand/layout.svg",
+        "brand/logo.svg",
+      ]);
+      expect(packet.materialNodes).toEqual([
+        expect.objectContaining({
+          id: "asset.layout",
+          files: ["brand/layout.svg"],
+        }),
+        expect.objectContaining({
+          id: "asset.logo",
+          files: ["brand/logo.svg"],
+        }),
+      ]);
+      expect(packet.checks).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: "layout", offered: "matched" }),
+          expect.objectContaining({ id: "logo", offered: "matched" }),
+        ]),
+      );
+    },
+  );
 
   it.each([
     ["missing"],
