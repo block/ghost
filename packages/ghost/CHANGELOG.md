@@ -1,5 +1,13 @@
 # @design-intelligence/ghost
 
+## 0.37.1
+
+### Patch Changes
+
+- [#343](https://github.com/block/ghost/pull/343) [`3492ea0`](https://github.com/block/ghost/commit/3492ea065fdb5bc82e400f455c6d68525b3661e8) Thanks [@chailandau](https://github.com/chailandau)! - Accept `ghost review --diff -` to read a patch from standard input.
+
+- [#341](https://github.com/block/ghost/pull/341) [`1b98ff4`](https://github.com/block/ghost/commit/1b98ff4e618af916dd59442d2b87a5f713e7a22e) Thanks [@chailandau](https://github.com/chailandau)! - Keep changed and deleted files matched to their guidance in `ghost review` when Git uses mnemonic prefixes or omits prefixes.
+
 ## 0.37.0
 
 ### Minor Changes
