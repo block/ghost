@@ -16,6 +16,7 @@ const ROOTS = [
   "packages/ghost-site/README.md",
   "packages/ghost-site/skill/SKILL.md",
   ".changeset",
+  ".agents",
 ];
 
 const FILE_EXTENSIONS = new Set([

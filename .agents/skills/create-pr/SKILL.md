@@ -96,14 +96,6 @@ One sentence, user-facing, present tense.
 Use `patch` for fixes and docs, `minor` for new commands, flags, exports, or
 public capabilities, and `major` for removed or renamed public behavior.
 
-If commands, flags, help text, or CLI summaries changed, run:
-
-```bash
-pnpm dump:cli-help
-```
-
-Include `apps/docs/src/generated/cli-manifest.json` if it changes.
-
 ## Step 5: Validate
 
 Choose validation based on the diff. Prefer running all relevant checks before
@@ -118,35 +110,31 @@ pnpm test
 pnpm check
 ```
 
-ghost-specific validation:
+ghost-specific validation uses the CLI built from this checkout, so an older
+`ghost` on `PATH` cannot reject a package that passes in CI. Set `base_ref` to
+the base branch from Step 1 so `ghost review` sees the same diff GitHub will
+show. `pipefail` makes the review step fail if `git diff` cannot resolve the
+base ref, instead of passing with no changed files:
 
 ```bash
-ghost check --base <base>
-ghost review --base <base> --include-memory
+set -o pipefail
+base_ref=origin/main  # the base branch from Step 1
+node packages/ghost/dist/bin.js validate --package apps/docs/.ghost
+git diff "$base_ref"...HEAD | node packages/ghost/dist/bin.js review --diff=- --package apps/docs/.ghost
 ```
 
-If `ghost` is not on `PATH`, build first and use the local CLI:
+This repo has no root `.ghost/` package; its checked-in package is
+`apps/docs/.ghost`, which CI validates with the same command.
 
-```bash
-node packages/ghost/dist/bin.js check --base <base>
-node packages/ghost/dist/bin.js review --base <base> --include-memory
-```
+Run `ghost validate` when the change touches a ghost package, such as its nodes,
+checks, manifest, or materials. It is the deterministic check: errors make it
+exit with code 1, while warnings alone do not. Run `ghost review` when the
+change touches UI generation behavior, package semantics, review packets,
+composition rules, docs about ghost's guidance model, or anything where advisory
+review context would help reviewers.
 
-Run `ghost check` for implementation or fingerprint changes that can affect a
-surface. Run `ghost review` when the change touches UI generation behavior,
-fingerprint semantics, review packets, composition rules, docs about ghost's
-surface model, or anything where advisory drift context would help reviewers.
-
-For fingerprint edits, also run:
-
-```bash
-ghost lint .ghost
-ghost verify .ghost --root .
-```
-
-Only active deterministic `ghost check` failures block. Advisory
-`ghost review` findings should be summarized as review context, not treated as
-CI failures unless tied to an active check.
+`ghost review` is advisory and does no grading. Summarize its packet as review
+context, not as a CI failure. `ghost validate` errors block.
 
 ## Step 6: Optional Issue Tracking
 
@@ -186,8 +174,8 @@ Use this body structure:
 **Changeset:** added | not needed because ...
 
 **ghost Review:**
-- `ghost check --base <base>`: result | not run because ...
-- `ghost review --base <base> --include-memory`: result | not run because ...
+- `node packages/ghost/dist/bin.js validate --package apps/docs/.ghost`: result | not run because ...
+- `git diff "$base_ref"...HEAD | node packages/ghost/dist/bin.js review --diff=- --package apps/docs/.ghost`: result | not run because ...
 
 <details>
 <summary>File changes</summary>
@@ -223,6 +211,13 @@ git push -u origin HEAD
 
 Create the PR with the generated title and body. Prefer `gh pr create --draft`
 unless the user explicitly asked for a ready PR and validation is complete.
+Pass the base branch from Step 1 without its remote prefix, so GitHub opens
+the PR against the branch ghost reviewed. For example, if Step 1 selected
+`origin/release`, use:
+
+```bash
+gh pr create --draft --base release
+```
 
 Use a body file or heredoc to preserve formatting. After creation, output the PR
 URL as a clickable link and mention any skipped validation, missing issue link,
