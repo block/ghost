@@ -17,6 +17,15 @@ export async function parseCli(
   try {
     assertSupportedRuntime();
     const parsed = cli.parse(argv, { run: false });
+    // CAC prints help for --help or -h and then clears the matched command.
+    // The checks below would then treat that command's option defaults, such
+    // as --format, as unknown global options, and its positional arguments,
+    // such as the action in `skill install`, as unknown commands. Help has
+    // already been printed, so stop here.
+    if (parsed.options.help) {
+      await exitCli(EXIT.ok);
+      return;
+    }
     assertKnownGlobalOptions(cli);
     const actionResult = cli.runMatchedCommand();
     if (isPromiseLike(actionResult)) await actionResult;
