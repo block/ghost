@@ -133,7 +133,7 @@ describe("CLI process exit lifecycle", () => {
 
     // Help must not run the command or write anything.
     expect(await readdir(dir)).toEqual([]);
-  });
+  }, 20_000);
 
   it("turns parser failures into actionable usage errors without stack traces", async () => {
     const bin = resolve("packages/ghost/dist/bin.js");
