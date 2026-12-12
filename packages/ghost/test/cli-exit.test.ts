@@ -102,6 +102,39 @@ describe("CLI process exit lifecycle", () => {
     expect(unknown.stderr).toContain("ghost --help");
   });
 
+  it("exits 0 and prints help for --help and -h on every command", async () => {
+    const bin = resolve("packages/ghost/dist/bin.js");
+    expect(existsSync(bin)).toBe(true);
+    const dir = await makeTempDir();
+
+    for (const command of [
+      [],
+      ["init"],
+      ["validate"],
+      ["gather"],
+      ["pull"],
+      ["stats"],
+      ["review"],
+      ["checks"],
+      ["checks", "init"],
+      ["skill"],
+      ["skill", "install"],
+      ["skill", "check"],
+      ["manifest"],
+    ]) {
+      for (const flag of ["--help", "-h"]) {
+        const result = await execGhost(bin, [...command, flag], dir);
+        const label = `ghost ${[...command, flag].join(" ")}`;
+        expect(result.code, label).toBe(0);
+        expect(result.stdout, label).toContain("Usage:");
+        expect(result.stderr, label).toBe("");
+      }
+    }
+
+    // Help must not run the command or write anything.
+    expect(await readdir(dir)).toEqual([]);
+  }, 20_000);
+
   it("turns parser failures into actionable usage errors without stack traces", async () => {
     const bin = resolve("packages/ghost/dist/bin.js");
     expect(existsSync(bin)).toBe(true);
