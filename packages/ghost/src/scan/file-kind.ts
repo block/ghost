@@ -8,11 +8,7 @@ import { GHOST_MATERIALS_DIR } from "./constants.js";
 import type { LintReport } from "./lint.js";
 
 export type DetectedFileKind =
-  | "package-manifest"
-  | "check"
-  | "material"
-  | "node"
-  | "unsupported";
+  "package-manifest" | "check" | "material" | "node" | "unsupported";
 
 /**
  * Decide whether a file is a bundle artifact. The manifest routes to its
