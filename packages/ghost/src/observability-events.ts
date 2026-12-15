@@ -38,12 +38,10 @@ export type PullObservabilityEvent = {
 };
 
 export type GhostObservabilityEvent =
-  | GatherObservabilityEvent
-  | PullObservabilityEvent;
+  GatherObservabilityEvent | PullObservabilityEvent;
 
 export type NewGhostObservabilityEvent =
-  | Omit<GatherObservabilityEvent, "ts">
-  | Omit<PullObservabilityEvent, "ts">;
+  Omit<GatherObservabilityEvent, "ts"> | Omit<PullObservabilityEvent, "ts">;
 
 /**
  * Resolve the run identifier for event attribution: explicit --run flag
