@@ -102,6 +102,56 @@ describe("CLI process exit lifecycle", () => {
     expect(unknown.stderr).toContain("ghost --help");
   });
 
+  it("exits 0 and prints help for --help and -h on every command", async () => {
+    const bin = resolve("packages/ghost/dist/bin.js");
+    expect(existsSync(bin)).toBe(true);
+    const dir = await makeTempDir();
+
+    // Each entry lists the command and the text its Usage line should name.
+    // `checks init`, `skill install`, and `skill check` show their parent
+    // command's help, so their usage reads `ghost checks <action>` and
+    // `ghost skill <action>`.
+    for (const { command, usage } of [
+      { command: [], usage: "ghost <command> [options]" },
+      { command: ["init"], usage: "ghost init" },
+      { command: ["validate"], usage: "ghost validate [file]" },
+      { command: ["gather"], usage: "ghost gather [...ask]" },
+      { command: ["pull"], usage: "ghost pull [...ids]" },
+      { command: ["stats"], usage: "ghost stats" },
+      { command: ["review"], usage: "ghost review" },
+      { command: ["checks"], usage: "ghost checks <action>" },
+      { command: ["checks", "init"], usage: "ghost checks <action>" },
+      { command: ["skill"], usage: "ghost skill <action>" },
+      {
+        // Point --dest inside the test directory so an accidental install
+        // would write where the empty-directory check below can see it.
+        command: [
+          "skill",
+          "install",
+          "--dest",
+          join(dir, "skill-install-dest"),
+        ],
+        usage: "ghost skill <action>",
+      },
+      { command: ["skill", "check"], usage: "ghost skill <action>" },
+      { command: ["manifest"], usage: "ghost manifest" },
+    ]) {
+      for (const flag of ["--help", "-h"]) {
+        const result = await execGhost(bin, [...command, flag], dir);
+        const label = `ghost ${[...command, flag].join(" ")}`;
+        expect(result.code, label).toBe(0);
+        // Match the usage line itself: top-level help lists every command
+        // name elsewhere in its output, so a whole-output check could pass
+        // even when a subcommand prints the wrong help.
+        expect(usageLine(result.stdout), label).toBe(`$ ${usage}`);
+        expect(result.stderr, label).toBe("");
+      }
+    }
+
+    // Help must not run the command or write anything.
+    expect(await readdir(dir)).toEqual([]);
+  }, 20_000);
+
   it("turns parser failures into actionable usage errors without stack traces", async () => {
     const bin = resolve("packages/ghost/dist/bin.js");
     expect(existsSync(bin)).toBe(true);
@@ -239,6 +289,12 @@ async function writeLargePullFixture(dir: string): Promise<void> {
       ].join("\n"),
     ),
   ]);
+}
+
+function usageLine(stdout: string): string | undefined {
+  const lines = stdout.split("\n");
+  const index = lines.findIndex((line) => line.trim() === "Usage:");
+  return index === -1 ? undefined : lines[index + 1]?.trim();
 }
 
 async function execGhost(
