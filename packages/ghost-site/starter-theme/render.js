@@ -628,74 +628,93 @@ function createModalController() {
 
 /* ---------- Section Builders ---------- */
 
-function pickOverviewWordmark(logos) {
-  if (!Array.isArray(logos) || logos.length === 0) return null;
-  const wordmarkSvg = logos.find(
-    (l) =>
-      l.format === "SVG" &&
-      l.previewGround === "light" &&
-      /wordmark|logotype|logo-full|horizontal/i.test(
-        `${l.title || ""} ${l.assetPath || ""}`,
-      ),
-  );
-  if (wordmarkSvg) return wordmarkSvg;
-  const anySvg = logos.find(
-    (l) =>
-      l.format === "SVG" &&
-      l.previewGround === "light" &&
-      !/crest|avatar|icon|emblem|figure|badge|mark/i.test(
-        `${l.title || ""} ${l.assetPath || ""}`,
-      ),
-  );
-  return anySvg || null;
+function getDirectionVars(tokens, dirId) {
+  return tokens.themeVars.byDirection?.[dirId] || tokens.themeVars.default;
 }
 
-function pickOverviewEmblem(logos) {
-  if (!Array.isArray(logos) || logos.length === 0) return null;
-  return (
-    logos.find((l) =>
-      /crest|emblem|avatar|mark|badge/i.test(
-        `${l.title || ""} ${l.assetPath || ""}`,
-      ),
-    ) || logos[0]
+function pickSiteLogo(logos, background) {
+  if (!/^#[0-9a-f]{6}$/i.test(background || "")) return null;
+  const groundLum = [1, 3, 5].reduce((sum, index, channel) => {
+    const value = Number.parseInt(background.slice(index, index + 2), 16) / 255;
+    const linear =
+      value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][channel];
+  }, 0);
+  const candidates = logos.flatMap((logo) => {
+    const inkLum =
+      logo.inkLuminance === undefined
+        ? logo.colorway === "light"
+          ? 1
+          : logo.colorway === "dark"
+            ? 0
+            : null
+        : logo.inkLuminance;
+    if (inkLum === null) return [];
+    const contrast =
+      (Math.max(inkLum, groundLum) + 0.05) /
+      (Math.min(inkLum, groundLum) + 0.05);
+    if (contrast < 3) return [];
+    return [
+      {
+        logo,
+        contrast,
+        primary: /^(?:primary(?:-lockup)?|wordmark|logotype)$/.test(
+          logo.role || "",
+        ),
+      },
+    ];
+  });
+  candidates.sort(
+    (a, b) =>
+      Number(b.primary) - Number(a.primary) ||
+      Number(b.logo.format === "SVG") - Number(a.logo.format === "SVG") ||
+      b.contrast - a.contrast,
   );
+  return candidates[0]?.logo || null;
 }
 
-function pickOverviewPhotos(images, max = 2) {
-  if (!Array.isArray(images) || images.length === 0) return [];
-  const catPriority = (cat) => {
-    const c = String(cat || "").toLowerCase();
-    if (/work|editorial|photo|photography|hero|lifestyle|campaign/.test(c))
-      return 0;
-    if (/interior|storefront|space|environment|product/.test(c)) return 1;
-    if (/flash|illustration|art|print|poster/.test(c)) return 2;
-    return 3;
-  };
-  const ranked = [...images].sort(
-    (a, b) => catPriority(a.category) - catPriority(b.category),
-  );
-  const picked = [];
-  const seenCats = new Set();
-  for (const img of ranked) {
-    const catKey = String(img.category || "").toLowerCase();
-    if (!seenCats.has(catKey)) {
-      picked.push(img);
-      seenCats.add(catKey);
-      if (picked.length >= max) return picked;
+function bindSiteIdentity(
+  container,
+  title,
+  imageClass,
+  tokens,
+  groundKey,
+  logos,
+  registerDirectionListener,
+) {
+  let current;
+  registerDirectionListener((dirId) => {
+    const logo = pickSiteLogo(
+      logos,
+      getDirectionVars(tokens, dirId)[groundKey],
+    );
+    if (logo === current) return;
+    current = logo;
+    title.hidden = Boolean(logo);
+    container.querySelector(`.${imageClass}`)?.remove();
+    if (logo) {
+      container.append(
+        el("img", {
+          className: imageClass,
+          src: assetUrl(logo.assetPath),
+          alt: title.textContent,
+        }),
+      );
     }
-  }
-  for (const img of ranked) {
-    if (!picked.includes(img)) {
-      picked.push(img);
-      if (picked.length >= max) break;
-    }
-  }
-  return picked;
+  });
 }
 
 function pickSignatureSwatches(direction, bgHex, max = 5) {
   if (!direction) return [];
-  const all = (direction.groups || []).flatMap((g) => g.swatches || []);
+  // Context-specific status, chart and contrast examples belong in Color.
+  const all = direction.groups
+    .filter(
+      ({ id }) =>
+        !/^(?:semantic|semantic-?tokens|contrast-?pairs|chart-?colors|chart-?palette)$/i.test(
+          id,
+        ),
+    )
+    .flatMap((group) => group.swatches);
   const unique = [];
   const seen = new Set();
   for (const sw of all) {
@@ -792,38 +811,17 @@ function extractOverviewProseNodes(overview) {
 }
 
 function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
-  const { assets, tokens, overview } = data;
+  const { assets, tokens } = data;
   const quad = el("div", { className: "home-quad home-quad--primary" });
 
-  // Priority 1: Photography / applied visual imagery
-  if (assets.examples?.images?.length > 0) {
-    const photos = pickOverviewPhotos(assets.examples.images, 2);
-    const frameGrid = el(
-      "div",
-      {
-        className: `home-photo-stage ${photos.length === 1 ? "home-photo-stage--single" : "home-photo-stage--diptych"}`,
-      },
-      photos.map((img, i) => {
-        const allIdx = assets.examples.images.findIndex((x) => x.id === img.id);
-        return el(
-          "button",
-          {
-            type: "button",
-            className: `home-photo-tile ${i === 0 ? "home-photo-tile--lead" : "home-photo-tile--companion"}`,
-            "aria-label": `Inspect ${img.title}`,
-            onClick: () =>
-              modal.openImage(assets.examples.images, Math.max(0, allIdx)),
-          },
-          [
-            el("img", {
-              src: assetUrl(img.assetPath),
-              alt: img.title,
-            }),
-          ],
-        );
-      }),
-    );
-
+  const images = assets.examples.images || [];
+  const imageIndex = images.findIndex((image) =>
+    /\b(editorial|photo|photography|hero|lifestyle|campaign)\b/i.test(
+      image.category,
+    ),
+  );
+  if (imageIndex !== -1) {
+    const image = images[imageIndex];
     quad.append(
       el("div", { className: "home-quad-head" }, [
         el("span", { className: "home-quad-label", text: "Imagery" }),
@@ -833,7 +831,16 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
           text: "Applications →",
         }),
       ]),
-      el("div", { className: "home-quad-stage" }, [frameGrid]),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "home-photo-tile",
+          "aria-label": `Inspect ${image.title}`,
+          onClick: () => modal.openImage(images, imageIndex),
+        },
+        [el("img", { src: assetUrl(image.assetPath), alt: image.title })],
+      ),
     );
     return quad;
   }
@@ -863,14 +870,15 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
         if (item.svg) {
           const svgEl = parseSafeSvgElement(item.svg);
           if (svgEl) cell.append(svgEl);
-        } else if (item.ligature) {
-          cell.append(
-            el("span", {
-              className: "icon-glyph",
-              text: item.ligature,
-              "aria-hidden": "true",
-            }),
-          );
+        } else if (item.glyph) {
+          const glyph = el("span", {
+            className: "icon-font-glyph",
+            text: item.glyph,
+            "aria-hidden": "true",
+          });
+          if (assets.icons.fontFamily)
+            glyph.style.fontFamily = assets.icons.fontFamily;
+          cell.append(glyph);
         }
         return cell;
       }),
@@ -971,7 +979,16 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
     return quad;
   }
 
-  // Priority 4: Graphical typographic treatment (strictly from package fonts)
+  const availableFamilies = new Set([
+    ...(assets.fonts || []).map((font) => font.family.toLowerCase()),
+    ...(tokens.googleFonts || []).map((family) => family.toLowerCase()),
+  ]);
+  const availableType = tokens.typography.filter((family) =>
+    availableFamilies.has(family.primaryFamily?.toLowerCase()),
+  );
+  if (!availableType.length) return null;
+
+  // Show a specimen only when the site can load the declared face.
   const cleanFamilyName = (stack) =>
     String(stack || "")
       .split(",")[0]
@@ -979,26 +996,22 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
       .trim();
 
   const displayFont =
-    tokens.typography.find((t) => t.role === "display") ||
-    tokens.typography[0] ||
-    null;
+    availableType.find((t) => t.role === "display") || availableType[0];
   const bodyFont =
-    tokens.typography.find(
+    availableType.find(
       (t) => t.role === "body" && t.family !== displayFont?.family,
     ) ||
-    tokens.typography.find((t) => t.family !== displayFont?.family) ||
+    availableType.find((t) => t.family !== displayFont?.family) ||
     null;
 
-  const displayName = displayFont
-    ? cleanFamilyName(displayFont.family)
-    : overview.title;
+  const displayName = cleanFamilyName(displayFont.family);
   const bodyName = bodyFont ? cleanFamilyName(bodyFont.family) : null;
 
   const typePoster = el(
     "a",
     {
       className: "home-type-poster",
-      href: tokens.typography.length > 0 ? "#typography" : "#overview",
+      href: "#typography",
     },
     [
       el("div", {
@@ -1016,16 +1029,17 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
     ],
   );
 
+  typePoster.querySelector(".home-type-glyph").style.fontFamily =
+    displayFont.family;
+
   quad.append(
     el("div", { className: "home-quad-head" }, [
       el("span", { className: "home-quad-label", text: "Typography" }),
-      tokens.typography.length > 0
-        ? el("a", {
-            className: "home-quad-link",
-            href: "#typography",
-            text: "Type →",
-          })
-        : null,
+      el("a", {
+        className: "home-quad-link",
+        href: "#typography",
+        text: "Type →",
+      }),
     ]),
     el("div", { className: "home-quad-stage home-quad-stage--type" }, [
       typePoster,
@@ -1035,29 +1049,9 @@ function buildHomePrimaryQuadrant(data, modal, registerDirectionListener) {
 }
 
 function buildHomeSecondaryQuadrant(data, registerDirectionListener) {
-  const { tokens, chapters } = data;
+  const { tokens } = data;
+  if (!tokens.directions.some((d) => d.swatchCount > 0)) return null;
   const quad = el("div", { className: "home-quad home-quad--secondary" });
-
-  const hasSwatches = tokens.directions.some((d) => d.swatchCount > 0);
-  if (!hasSwatches) {
-    // Minimal fallback if a package declares zero swatches: quiet chapter links
-    const links = chapters.slice(0, 4).map((g) =>
-      el("a", {
-        className: "home-chapter-pill",
-        href: `#${slugId("kind", g.kind)}`,
-        text: `${g.label} (${g.nodes.length}) →`,
-      }),
-    );
-    quad.append(
-      el("div", { className: "home-quad-head" }, [
-        el("span", { className: "home-quad-label", text: "Guidelines" }),
-      ]),
-      el("div", { className: "home-quad-stage home-quad-stage--bottom" }, [
-        el("div", { className: "home-chapter-pills" }, links),
-      ]),
-    );
-    return quad;
-  }
 
   const labelEl = el("span", { className: "home-quad-label", text: "Palette" });
   const chipsRow = el("div", { className: "home-palette-row" });
@@ -1073,11 +1067,9 @@ function buildHomeSecondaryQuadrant(data, registerDirectionListener) {
 
     labelEl.textContent =
       tokens.directions.length > 1 ? `${dir.label} Palette` : "Palette";
-    const bgHex =
-      tokens.themeVars.directions?.[dir.id]?.["--brand-bg"] ||
-      tokens.themeVars.root?.["--brand-bg"] ||
-      "";
+    const bgHex = getDirectionVars(tokens, dir.id)["--brand-bg"];
     const swatches = pickSignatureSwatches(dir, bgHex, 5);
+    quad.hidden = !swatches.length;
 
     const defaultLabel = swatches[0]
       ? `${swatches[0].name} · ${swatches[0].hex.toUpperCase()}`
@@ -1087,11 +1079,10 @@ function buildHomeSecondaryQuadrant(data, registerDirectionListener) {
     chipsRow.replaceChildren(
       ...swatches.map((sw) => {
         const hexUpper = sw.hex.toUpperCase();
-        const isVeryLight =
-          sw.contrast?.onWhite !== undefined && sw.contrast.onWhite < 1.35;
+        const needsOutline = (sw.contrast?.onBg ?? 0) < 3;
         const tile = el("button", {
           type: "button",
-          className: `home-color-chip ${isVeryLight ? "home-color-chip--light" : ""}`,
+          className: `home-color-chip ${needsOutline ? "home-color-chip--outlined" : ""}`,
           style: `background-color: ${sw.hex};`,
           title: `${sw.name} (${hexUpper}) — click to copy`,
           "aria-label": `Copy ${sw.name} ${hexUpper}`,
@@ -1125,63 +1116,36 @@ function buildHomeSecondaryQuadrant(data, registerDirectionListener) {
       labelEl,
       el("a", { className: "home-quad-link", href: "#color", text: "Color →" }),
     ]),
-    el("div", { className: "home-quad-stage home-quad-stage--bottom" }, [
+    el("div", { className: "home-quad-stage" }, [
       el("div", { className: "home-palette-anchor" }, [chipsRow, readoutEl]),
     ]),
   );
   return quad;
 }
 
-function buildOverviewSection(data, modal, registerDirectionListener) {
+function buildOverviewSection(
+  data,
+  modal,
+  registerDirectionListener,
+  shortcuts,
+) {
   const { overview, assets } = data;
   const coverNode = overview.nodes?.[0] || null;
 
-  const wideWordmark = pickOverviewWordmark(assets.logos);
-  const emblemLogo = !wideWordmark ? pickOverviewEmblem(assets.logos) : null;
-
-  const lockupChildren = [];
-  if (wideWordmark) {
-    lockupChildren.push(
-      el("h1", { className: "home-brand-heading home-brand-heading--logo" }, [
-        el("img", {
-          className: "home-wordmark",
-          src: assetUrl(wideWordmark.assetPath),
-          alt: overview.title,
-        }),
-        el("span", { className: "sr-only", text: overview.title }),
-      ]),
-    );
-  } else {
-    if (emblemLogo) {
-      lockupChildren.push(
-        el(
-          "div",
-          {
-            className: "home-emblem-frame",
-            dataset: {
-              ground: emblemLogo.previewGround === "dark" ? "dark" : "light",
-            },
-          },
-          [
-            el("img", {
-              className: "home-emblem-img",
-              src: assetUrl(emblemLogo.assetPath),
-              alt: emblemLogo.title,
-            }),
-          ],
-        ),
-      );
-    }
-    lockupChildren.push(
-      el("h1", {
-        className: "home-brand-heading home-brand-heading--type",
-        text: overview.title,
-      }),
-    );
-  }
+  const title = el("span", { text: overview.title });
+  const heading = el("h1", { className: "home-brand-heading" }, [title]);
+  bindSiteIdentity(
+    heading,
+    title,
+    "home-wordmark",
+    data.tokens,
+    "--brand-bg",
+    assets.logos,
+    registerDirectionListener,
+  );
 
   const lockupRow = el("div", { className: "home-lockup-row" }, [
-    ...lockupChildren,
+    heading,
     coverNode ? createGhostSourceLink(coverNode, modal) : null,
   ]);
 
@@ -1206,14 +1170,28 @@ function buildOverviewSection(data, modal, registerDirectionListener) {
           }),
         ])
       : null,
+    shortcuts.length
+      ? el(
+          "nav",
+          { className: "home-chapter-pills", "aria-label": "Guide shortcuts" },
+          shortcuts.map(({ id, label }) =>
+            el("a", {
+              className: "home-chapter-pill",
+              href: `#${id}`,
+              text: label,
+            }),
+          ),
+        )
+      : null,
   ]);
 
-  const leftPoster = el("div", { className: "home-poster" }, [posterBody]);
-
-  const rightColumn = el("div", { className: "home-quadrants" }, [
-    buildHomePrimaryQuadrant(data, modal, registerDirectionListener),
-    buildHomeSecondaryQuadrant(data, registerDirectionListener),
-  ]);
+  const visual = buildHomePrimaryQuadrant(
+    data,
+    modal,
+    registerDirectionListener,
+  );
+  const palette = buildHomeSecondaryQuadrant(data, registerDirectionListener);
+  if (!visual && palette) posterBody.append(palette);
 
   const overviewAnchors = (overview.nodes || []).map((n) =>
     el("span", {
@@ -1225,8 +1203,17 @@ function buildOverviewSection(data, modal, registerDirectionListener) {
 
   return el(
     "section",
-    { id: "overview", className: "guide-section home-section" },
-    [...overviewAnchors, leftPoster, rightColumn],
+    {
+      id: "overview",
+      className: `guide-section home-section${visual ? " has-visual" : ""}`,
+    },
+    [
+      ...overviewAnchors,
+      posterBody,
+      visual
+        ? el("div", { className: "home-quadrants" }, [visual, palette])
+        : null,
+    ],
   );
 }
 
@@ -2882,20 +2869,6 @@ async function boot() {
   sidebarTitleEl.textContent = data.overview.title;
   mobileTitleEl.textContent = data.overview.title;
 
-  // Prefer crisp SVG light-ground wordmark in sidebar when available
-  const svgLogo = data.assets.logos.find(
-    (l) => l.format === "SVG" && l.previewGround === "light",
-  );
-  if (svgLogo) {
-    sidebarBrandEl.replaceChildren(
-      el("img", {
-        className: "sidebar-logo",
-        src: assetUrl(svgLogo.assetPath),
-        alt: data.overview.title,
-      }),
-    );
-  }
-
   sidebarMetaEl.textContent = [
     data.packageMeta.id,
     data.packageMeta.version ? `v${data.packageMeta.version}` : null,
@@ -2912,6 +2885,15 @@ async function boot() {
   const directionListeners = [];
   const registerDirectionListener = (fn) => directionListeners.push(fn);
   let colorSectionApi = null;
+  bindSiteIdentity(
+    sidebarBrandEl,
+    sidebarTitleEl,
+    "sidebar-logo",
+    data.tokens,
+    "--brand-surface",
+    data.assets.logos,
+    registerDirectionListener,
+  );
 
   function setDirection(dirId) {
     document.documentElement.dataset.direction = dirId;
@@ -2948,7 +2930,6 @@ async function boot() {
   };
 
   // 1. Overview
-  sections.push(buildOverviewSection(data, modal, registerDirectionListener));
   navGroups.essentials.push({ id: "overview", label: "Overview" });
 
   // 2. Logos & Marks
@@ -3024,6 +3005,20 @@ async function boot() {
   if (hasStandards) {
     sections.push(buildStandardsSection(data.standards, modal));
   }
+
+  const shortcuts = [
+    navGroups.chapters[0],
+    navGroups.reference.find((entry) => entry.id === "examples"),
+    ...navGroups.essentials.filter((entry) => entry.id !== "overview"),
+    ...navGroups.chapters.slice(1),
+    ...navGroups.reference.filter((entry) => entry.id !== "examples"),
+    hasStandards ? { id: "standards", label: data.standards.label } : null,
+  ]
+    .filter(Boolean)
+    .slice(0, 4);
+  sections.unshift(
+    buildOverviewSection(data, modal, registerDirectionListener, shortcuts),
+  );
 
   // Render search banner + sections into <main>
   const searchBannerText = el("span");

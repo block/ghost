@@ -3,7 +3,7 @@
 A zero-framework companion tool for [ghost](https://github.com/block/ghost) that compiles any `.ghost/` package into a static, interactive brand guidelines website.
 
 - **Auto-synced:** Re-running `sync` (locally or in CI) rebuilds `generated/` from `.ghost/` without touching custom design work in `theme/` or `site.config.yml`.
-- **Editorial starter design:** Ships a restrained, token-driven starter theme with a full-viewport split-grid Home poster (with adaptive visual quadrants driven strictly by what the package provides), Logo Locker, full-bleed Color Studio with hairline click-to-copy specs and WCAG contrast badges, package-faithful Typography specimens and token tables, an interactive Iconography studio with live axis scrubbers, headline hover source links to the backing `.ghost/` node, structured Do/Don't and Reject/Replace blocks, `requires` cross-links, and sandboxed HTML + image galleries.
+- **Editorial starter design:** Ships a restrained, token-driven starter theme with an overview with the brand identity, guideline shortcuts, and visual samples when the package supplies them, Logo Locker, full-bleed Color Studio with hairline click-to-copy specs and WCAG contrast badges, package-faithful Typography specimens and token tables, an interactive Iconography studio with live axis scrubbers, headline hover source links to the backing `.ghost/` node, structured Do/Don't and Reject/Replace blocks, `requires` cross-links, and sandboxed HTML + image galleries.
 - **AI-customizable without breaking sync:** Includes `skill/SKILL.md` so any coding agent can redesign `theme/` using the brand's own `.ghost/` guidance while keeping every token, asset, and rule bound to `generated/`.
 
 ## Requirements
@@ -122,6 +122,10 @@ jobs:
 ```
 
 This example updates `brand-site/generated/` in the repository. Because pushes made with the default `GITHUB_TOKEN` do not trigger a branch-based GitHub Pages build, publishing to GitHub Pages requires a separate deployment step (for example, uploading `brand-site/` with `actions/upload-pages-artifact` and deploying with `actions/deploy-pages`, as in `.github/workflows/deploy-pages.yml`). Because `brand-site/` is pure static HTML, CSS, JS, and JSON, any static host can also deploy it directly with no build step.
+
+## Updating an Existing Starter Theme
+
+To preview a newer starter, run `init` against the same package in a new output directory. Compare its `theme/` with your existing theme and merge the changes you want. Regular `sync` refreshes generated data and preserves your theme and site config.
 
 ## Customizing the Design with AI
 

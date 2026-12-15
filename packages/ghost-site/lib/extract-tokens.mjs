@@ -89,11 +89,15 @@ export function relativeLuminance(hex) {
 }
 
 export function contrastRatio(hexA, hexB) {
+  return Math.round(measureContrast(hexA, hexB) * 100) / 100;
+}
+
+function measureContrast(hexA, hexB) {
   const lumA = relativeLuminance(hexA);
   const lumB = relativeLuminance(hexB);
   const lighter = Math.max(lumA, lumB);
   const darker = Math.min(lumA, lumB);
-  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 export function wcagGrade(ratio) {
@@ -379,6 +383,7 @@ function mergeCssTokenFiles(cssFiles, packageDir) {
         group: humanizeKey(group),
         groupId: group.toLowerCase(),
         role: cleanKey,
+        themeRoleEligible: true,
         note: `Declared in ${entry.source}`,
       });
     } else if (
@@ -495,6 +500,7 @@ function collectColorSwatchesFromObject(obj, pathParts, swatches, excluded) {
         group: humanizeKey(groupId),
         groupId: slugifyToken([groupId]),
         role: pathParts.join("."),
+        themeRoleEligible: true,
         note: "",
       });
     }
@@ -565,6 +571,7 @@ function collectColorSwatchesFromObject(obj, pathParts, swatches, excluded) {
       group: humanizeKey(groupId),
       groupId: slugifyToken([groupId]),
       role: obj.role || pathParts.join("."),
+      themeRoleEligible: true,
       note: obj.use || obj.note || obj.description || obj.$description || "",
     });
     return;
@@ -1112,134 +1119,86 @@ function resolveSemanticThemeVars(
         regex.test(`${s.id} ${s.name} ${s.role} ${s.groupId}`) && filterFn(s),
     );
 
-  // 1. Background: prefer ground/background (excluding darkBand/ticket/outer/cta)
-  const bgSwatch =
-    byHint(
-      /(^|\.)(ground|background|canvas|page|off-white|parchment)/i,
-      (s) => !/darkband|ticket|outer|cta|button/i.test(s.id),
-    ) ??
-    byHint(
-      /white|paper|cream|ivory/i,
-      (s) => !/darkband|ticket|cta/i.test(s.id),
-    ) ??
-    [...swatches].sort(
-      (a, b) => relativeLuminance(b.hex) - relativeLuminance(a.hex),
-    )[0];
+  const structuredRole = (pattern) =>
+    swatches.find((swatch) => {
+      if (!swatch.themeRoleEligible) return false;
+      const key = swatch.id
+        .split(".")
+        .at(-1)
+        .replace(/^(?:brand|color|doc|theme|palette|semantic)-+/i, "");
+      return (
+        !/^(?:cta|button|ticket|contrast[- ]?pairs?)(?:[. -]|$)/i.test(
+          swatch.id,
+        ) &&
+        (pattern.test(key) ||
+          pattern.test(swatch.id) ||
+          pattern.test(swatch.role))
+      );
+    });
 
-  const bg = bgSwatch?.hex || "#f8f8f6";
-  const bgLum = relativeLuminance(bg);
-  const isDark = bgLum < 0.35;
+  const neutralGrounds = swatches
+    .filter(({ hex }) => {
+      const { r, g, b } = hexToRgb(hex);
+      return Math.max(r, g, b) - Math.min(r, g, b) <= 24;
+    })
+    .sort((a, b) => relativeLuminance(b.hex) - relativeLuminance(a.hex));
+  const bg =
+    structuredRole(
+      /^(?:bg|background|page(?:[ -]background)?|canvas|ground|ground[. -](?:warm[ -])?off[ -]white)$/i,
+    )?.hex ??
+    neutralGrounds.find((s) => /^(?:allowed[ -]?)?backgrounds$/i.test(s.role))
+      ?.hex ??
+    neutralGrounds.find((s) => relativeLuminance(s.hex) >= 0.75)?.hex ??
+    "#f8f8f6";
+  const isDark = bestTextColor(bg, "#000000") === "#ffffff";
 
-  // 2. Surface (cards, panels)
-  const surfaceSwatch = byHint(
-    /(outerbackground|surface|card|panel|secondary)/i,
-    (s) => s.hex !== bg && !/ticketaccent/i.test(s.id),
+  const surface =
+    structuredRole(
+      /^(?:surface|secondary[ -]surface|card|panel|outer[ -]?background)$/i,
+    )?.hex ??
+    (isDark
+      ? shiftHex(bg, 16)
+      : relativeLuminance(bg) > 0.96
+        ? "#f4f4f5"
+        : blendHex(bg, "#ffffff", 0.55));
+
+  const readable = (color, ground, fallback) => {
+    if (color && measureContrast(color, ground) >= 4.5) return color;
+    return fallback && measureContrast(fallback, ground) >= 4.5
+      ? fallback
+      : bestTextColor(ground, "#000000");
+  };
+  const preferredInk = structuredRole(
+    /^(?:foreground|ink|text|body[ -]text)$/i,
+  )?.hex;
+  const ink = readable(preferredInk, bg, isDark ? "#f4f1ea" : "#181818");
+  const muted = byHint(/muted|warm-grey|stone|secondary-text|grey|gray/i)?.hex;
+  const inkMuted = readable(muted || blendHex(ink, bg, 0.42), bg, ink);
+  const surfaceInk = readable(ink, surface);
+  const surfaceMuted = readable(inkMuted, surface, surfaceInk);
+  const hoverFill = blendHex(surface, surfaceInk, 0.07);
+  const surfaceAlt = [surfaceInk, surfaceMuted].every(
+    (color) => measureContrast(color, hoverFill) >= 4.5,
+  )
+    ? hoverFill
+    : surface;
+
+  const borderSwatch = structuredRole(
+    /^(?:border|divider|hairline|stroke|rule)$/i,
   );
-  let surface = surfaceSwatch?.hex;
-  if (!surface) {
-    if (isDark) {
-      surface = shiftHex(bg, 16);
-    } else if (bgLum > 0.96) {
-      // Pure white bg -> crisp off-white surface
-      const graySwatch = byHint(/gray|grey|divider|border/i);
-      surface = graySwatch ? blendHex(bg, graySwatch.hex, 0.35) : "#f4f4f5";
-    } else {
-      // Warm off-white / parchment bg -> subtly lifted warm surface
-      surface = blendHex(bg, "#ffffff", 0.55);
-    }
-  }
-  const surfaceAlt = isDark
-    ? shiftHex(surface, 12)
-    : blendHex(bg, "#000000", 0.045);
+  const border = borderSwatch?.hex || blendHex(bg, ink, 0.14);
 
-  // 3. Ink (primary readable text >= 7 contrast if possible, minimum 4.5)
-  const inkCandidates = swatches
-    .filter((s) =>
-      /foreground|near-black|ink|text|black|espresso/i.test(
-        `${s.id} ${s.name} ${s.role}`,
-      ),
-    )
-    .filter((s) => !/muted|darkband|cta|ticket/i.test(s.id))
-    .sort((a, b) => contrastRatio(b.hex, bg) - contrastRatio(a.hex, bg));
-
-  let ink =
-    inkCandidates.find((s) => contrastRatio(s.hex, bg) >= 7)?.hex ??
-    inkCandidates.find((s) => contrastRatio(s.hex, bg) >= 4.5)?.hex;
-
-  if (!ink) {
-    const highestContrast = [...swatches].sort(
-      (a, b) => contrastRatio(b.hex, bg) - contrastRatio(a.hex, bg),
-    )[0];
-    ink =
-      highestContrast && contrastRatio(highestContrast.hex, bg) >= 7
-        ? highestContrast.hex
-        : isDark
-          ? "#f4f1ea"
-          : "#181818";
-  }
-
-  // 4. Muted Ink (must still meet WCAG AA >= 4.5 against bg and surface)
-  const mutedSwatch = byHint(
-    /muted|warm-grey|stone|secondary-text|grey|gray/i,
-    (s) => !/darkband|border|divider/i.test(s.id),
-  );
-  let inkMuted = mutedSwatch?.hex;
-  if (!inkMuted || contrastRatio(inkMuted, bg) < 4.5) {
-    // Nudge muted ink toward primary ink until contrast >= 4.8
-    let candidate = inkMuted || blendHex(ink, bg, 0.42);
-    for (
-      let step = 0.15;
-      step <= 0.95 && contrastRatio(candidate, bg) < 4.8;
-      step += 0.1
-    ) {
-      candidate = blendHex(candidate, ink, step);
-    }
-    inkMuted = candidate;
-  }
-
-  // 5. Border (word-boundary border/divider first, never text tokens or outerBackground linen)
-  const borderSwatch =
-    byHint(
-      /\b(border|divider|hairline|stroke|rule)\b/i,
-      (s) => s.hex !== bg && s.hex !== ink && !/\btext\b/i.test(s.groupId),
-    ) ??
-    byHint(
-      /\b(gray|grey)\b/i,
-      (s) =>
-        s.hex !== bg &&
-        s.hex !== ink &&
-        !/\btext\b/i.test(s.groupId) &&
-        contrastRatio(s.hex, bg) <= 2.2,
-    );
-  const border = borderSwatch?.hex || blendHex(bg, ink, isDark ? 0.2 : 0.14);
-
-  // 6. Accent / Action color
   const accentSwatch =
-    byHint(
-      /(^|\.)(action|cta\.background|golden|accent|primary|brand)/i,
-      (s) => s.hex !== bg && s.hex !== ink,
-    ) ??
-    swatches.find((s) => colorSaturation(s.hex) > 0.25 && s.hex !== bg) ??
-    null;
-
+    structuredRole(/^(?:action|accent|primary|golden|brand[ -]accent)$/i) ??
+    swatches.find((s) => colorSaturation(s.hex) > 0.25 && s.hex !== bg);
   const accent = accentSwatch?.hex || ink;
+  const accentInk = readable(controls?.cta?.textColor, accent);
 
-  // 7. Guaranteed-readable accent ink (>= 4.5 contrast on accent)
-  let accentInk = controls?.cta?.textColor || null;
-  if (!accentInk || contrastRatio(accentInk, accent) < 4.5) {
-    const darkInk = isDark ? bg : ink;
-    const darkOption =
-      contrastRatio(darkInk, accent) >= 4.5 ? darkInk : "#111111";
-    accentInk = bestTextColor(accent, darkOption, "#ffffff");
-  }
-
-  // 8. Editorial accent (headings / provenance / links readable on bg)
-  const editorialSwatch =
-    byHint(
-      /editorial|oxblood|serif|terracotta|rust/i,
-      (s) => contrastRatio(s.hex, bg) >= 4.5,
-    ) ?? (contrastRatio(accent, bg) >= 4.5 ? { hex: accent } : null);
-  const editorial = editorialSwatch?.hex || ink;
+  const editorialSwatch = structuredRole(
+    /^(?:editorial|oxblood|terracotta|rust)$/i,
+  );
+  const editorial = readable(editorialSwatch?.hex || accent, bg, ink);
+  const surfaceEditorial = readable(editorial, surface, surfaceInk);
 
   // 9. Typography vars (respect direction-specific display entry like `nightDisplay` when active)
   const dirSpecificDisplay =
@@ -1294,6 +1253,13 @@ function resolveSemanticThemeVars(
     "--brand-accent": accent,
     "--brand-accent-ink": accentInk,
     "--brand-editorial": editorial,
+    ...(surfaceInk !== ink && { "--brand-surface-ink": surfaceInk }),
+    ...(surfaceMuted !== inkMuted && {
+      "--brand-surface-ink-muted": surfaceMuted,
+    }),
+    ...(surfaceEditorial !== editorial && {
+      "--brand-surface-editorial": surfaceEditorial,
+    }),
     "--brand-font-display": fontDisplay,
     "--brand-font-body": fontBody,
     "--brand-font-mono": fontMono,
@@ -1495,6 +1461,16 @@ export function extractTokens({
       groups: groupSwatches(dir.swatches, vars["--brand-bg"]),
     };
   });
+
+  // A direction must clear an override inherited from :root when it can reuse
+  // the ordinary foreground. Emit the alias only if some direction needs it.
+  for (const role of ["ink", "ink-muted", "editorial"]) {
+    const key = `--brand-surface-${role}`;
+    const styles = Object.values(byDirection);
+    if (styles.some((vars) => key in vars)) {
+      for (const vars of styles) vars[key] ??= vars[`--brand-${role}`];
+    }
+  }
 
   const defaultDirId = directions[0].id;
   const defaultVars = byDirection[defaultDirId];

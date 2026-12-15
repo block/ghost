@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runInit, startServer } from "../ghost-site.mjs";
+import { contrastRatio } from "../lib/extract-tokens.mjs";
 
 const TEMP_DIRS: string[] = [];
 
@@ -653,6 +654,211 @@ describe.skipIf(SHOULD_SKIP)("ghost-site real browser smoke test", () => {
         sameAfterWeightWhileFilled: true,
       });
 
+      expect(cdp.pageErrors).toEqual([]);
+    } finally {
+      await browser.close();
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }, 30_000);
+
+  it("keeps the overview and navigation readable when page and sidebar grounds differ", async () => {
+    const packageDir = makeTempDir("ghost-site-layout-pkg-");
+    const outDir = makeTempDir("ghost-site-layout-out-");
+    const profileDir = makeTempDir("ghost-site-layout-profile-");
+    const materials = path.join(packageDir, "materials");
+    for (const dir of ["logos", "captures/product", "examples/editorial"]) {
+      fs.mkdirSync(path.join(materials, dir), { recursive: true });
+    }
+    fs.writeFileSync(
+      path.join(packageDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: northwood\ncover: brand\n",
+    );
+    fs.writeFileSync(
+      path.join(packageDir, "brand.md"),
+      "---\nfor: brand\n---\n# Northwood\n\nWe make useful objects for everyday work.\n",
+    );
+    fs.writeFileSync(
+      path.join(materials, "tokens.json"),
+      JSON.stringify({
+        directions: {
+          night: {
+            palette: {
+              background: "#121212",
+              surface: "#eeeeee",
+              accent: "#6688a0",
+            },
+          },
+          day: {
+            palette: {
+              background: "#888888",
+              surface: "#252525",
+              accent: "#3366ff",
+            },
+          },
+        },
+      }),
+    );
+    for (const [name, paint] of [
+      ["wordmark-a", "rgb(0, 0, 0)"],
+      ["wordmark-b", "white"],
+    ]) {
+      fs.writeFileSync(
+        path.join(materials, "logos", `${name}.svg`),
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 25"><rect width="104" height="25" fill="${paint}"/></svg>`,
+      );
+    }
+    const wideImage = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAKAAAAAoCAIAAAD2TmbPAAAAeklEQVR4nO3RAQkAIBDAwE9hHntZ3hQijIMLMNisfQib7wU8ZXCcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEGxxkcZ3CcwXEXFNtqLS90Y5kAAAAASUVORK5CYII=",
+      "base64",
+    );
+    fs.writeFileSync(
+      path.join(materials, "captures/product/calendar.png"),
+      wideImage,
+    );
+    fs.writeFileSync(
+      path.join(materials, "examples/editorial/workshop.png"),
+      wideImage,
+    );
+
+    await runInit({ packageDir, outDir });
+    const { server, port } = await startServer({ outDir, port: 0 });
+    const browser = await launchBrowser(CHROME_BIN as string, profileDir);
+    try {
+      const { cdp } = browser;
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1280,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
+      await cdp.send("Page.navigate", {
+        url: `http://127.0.0.1:${port}/theme/`,
+      });
+      await cdp.waitFor(`document.querySelector("#overview .home-wordmark")?.complete &&
+        document.querySelector(".home-photo-tile img")?.naturalWidth === 160`);
+      const readAppearance = () =>
+        cdp.evaluate<{
+          overview: string;
+          sidebar: string;
+          canvas: string;
+          surface: string;
+          ink: string;
+          muted: string;
+          link: string;
+          active: string;
+          placeholder: string;
+        }>(`(() => {
+        const hex = (color) => "#" + color.match(/\\d+/g)
+          .slice(0, 3).map((channel) => Number(channel).toString(16).padStart(2, "0")).join("");
+        const style = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo);
+        return {
+          overview: document.querySelector(".home-wordmark").getAttribute("src"),
+          sidebar: document.querySelector(".sidebar-logo").getAttribute("src"),
+          canvas: hex(getComputedStyle(document.body).backgroundColor),
+          surface: hex(style(".sidebar").backgroundColor),
+          ink: hex(style(".home-statement").color),
+          muted: hex(style(".sidebar-meta").color),
+          link: hex(style('.nav-link[href="#color"]').color),
+          active: hex(style('.nav-link[href="#overview"]').color),
+          placeholder: hex(style(".sidebar-search", "::placeholder").color),
+        };
+      })()`);
+      const night = await readAppearance();
+      expect(night.overview).toContain("wordmark-b.svg");
+      expect(night.sidebar).toContain("wordmark-a.svg");
+      await cdp.evaluate(`[...document.querySelectorAll(".sidebar .direction-btn")].find(
+        (button) => button.textContent === "Day"
+      ).click()`);
+      await cdp.waitFor(`document.documentElement.dataset.direction === "day" &&
+        document.querySelector(".home-wordmark").getAttribute("src").endsWith("wordmark-a.svg") &&
+        getComputedStyle(document.body).backgroundColor === "rgb(136, 136, 136)"`);
+      const day = await readAppearance();
+      expect(day.sidebar).toContain("wordmark-b.svg");
+      expect(
+        await cdp.evaluate(`(() => {
+        const canvasChip = document.querySelector('.home-color-chip[aria-label="Copy Background #888888"]');
+        return canvasChip?.classList.contains("home-color-chip--outlined") &&
+          getComputedStyle(canvasChip).borderTopColor !== getComputedStyle(document.body).backgroundColor;
+      })()`),
+      ).toBe(true);
+
+      for (const styles of [night, day]) {
+        for (const role of ["ink", "active", "placeholder"] as const) {
+          expect(
+            contrastRatio(styles[role], styles.canvas),
+            `${role}, ${JSON.stringify(styles)}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const text of [styles.muted, styles.link]) {
+          expect(contrastRatio(text, styles.surface)).toBeGreaterThanOrEqual(
+            4.5,
+          );
+        }
+      }
+      expect(
+        await cdp.evaluate(
+          `document.querySelector(".home-photo-tile img").getAttribute("src")`,
+        ),
+      ).toContain("workshop.png");
+      expect(
+        await cdp.evaluate(
+          `getComputedStyle(document.querySelector(".home-photo-tile img")).objectFit`,
+        ),
+      ).toBe("contain");
+      expect(
+        await cdp.evaluate(`(() => {
+        const preview = document.querySelector(".home-photo-tile");
+        preview.focus();
+        return document.activeElement === preview;
+      })()`),
+      ).toBe(true);
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: " ",
+        code: "Space",
+        text: " ",
+        windowsVirtualKeyCode: 32,
+      });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: " ",
+        code: "Space",
+        windowsVirtualKeyCode: 32,
+      });
+      await cdp.waitFor(`document.getElementById("media-modal").open`, 2000);
+      expect(
+        await cdp.evaluate(
+          `document.querySelector("#media-modal img").getAttribute("src")`,
+        ),
+      ).toContain("workshop.png");
+      await cdp.evaluate(
+        `document.getElementById("media-modal").close(); window.scrollTo(0, 0)`,
+      );
+
+      for (const width of [1280, 390]) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width,
+          height: 800,
+          deviceScaleFactor: 1,
+          mobile: width === 390,
+        });
+        expect(
+          await cdp.evaluate(`(() => {
+          const shortcut = document.querySelector(".home-chapter-pill");
+          const heading = document.querySelector("#overview h1");
+          const media = document.querySelector(".home-quadrants");
+          return document.documentElement.scrollWidth <= innerWidth &&
+            heading.getBoundingClientRect().top < innerHeight / 2 &&
+            shortcut.getBoundingClientRect().bottom < innerHeight &&
+            (media.getBoundingClientRect().top > shortcut.getBoundingClientRect().top) === (innerWidth < 1080) &&
+            [...document.querySelectorAll(".home-chapter-pill")].every(link => document.querySelector(link.hash));
+        })()`),
+        ).toBe(true);
+      }
       expect(cdp.pageErrors).toEqual([]);
     } finally {
       await browser.close();

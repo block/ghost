@@ -13,7 +13,7 @@ import {
   sanitizeHtmlExample,
   sanitizeSvgDocument,
 } from "../lib/extract-assets.mjs";
-import { extractTokens } from "../lib/extract-tokens.mjs";
+import { contrastRatio, extractTokens } from "../lib/extract-tokens.mjs";
 import { renderStarterTheme } from "./render-harness.js";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -335,6 +335,91 @@ describe("ghost-site compiler and CLI", () => {
     const coreChip = chips.find((a) => a.href === "#node-core-overview");
     expect(coreChip).toBeTruthy();
     expect(document.getElementById("node-core-overview")).toBeTruthy();
+    expect(document.querySelector(".home-quadrants")).toBeNull();
+    const shortcut = document.querySelector(".home-chapter-pill");
+    expect(shortcut?.getAttribute("href")).toBe("#kind-foundation");
+    expect(document.getElementById("kind-foundation")).toBeTruthy();
+
+    const materials = path.join(brandPkg, "materials");
+    fs.mkdirSync(materials);
+    fs.writeFileSync(
+      path.join(materials, "icons.json"),
+      JSON.stringify({
+        mode: "variable-font",
+        fontFamily: "sans-serif",
+        glyphs: ["+", "−", "×", "÷"].map((glyph, i) => ({
+          id: `math-${i}`,
+          glyph,
+        })),
+      }),
+    );
+    const withIcons = await compilePackage({
+      packageDir: brandPkg,
+      universalDir: universalPkg,
+      outDir,
+    });
+    const iconView = await renderStarterTheme(withIcons.brandData);
+    expect(
+      iconView.document.querySelector(".home-icon-cell")?.textContent,
+    ).toBe("+");
+  });
+
+  it("keeps reference colors and prose out of explicit site color roles", async () => {
+    const packageDir = makeTempDir("ghost-site-role-pkg-");
+    const outDir = makeTempDir("ghost-site-role-out-");
+    const materials = path.join(packageDir, "materials");
+    fs.mkdirSync(materials);
+    fs.writeFileSync(
+      path.join(packageDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: role-test\ncover: brand\n",
+    );
+    const brandPath = path.join(packageDir, "brand.md");
+    fs.writeFileSync(
+      brandPath,
+      "---\nfor: brand\n---\n# Role Test\n\nBackground #000000.\nAccent #004bff.\n",
+    );
+    const prose = await compilePackage({ packageDir, outDir });
+    expect(prose.brandData.tokens.themeVars.default).toMatchObject({
+      "--brand-bg": "#f8f8f6",
+      "--brand-accent": "#004bff",
+    });
+
+    const backgrounds = ["#000000", "#191919", "#ffffff", "#004bff"];
+    const tokenPath = path.join(materials, "tokens.json");
+    const writeTokens = () =>
+      fs.writeFileSync(
+        tokenPath,
+        JSON.stringify({
+          color: {
+            brand: {
+              blue: { hex: "#004bff", role: "Accent fill on accent surfaces." },
+            },
+            backgrounds,
+            contrastPairs: [{ background: "#000000", text: "#ffffff" }],
+          },
+        }),
+      );
+    writeTokens();
+    const { brandData, cssPath } = await compilePackage({ packageDir, outDir });
+    const vars = brandData.tokens.themeVars.default;
+    expect(vars).toMatchObject({
+      "--brand-bg": "#ffffff",
+      "--brand-surface": "#f4f4f5",
+      "--brand-accent": "#004bff",
+    });
+    const values = brandData.tokens.directions[0].groups.flatMap((group) =>
+      group.swatches.map((swatch) => swatch.hex),
+    );
+    expect(values).toEqual(expect.arrayContaining(backgrounds));
+    const css = fs.readFileSync(cssPath, "utf8");
+    for (const [key, value] of Object.entries(vars)) {
+      expect(css).toContain(`${key}: ${value};`);
+    }
+
+    backgrounds.reverse();
+    writeTokens();
+    const reordered = await compilePackage({ packageDir, outDir });
+    expect(reordered.brandData.tokens.themeVars.default).toEqual(vars);
   });
 
   it("extracts multi-direction palettes, HTML examples, and bundled fonts from JSON tokens", async () => {
@@ -368,6 +453,7 @@ describe("ghost-site compiler and CLI", () => {
             label: "Night",
             palette: {
               background: "#0a0a0a",
+              outerBackground: "#f7f1e6",
               foreground: "#f4f1ea",
               accent: "#c8f43a",
             },
@@ -414,6 +500,21 @@ describe("ghost-site compiler and CLI", () => {
       "day",
       "night",
     ]);
+    const { day, night } = brandData.tokens.themeVars.byDirection;
+    expect(day["--brand-bg"]).toBe("#f7f1e6");
+    expect(night["--brand-bg"]).toBe("#0a0a0a");
+    expect(night["--brand-surface"]).toBe("#f7f1e6");
+    for (const ground of [
+      night["--brand-surface"],
+      night["--brand-surface-alt"],
+    ]) {
+      expect(
+        contrastRatio(night["--brand-surface-ink"], ground),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(night["--brand-surface-ink-muted"], ground),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
     expect(tokensCss).toContain('[data-direction="day"]');
     expect(tokensCss).toContain('[data-direction="night"]');
     expect(brandData.assets.examples.html).toHaveLength(2);

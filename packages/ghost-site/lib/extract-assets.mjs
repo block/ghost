@@ -685,27 +685,53 @@ function extractFontProseHints(nodes) {
   return hints;
 }
 
+function normalizeLogoPaint(value) {
+  const paint = value.trim().toLowerCase();
+  if (paint === "black") return "#000000";
+  if (paint === "white") return "#ffffff";
+  const rgb = paint.match(
+    /^rgb\(\s*(\d{1,3})[, ]+\s*(\d{1,3})[, ]+\s*(\d{1,3})\s*\)$/,
+  );
+  if (rgb && rgb.slice(1).every((channel) => Number(channel) <= 255)) {
+    return `#${rgb
+      .slice(1)
+      .map((channel) => Number(channel).toString(16).padStart(2, "0"))
+      .join("")}`;
+  }
+  return normalizeHex(paint);
+}
+
 function inferSvgColorway(absPath, allowedRoot) {
   try {
     const realPath = resolveContainedRealFile(absPath, allowedRoot);
     if (!realPath) return { colorway: "unknown", previewGround: "light" };
     const svg = fs.readFileSync(realPath, "utf8");
-    const hexes = [];
-    const attrRe = /(?:fill|stroke)\s*=\s*["'](#[0-9a-fA-F]{3,6})["']/gi;
-    for (const m of svg.matchAll(attrRe)) {
-      const norm = normalizeHex(m[1]);
-      if (norm) hexes.push(norm);
+    const paints = [
+      ...Array.from(
+        svg.matchAll(/\b(?:fill|stroke)\s*=\s*["']([^"']+)["']/gi),
+        (m) => m[1],
+      ),
+      ...Array.from(
+        svg.matchAll(/\b(?:fill|stroke)\s*:\s*([^;'"<>]+)/gi),
+        (m) => m[1],
+      ),
+    ].filter((paint) => paint.trim().toLowerCase() !== "none");
+    const colors = paints.map(normalizeLogoPaint);
+    if (!colors.length || colors.some((color) => !color)) {
+      return { colorway: "unknown", previewGround: "light" };
     }
-    const styleRe = /(?:fill|stroke)\s*:\s*(#[0-9a-fA-F]{3,6})/gi;
-    for (const m of svg.matchAll(styleRe)) {
-      const norm = normalizeHex(m[1]);
-      if (norm) hexes.push(norm);
-    }
-    if (hexes.length === 0) return { colorway: "dark", previewGround: "light" };
+    const solid = colors.every((color) => color === colors[0])
+      ? colors[0]
+      : null;
     const avgLum =
-      hexes.reduce((sum, h) => sum + relativeLuminance(h), 0) / hexes.length;
-    if (avgLum >= 0.72) return { colorway: "light", previewGround: "dark" };
-    return { colorway: "dark", previewGround: "light" };
+      colors.reduce((sum, color) => sum + relativeLuminance(color), 0) /
+      colors.length;
+    const light = avgLum >= 0.72;
+    return {
+      colorway: light ? "light" : "dark",
+      previewGround: light ? "dark" : "light",
+      inkLuminance: solid ? relativeLuminance(solid) : null,
+    };
   } catch {
     return { colorway: "unknown", previewGround: "light" };
   }
@@ -804,6 +830,7 @@ function discoverAssetCacheManifests(allFiles, packageDir) {
             item.id ||
             humanizeKey(path.basename(localFile, path.extname(localFile))),
           kind: String(item.kind || item.role || "").toLowerCase(),
+          role: String(item.role || "").toLowerCase(),
           variant: item.variant || item.colorway || "",
           note: item.note || item.usage || item.description || "",
           fromManifest: f.relPath,
@@ -1207,6 +1234,10 @@ export function extractAssets({
       sizeBytes: copied.sizeBytes,
       colorway: presentation.colorway,
       previewGround: presentation.previewGround,
+      ...(manifestMeta?.role && { role: manifestMeta.role }),
+      ...(presentation.inkLuminance !== undefined && {
+        inkLuminance: presentation.inkLuminance,
+      }),
       note: manifestMeta?.note || "",
     });
   }
