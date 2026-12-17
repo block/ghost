@@ -892,7 +892,7 @@ describe.skipIf(SHOULD_SKIP)("ghost-site real browser smoke test", () => {
     );
     fs.writeFileSync(
       path.join(pkgDir, "materials/logos/mark.svg"),
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svgXss=1"><script>window.__svgXss=2</script><style>body{background:rgb(255,0,0)!important}</style><path d="M2 2h20v20H2z"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svgXss=1"><script>window.__svgXss=2</script><style media="screen">@media (min-width: 1px){.mark{fill:#1769aa;position:fixed}} @media (max-width: 0px){.mark{fill:red}}</style><style media="print">.mark{fill:blue}</style><path class="mark" d="M2 2h20v20H2z"/></svg>',
     );
     fs.writeFileSync(
       path.join(pkgDir, "materials/icons/star.svg"),
@@ -969,17 +969,23 @@ describe.skipIf(SHOULD_SKIP)("ghost-site real browser smoke test", () => {
 
       const svgResult = await cdp.evaluate<{
         xssRan: boolean;
-        hasDangerousChild: boolean;
-        hasPath: boolean;
-      }>(`({
-        xssRan: Boolean(window.__svgXss),
-        hasDangerousChild: Boolean(document.querySelector("script, style")),
-        hasPath: Boolean(document.querySelector("path")),
-      })`);
+        hasScript: boolean;
+        pathFill: string;
+        pathPosition: string;
+      }>(`(() => {
+        const style = getComputedStyle(document.querySelector("path"));
+        return {
+          xssRan: Boolean(window.__svgXss),
+          hasScript: Boolean(document.querySelector("script")),
+          pathFill: style.fill,
+          pathPosition: style.position,
+        };
+      })()`);
       expect(svgResult).toEqual({
         xssRan: false,
-        hasDangerousChild: false,
-        hasPath: true,
+        hasScript: false,
+        pathFill: "rgb(23, 105, 170)",
+        pathPosition: "static",
       });
 
       // 3. Open guideline theme and verify inline SVG <style> / unsafe style cannot restyle document

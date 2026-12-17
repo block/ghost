@@ -56,6 +56,8 @@ node packages/ghost-site/ghost-site.mjs sync --out ./brand-site
 
 `sync` writes repeatable output: unchanged inputs produce byte-identical files in `generated/`. Each run builds into a sibling temporary directory, then moves the old `generated/` aside before installing the new one, so build errors leave the previous output intact (the replacement itself takes two steps). Copied HTML examples are sanitized before writing and include a `script-src 'none'` Content-Security-Policy `<meta>` tag; `ghost-site serve` also adds the matching HTTP header, and the starter theme renders them inside `sandbox=""` iframes.
 
+Copied SVG files retain supported presentation rules, such as fill and stroke, from embedded stylesheets, including rules inside media queries. Stylesheets in copied SVGs cannot import CSS or reference external assets. SVGs embedded inline in a page omit stylesheets.
+
 ## `site.config.yml` Reference
 
 ```yaml

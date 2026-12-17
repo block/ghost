@@ -1545,7 +1545,7 @@ describe("ghost-site compiler and CLI", () => {
     );
   });
 
-  it("sanitizes all copied SVG assets, strips <style> and unsafe inline style properties, and serves SVGs with CSP", async () => {
+  it("keeps safe stylesheets in copied SVGs, strips them from inline SVGs, and serves SVG files with CSP", async () => {
     const pkgDir = makeTempDir("ghost-site-svg-sanitize-pkg-");
     const outDir = makeTempDir("ghost-site-svg-sanitize-out-");
     fs.mkdirSync(path.join(pkgDir, "materials/logos"), { recursive: true });
@@ -1563,10 +1563,10 @@ describe("ghost-site compiler and CLI", () => {
       path.join(pkgDir, "materials/logos/mark.svg"),
       [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svg=1">',
-        "  <style>body { background: red !important; }</style>",
+        '  <style>@import "https://example.com/asset.css"; .mark { fill: #1769aa; stroke: url(#paint); position: fixed; } .external { fill: url("https://example.com/paint.svg#x"); }</style>',
         "  <script>window.__svgScript = 1;</script>",
         '  <a href="javascript:alert(1)"><rect width="24" height="24"/></a>',
-        '  <path title=">" onclick="alert(2)" style="fill: #1b4965; position: fixed; inset: 0; z-index: 9999; stroke-width: 2" d="M2 2h20v20H2z"/>',
+        '  <path class="mark" title=">" onclick="alert(2)" style="fill: #1b4965; position: fixed; inset: 0; z-index: 9999; stroke-width: 2" d="M2 2h20v20H2z"/>',
         "</svg>",
       ].join("\n"),
     );
@@ -1574,8 +1574,8 @@ describe("ghost-site compiler and CLI", () => {
       path.join(pkgDir, "materials/icons/star.svg"),
       [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">',
-        "  <style>body { display: none !important; }</style>",
-        '  <path style="fill: none; stroke: #111111; position: fixed; z-index: 9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/>',
+        "  <style><![CDATA[.star { stroke-width: 2; display: none; }]]></style>",
+        '  <path class="star" style="fill: none; stroke: #111111; position: fixed; z-index: 9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/>',
         "</svg>",
       ].join("\n"),
     );
@@ -1597,9 +1597,11 @@ describe("ghost-site compiler and CLI", () => {
       path.join(outDir, "generated/assets/logos/mark.svg"),
       "utf8",
     );
-    expect(copiedLogo).not.toMatch(
-      /<script|<style|onload|onclick|javascript:/i,
+    expect(copiedLogo).toContain(
+      "<style>.mark{fill:#1769aa;stroke:url(#paint)}</style>",
     );
+    expect(copiedLogo).not.toMatch(/<script|onload|onclick|javascript:/i);
+    expect(copiedLogo).not.toMatch(/@import|example\.com|\.external/i);
     expect(copiedLogo).not.toContain("position");
     expect(copiedLogo).not.toContain("z-index");
     expect(copiedLogo).toContain("fill: #1b4965");
@@ -1609,7 +1611,8 @@ describe("ghost-site compiler and CLI", () => {
       path.join(outDir, "generated/assets/icons/star.svg"),
       "utf8",
     );
-    expect(copiedIcon).not.toMatch(/<style|position|z-index/i);
+    expect(copiedIcon).toContain("<style>.star{stroke-width:2}</style>");
+    expect(copiedIcon).not.toMatch(/display|position|z-index/i);
 
     const inlineIcon = result.brandData.assets.icons.items[0]?.svg || "";
     expect(inlineIcon).not.toMatch(/<style|position|z-index/i);
