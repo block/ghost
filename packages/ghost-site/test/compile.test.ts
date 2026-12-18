@@ -13,7 +13,7 @@ import {
   sanitizeHtmlExample,
   sanitizeSvgDocument,
 } from "../lib/extract-assets.mjs";
-import { extractTokens } from "../lib/extract-tokens.mjs";
+import { contrastRatio, extractTokens } from "../lib/extract-tokens.mjs";
 import { renderStarterTheme } from "./render-harness.js";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -335,6 +335,91 @@ describe("ghost-site compiler and CLI", () => {
     const coreChip = chips.find((a) => a.href === "#node-core-overview");
     expect(coreChip).toBeTruthy();
     expect(document.getElementById("node-core-overview")).toBeTruthy();
+    expect(document.querySelector(".home-quadrants")).toBeNull();
+    const shortcut = document.querySelector(".home-chapter-pill");
+    expect(shortcut?.getAttribute("href")).toBe("#kind-foundation");
+    expect(document.getElementById("kind-foundation")).toBeTruthy();
+
+    const materials = path.join(brandPkg, "materials");
+    fs.mkdirSync(materials);
+    fs.writeFileSync(
+      path.join(materials, "icons.json"),
+      JSON.stringify({
+        mode: "variable-font",
+        fontFamily: "sans-serif",
+        glyphs: ["+", "−", "×", "÷"].map((glyph, i) => ({
+          id: `math-${i}`,
+          glyph,
+        })),
+      }),
+    );
+    const withIcons = await compilePackage({
+      packageDir: brandPkg,
+      universalDir: universalPkg,
+      outDir,
+    });
+    const iconView = await renderStarterTheme(withIcons.brandData);
+    expect(
+      iconView.document.querySelector(".home-icon-cell")?.textContent,
+    ).toBe("+");
+  });
+
+  it("keeps reference colors and prose out of explicit site color roles", async () => {
+    const packageDir = makeTempDir("ghost-site-role-pkg-");
+    const outDir = makeTempDir("ghost-site-role-out-");
+    const materials = path.join(packageDir, "materials");
+    fs.mkdirSync(materials);
+    fs.writeFileSync(
+      path.join(packageDir, "manifest.yml"),
+      "schema: ghost.package/v1\nid: role-test\ncover: brand\n",
+    );
+    const brandPath = path.join(packageDir, "brand.md");
+    fs.writeFileSync(
+      brandPath,
+      "---\nfor: brand\n---\n# Role Test\n\nBackground #000000.\nAccent #004bff.\n",
+    );
+    const prose = await compilePackage({ packageDir, outDir });
+    expect(prose.brandData.tokens.themeVars.default).toMatchObject({
+      "--brand-bg": "#f8f8f6",
+      "--brand-accent": "#004bff",
+    });
+
+    const backgrounds = ["#000000", "#191919", "#ffffff", "#004bff"];
+    const tokenPath = path.join(materials, "tokens.json");
+    const writeTokens = () =>
+      fs.writeFileSync(
+        tokenPath,
+        JSON.stringify({
+          color: {
+            brand: {
+              blue: { hex: "#004bff", role: "Accent fill on accent surfaces." },
+            },
+            backgrounds,
+            contrastPairs: [{ background: "#000000", text: "#ffffff" }],
+          },
+        }),
+      );
+    writeTokens();
+    const { brandData, cssPath } = await compilePackage({ packageDir, outDir });
+    const vars = brandData.tokens.themeVars.default;
+    expect(vars).toMatchObject({
+      "--brand-bg": "#ffffff",
+      "--brand-surface": "#f4f4f5",
+      "--brand-accent": "#004bff",
+    });
+    const values = brandData.tokens.directions[0].groups.flatMap((group) =>
+      group.swatches.map((swatch) => swatch.hex),
+    );
+    expect(values).toEqual(expect.arrayContaining(backgrounds));
+    const css = fs.readFileSync(cssPath, "utf8");
+    for (const [key, value] of Object.entries(vars)) {
+      expect(css).toContain(`${key}: ${value};`);
+    }
+
+    backgrounds.reverse();
+    writeTokens();
+    const reordered = await compilePackage({ packageDir, outDir });
+    expect(reordered.brandData.tokens.themeVars.default).toEqual(vars);
   });
 
   it("extracts multi-direction palettes, HTML examples, and bundled fonts from JSON tokens", async () => {
@@ -368,6 +453,7 @@ describe("ghost-site compiler and CLI", () => {
             label: "Night",
             palette: {
               background: "#0a0a0a",
+              outerBackground: "#f7f1e6",
               foreground: "#f4f1ea",
               accent: "#c8f43a",
             },
@@ -414,6 +500,21 @@ describe("ghost-site compiler and CLI", () => {
       "day",
       "night",
     ]);
+    const { day, night } = brandData.tokens.themeVars.byDirection;
+    expect(day["--brand-bg"]).toBe("#f7f1e6");
+    expect(night["--brand-bg"]).toBe("#0a0a0a");
+    expect(night["--brand-surface"]).toBe("#f7f1e6");
+    for (const ground of [
+      night["--brand-surface"],
+      night["--brand-surface-alt"],
+    ]) {
+      expect(
+        contrastRatio(night["--brand-surface-ink"], ground),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(night["--brand-surface-ink-muted"], ground),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
     expect(tokensCss).toContain('[data-direction="day"]');
     expect(tokensCss).toContain('[data-direction="night"]');
     expect(brandData.assets.examples.html).toHaveLength(2);
@@ -1444,7 +1545,7 @@ describe("ghost-site compiler and CLI", () => {
     );
   });
 
-  it("sanitizes all copied SVG assets, strips <style> and unsafe inline style properties, and serves SVGs with CSP", async () => {
+  it("keeps safe stylesheets in copied SVGs, strips them from inline SVGs, and serves SVG files with CSP", async () => {
     const pkgDir = makeTempDir("ghost-site-svg-sanitize-pkg-");
     const outDir = makeTempDir("ghost-site-svg-sanitize-out-");
     fs.mkdirSync(path.join(pkgDir, "materials/logos"), { recursive: true });
@@ -1462,10 +1563,10 @@ describe("ghost-site compiler and CLI", () => {
       path.join(pkgDir, "materials/logos/mark.svg"),
       [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="window.__svg=1">',
-        "  <style>body { background: red !important; }</style>",
+        '  <style>@import "https://example.com/asset.css"; .mark { fill: #1769aa; stroke: url(#paint); position: fixed; } .external { fill: url("https://example.com/paint.svg#x"); }</style>',
         "  <script>window.__svgScript = 1;</script>",
         '  <a href="javascript:alert(1)"><rect width="24" height="24"/></a>',
-        '  <path title=">" onclick="alert(2)" style="fill: #1b4965; position: fixed; inset: 0; z-index: 9999; stroke-width: 2" d="M2 2h20v20H2z"/>',
+        '  <path class="mark" title=">" onclick="alert(2)" style="fill: #1b4965; position: fixed; inset: 0; z-index: 9999; stroke-width: 2" d="M2 2h20v20H2z"/>',
         "</svg>",
       ].join("\n"),
     );
@@ -1473,8 +1574,8 @@ describe("ghost-site compiler and CLI", () => {
       path.join(pkgDir, "materials/icons/star.svg"),
       [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">',
-        "  <style>body { display: none !important; }</style>",
-        '  <path style="fill: none; stroke: #111111; position: fixed; z-index: 9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/>',
+        "  <style><![CDATA[.star { stroke-width: 2; display: none; }]]></style>",
+        '  <path class="star" style="fill: none; stroke: #111111; position: fixed; z-index: 9999" d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/>',
         "</svg>",
       ].join("\n"),
     );
@@ -1496,9 +1597,11 @@ describe("ghost-site compiler and CLI", () => {
       path.join(outDir, "generated/assets/logos/mark.svg"),
       "utf8",
     );
-    expect(copiedLogo).not.toMatch(
-      /<script|<style|onload|onclick|javascript:/i,
+    expect(copiedLogo).toContain(
+      "<style>.mark{fill:#1769aa;stroke:url(#paint)}</style>",
     );
+    expect(copiedLogo).not.toMatch(/<script|onload|onclick|javascript:/i);
+    expect(copiedLogo).not.toMatch(/@import|example\.com|\.external/i);
     expect(copiedLogo).not.toContain("position");
     expect(copiedLogo).not.toContain("z-index");
     expect(copiedLogo).toContain("fill: #1b4965");
@@ -1508,7 +1611,8 @@ describe("ghost-site compiler and CLI", () => {
       path.join(outDir, "generated/assets/icons/star.svg"),
       "utf8",
     );
-    expect(copiedIcon).not.toMatch(/<style|position|z-index/i);
+    expect(copiedIcon).toContain("<style>.star{stroke-width:2}</style>");
+    expect(copiedIcon).not.toMatch(/display|position|z-index/i);
 
     const inlineIcon = result.brandData.assets.icons.items[0]?.svg || "";
     expect(inlineIcon).not.toMatch(/<style|position|z-index/i);

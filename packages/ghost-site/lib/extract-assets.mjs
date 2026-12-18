@@ -9,6 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { find, generate, parse as parseCss } from "css-tree";
 import {
   parse as parseHtml,
   parseFragment as parseHtmlFragment,
@@ -287,9 +288,70 @@ function sanitizeSvgStyleAttr(rawStyle) {
   return safeDecls.join("; ");
 }
 
+function sanitizeSvgCssRule(rule) {
+  if (rule.type === "Atrule") {
+    if (
+      rule.name.toLowerCase() !== "media" ||
+      rule.prelude?.children?.first?.type !== "MediaQueryList" ||
+      find(rule.prelude, (part) => part.type === "Raw") ||
+      !rule.block
+    ) {
+      return false;
+    }
+    rule.block.children = rule.block.children.filter(sanitizeSvgCssRule);
+    return !rule.block.children.isEmpty;
+  }
+  if (rule.type !== "Rule" || rule.prelude.type !== "SelectorList") {
+    return false;
+  }
+  rule.block.children = rule.block.children.filter((declaration) => {
+    if (
+      declaration.type !== "Declaration" ||
+      !SAFE_SVG_STYLE_PROPS.has(declaration.property.toLowerCase())
+    ) {
+      return false;
+    }
+    return !find(declaration.value, (part) => {
+      if (part.type === "Raw") return true;
+      if (part.type === "Url") return !LOCAL_FRAGMENT_RE.test(part.value);
+      if (part.type === "Function") {
+        return !/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix|calc|min|max|clamp)$/i.test(
+          part.name,
+        );
+      }
+      return false;
+    });
+  });
+  return !rule.block.children.isEmpty;
+}
+
+function sanitizeSvgStylesheet(node) {
+  const type = node.attrs.find((attr) => getFullAttrName(attr) === "type");
+  if (type && type.value.trim().toLowerCase() !== "text/css") return false;
+
+  const css = node.childNodes
+    .filter((child) => child.nodeName === "#text")
+    .map((child) => child.value)
+    .join("");
+  const stylesheet = parseCss(css);
+  stylesheet.children = stylesheet.children.filter(sanitizeSvgCssRule);
+  const safeCss = generate(stylesheet);
+  if (!safeCss) return false;
+  node.attrs = node.attrs.filter((attr) => getFullAttrName(attr) === "media");
+  node.childNodes = [{ nodeName: "#text", value: safeCss }];
+  return true;
+}
+
 function sanitizeSvgNode(node, state) {
   if (!node?.tagName) return false;
   const lowerTag = node.tagName.toLowerCase();
+  if (lowerTag === "style") {
+    return (
+      state.standalone &&
+      node.namespaceURI === SVG_NS &&
+      sanitizeSvgStylesheet(node)
+    );
+  }
   if (!ALLOWED_SVG_ELEMENTS.has(lowerTag)) return false;
 
   const cleanAttrs = [];
@@ -387,11 +449,11 @@ function serializeSvgXmlNode(node, isRoot, usesXlink) {
 
 /**
  * Parse and sanitize an SVG document using parse5's foreign-content parser
- * and re-serialize it as clean XML. Strips <script>, <style>, <foreignObject>,
- * SMIL animation elements, event handlers, external references, and unsafe
- * inline style declarations.
+ * and re-serialize it as clean XML. Only standalone assets retain sanitized
+ * stylesheets. All uses strip scripts, foreign objects, animation elements,
+ * event handlers, external references, and unsafe inline styles.
  */
-export function sanitizeSvgDocument(raw) {
+export function sanitizeSvgDocument(raw, { standalone = false } = {}) {
   if (!raw || typeof raw !== "string") return null;
   const frag = parseHtmlFragment(raw);
   const findSvg = (nodes) => {
@@ -405,7 +467,7 @@ export function sanitizeSvgDocument(raw) {
   const svgNode = findSvg(frag.childNodes);
   if (!svgNode) return null;
 
-  const state = { usesXlink: false };
+  const state = { usesXlink: false, standalone };
   sanitizeSvgNode(svgNode, state);
   return serializeSvgXmlNode(svgNode, true, state.usesXlink);
 }
@@ -637,7 +699,7 @@ function writeSanitizedSvgAsset(realPath, assetRelPath, generatedDir) {
   );
   const raw = fs.readFileSync(realPath, "utf8");
   const sanitized =
-    sanitizeSvgDocument(raw) ??
+    sanitizeSvgDocument(raw, { standalone: true }) ??
     `<svg xmlns="${SVG_NS}" viewBox="0 0 24 24"></svg>`;
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, sanitized, "utf8");
@@ -685,27 +747,53 @@ function extractFontProseHints(nodes) {
   return hints;
 }
 
+function normalizeLogoPaint(value) {
+  const paint = value.trim().toLowerCase();
+  if (paint === "black") return "#000000";
+  if (paint === "white") return "#ffffff";
+  const rgb = paint.match(
+    /^rgb\(\s*(\d{1,3})[, ]+\s*(\d{1,3})[, ]+\s*(\d{1,3})\s*\)$/,
+  );
+  if (rgb && rgb.slice(1).every((channel) => Number(channel) <= 255)) {
+    return `#${rgb
+      .slice(1)
+      .map((channel) => Number(channel).toString(16).padStart(2, "0"))
+      .join("")}`;
+  }
+  return normalizeHex(paint);
+}
+
 function inferSvgColorway(absPath, allowedRoot) {
   try {
     const realPath = resolveContainedRealFile(absPath, allowedRoot);
     if (!realPath) return { colorway: "unknown", previewGround: "light" };
     const svg = fs.readFileSync(realPath, "utf8");
-    const hexes = [];
-    const attrRe = /(?:fill|stroke)\s*=\s*["'](#[0-9a-fA-F]{3,6})["']/gi;
-    for (const m of svg.matchAll(attrRe)) {
-      const norm = normalizeHex(m[1]);
-      if (norm) hexes.push(norm);
+    const paints = [
+      ...Array.from(
+        svg.matchAll(/\b(?:fill|stroke)\s*=\s*["']([^"']+)["']/gi),
+        (m) => m[1],
+      ),
+      ...Array.from(
+        svg.matchAll(/\b(?:fill|stroke)\s*:\s*([^;'"<>]+)/gi),
+        (m) => m[1],
+      ),
+    ].filter((paint) => paint.trim().toLowerCase() !== "none");
+    const colors = paints.map(normalizeLogoPaint);
+    if (!colors.length || colors.some((color) => !color)) {
+      return { colorway: "unknown", previewGround: "light" };
     }
-    const styleRe = /(?:fill|stroke)\s*:\s*(#[0-9a-fA-F]{3,6})/gi;
-    for (const m of svg.matchAll(styleRe)) {
-      const norm = normalizeHex(m[1]);
-      if (norm) hexes.push(norm);
-    }
-    if (hexes.length === 0) return { colorway: "dark", previewGround: "light" };
+    const solid = colors.every((color) => color === colors[0])
+      ? colors[0]
+      : null;
     const avgLum =
-      hexes.reduce((sum, h) => sum + relativeLuminance(h), 0) / hexes.length;
-    if (avgLum >= 0.72) return { colorway: "light", previewGround: "dark" };
-    return { colorway: "dark", previewGround: "light" };
+      colors.reduce((sum, color) => sum + relativeLuminance(color), 0) /
+      colors.length;
+    const light = avgLum >= 0.72;
+    return {
+      colorway: light ? "light" : "dark",
+      previewGround: light ? "dark" : "light",
+      inkLuminance: solid ? relativeLuminance(solid) : null,
+    };
   } catch {
     return { colorway: "unknown", previewGround: "light" };
   }
@@ -804,6 +892,7 @@ function discoverAssetCacheManifests(allFiles, packageDir) {
             item.id ||
             humanizeKey(path.basename(localFile, path.extname(localFile))),
           kind: String(item.kind || item.role || "").toLowerCase(),
+          role: String(item.role || "").toLowerCase(),
           variant: item.variant || item.colorway || "",
           note: item.note || item.usage || item.description || "",
           fromManifest: f.relPath,
@@ -1207,6 +1296,10 @@ export function extractAssets({
       sizeBytes: copied.sizeBytes,
       colorway: presentation.colorway,
       previewGround: presentation.previewGround,
+      ...(manifestMeta?.role && { role: manifestMeta.role }),
+      ...(presentation.inkLuminance !== undefined && {
+        inkLuminance: presentation.inkLuminance,
+      }),
       note: manifestMeta?.note || "",
     });
   }
