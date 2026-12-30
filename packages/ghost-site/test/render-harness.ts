@@ -73,7 +73,11 @@ export class FakeElement extends FakeNode {
   readonly children: FakeNode[] = [];
   readonly attributes = new Map<string, string>();
   readonly dataset: Record<string, string> = {};
-  readonly style: Record<string, string> = {};
+  readonly style = {
+    setProperty(name: string, value: string) {
+      Object.assign(this, { [name]: value });
+    },
+  };
   readonly classList = new FakeClassList();
   hidden = false;
   value = "";
