@@ -1,5 +1,11 @@
 # @design-intelligence/ghost
 
+## 0.37.2
+
+### Patch Changes
+
+- [#345](https://github.com/block/ghost/pull/345) [`33c935e`](https://github.com/block/ghost/commit/33c935ea4481f2503ad59e49fbef46d301c4d960) Thanks [@DagzTagz](https://github.com/DagzTagz)! - Exit successfully when showing help for a command with `--help` or `-h`, instead of failing with an unknown option or command error.
+
 ## 0.37.1
 
 ### Patch Changes
