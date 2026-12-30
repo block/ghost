@@ -15,8 +15,8 @@ of quality elsewhere.
    work. The CLI's value is determinism: same input, same output, no key
    required.
 2. **The corpus stays flat.** No hierarchy, no inheritance, no
-   edges between nodes. A node's identity is its filename; its kind is a
-   glossary-declared prefix. Altitude lives in prose, not structure.
+   edges between nodes. A node's identity is its filename; its kind is its
+   filename prefix. Altitude lives in prose, not structure.
 3. **Feed-back never leaks into generation context.** Checks and
    review packets inform the agent after the fact. They are never a node
    source and never enter `gather`/`pull` output.
